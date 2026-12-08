@@ -33,6 +33,7 @@ Public Key는 `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, Private Key는 `VAPID_PRIVATE_KEY`
 1. [vercel.com](https://vercel.com)에 GitHub로 가입하고 **Add New → Project**에서 이 저장소를 가져와요.
 2. **Environment Variables**에 `.env.example`의 값들을 채워 넣어요.
 3. **Deploy**를 누르면 끝이에요. 이후로는 GitHub에 올릴 때마다 자동 배포돼요.
+4. 환경변수를 나중에 추가하거나 바꿨다면 **Deployments → 최신 배포 ⋯ → Redeploy**로 다시 배포해야 적용돼요.
 
 ### 3. 휴대폰에 설치
 - **아이폰**: Safari로 주소를 열고 공유 버튼 → **홈 화면에 추가**
