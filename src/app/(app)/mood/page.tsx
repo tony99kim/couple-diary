@@ -1,6 +1,4 @@
-import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronLeft } from "lucide-react";
 import { getPeople, displayName } from "@/lib/data";
 import { recentDays, todayKST } from "@/lib/time";
 import { saveMood } from "@/app/actions";
@@ -16,9 +14,6 @@ const PRESETS = ["보고 싶어", "회의 중이라 답장 늦어", "퇴근하�
 export default function MoodPage() {
   return (
     <>
-      <Link href="/" className="flex w-fit items-center gap-1 text-sm text-stone-400">
-        <ChevronLeft className="size-4" /> 홈
-      </Link>
       <Suspense fallback={<Loading />}>
         <MoodForm />
         <MoodHistory />

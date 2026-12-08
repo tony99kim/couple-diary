@@ -1,7 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ChevronLeft } from "lucide-react";
 import { getPeople } from "@/lib/data";
 import { todayKST } from "@/lib/time";
 import { VisitForm } from "@/components/visit-form";
@@ -10,9 +8,6 @@ import { Loading } from "@/components/ui";
 export default function WishRecord(props: PageProps<"/wish/[id]">) {
   return (
     <>
-      <Link href="/wish" className="flex w-fit items-center gap-1 text-sm text-stone-400">
-        <ChevronLeft className="size-4" /> 위시리스트
-      </Link>
       <Suspense fallback={<Loading />}>
         <Record {...props} />
       </Suspense>

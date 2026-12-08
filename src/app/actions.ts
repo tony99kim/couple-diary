@@ -91,6 +91,13 @@ export async function publishDiary(input: DraftInput) {
   redirect(`/diary/${id}`);
 }
 
+/** 일기 쓰다 나갈 때 "지우고 나가기"를 고르면 임시저장본을 지워요. 올린 일기는 건드리지 않아요. */
+export async function discardDraft(id: string) {
+  const { user, supabase } = await getPeople();
+  await supabase.from("diaries").delete().eq("id", id).eq("author_id", user.id).eq("is_draft", true);
+  revalidatePath("/", "layout");
+}
+
 export async function deleteDiary(formData: FormData) {
   const { supabase } = await getPeople();
   await supabase.from("diaries").delete().eq("id", text(formData, "id"));

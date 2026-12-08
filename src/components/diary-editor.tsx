@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Check, CloudUpload, Lock, Users } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
-import { publishDiary, saveDraft } from "@/app/actions";
+import { discardDraft, publishDiary, saveDraft } from "@/app/actions";
+import { setLeaveGuard } from "@/lib/leave-guard";
 import { Button, cx } from "@/components/ui";
 import { PhotoPicker } from "@/components/photo-picker";
 
@@ -64,6 +65,56 @@ export function DiaryEditor({ partnerName, initial }: Props) {
     return () => document.removeEventListener("visibilitychange", onHide);
   }, [isDraftMode, save]);
 
+  // 뒤로가기·아래 탭으로 나갈 때 물어보기
+  const [leaving, setLeaving] = useState<null | (() => void)>(null);
+  const [leaveBusy, setLeaveBusy] = useState(false);
+  const leavingRef = useRef(false);
+  useEffect(() => {
+    return setLeaveGuard((proceed) => {
+      if (leavingRef.current) return false;
+      const cur = latest.current;
+      const hasContent = !!(cur.title.trim() || cur.content.trim() || cur.photos.length);
+      // 새 일기·임시저장본: 내용이 있으면 물어봐요. 올린 일기 수정: 고친 게 있을 때만 물어봐요.
+      const ask = isDraftMode ? hasContent : dirty.current;
+      if (!ask) return false;
+      setLeaving(() => proceed);
+      return true;
+    });
+  }, [isDraftMode]);
+
+  // 휴대폰 뒤로가기나 다른 방법으로 화면을 벗어나도 쓰던 건 임시저장해 둬요
+  useEffect(() => {
+    if (!isDraftMode) return;
+    return () => {
+      if (dirty.current && !leavingRef.current) void save();
+    };
+  }, [isDraftMode, save]);
+
+  // PC에서 저장 전에 창을 닫으려 하면 브라우저가 한 번 확인해요
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (dirty.current) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, []);
+
+  const leaveWith = async (action: "save" | "discard" | "drop") => {
+    const proceed = leaving;
+    if (!proceed) return;
+    setLeaveBusy(true);
+    try {
+      if (action === "save") await save();
+      if (action === "discard" && latest.current.id) await discardDraft(latest.current.id);
+    } finally {
+      leavingRef.current = true;
+      dirty.current = false;
+      setLeaveBusy(false);
+      setLeaving(null);
+      proceed();
+    }
+  };
+
   const touch = () => {
     dirty.current = true;
     if (status === "saved") setStatus("idle");
@@ -71,11 +122,13 @@ export function DiaryEditor({ partnerName, initial }: Props) {
 
   const publish = () => {
     setError(null);
+    leavingRef.current = true; // 올리는 중엔 나갈 때 임시저장하지 않아요
     startPublish(async () => {
       try {
         await publishDiary({ id, title, content, is_private: isPrivate, photos });
       } catch (e) {
         unstable_rethrow(e);
+        leavingRef.current = false;
         setError("올리지 못했어요. 잠시 뒤 다시 시도해 주세요.");
       }
     });
@@ -143,6 +196,37 @@ export function DiaryEditor({ partnerName, initial }: Props) {
       </div>
 
       {error && <p className="px-2 text-sm text-brand-600">{error}</p>}
+
+      {leaving && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] md:items-center" onClick={() => !leaveBusy && setLeaving(null)}>
+          <div className="w-full max-w-sm rounded-[28px] bg-white p-6 shadow-soft" onClick={(e) => e.stopPropagation()}>
+            <p className="text-center text-3xl">{isDraftMode ? "📝" : "✏️"}</p>
+            <h2 className="mt-2 text-center text-lg font-bold text-stone-900">{isDraftMode ? "쓰던 일기를 저장할까요?" : "고친 내용이 아직 저장 안 됐어요"}</h2>
+            <p className="mt-1 text-center text-sm text-stone-500">
+              {isDraftMode ? "임시저장하면 나중에 이어서 쓸 수 있어요." : "나가면 고친 내용은 사라지고 원래 일기는 그대로예요."}
+            </p>
+            <div className="mt-5 flex flex-col gap-2">
+              {isDraftMode ? (
+                <>
+                  <Button type="button" size="lg" disabled={leaveBusy} onClick={() => leaveWith("save")}>
+                    {leaveBusy ? "저장 중…" : "임시저장하고 나가기"}
+                  </Button>
+                  <Button type="button" size="lg" variant="ghost" disabled={leaveBusy} onClick={() => leaveWith("discard")} className="text-stone-400">
+                    저장 안 하고 지우기
+                  </Button>
+                </>
+              ) : (
+                <Button type="button" size="lg" variant="soft" disabled={leaveBusy} onClick={() => leaveWith("drop")}>
+                  고친 내용 버리고 나가기
+                </Button>
+              )}
+              <Button type="button" size="lg" variant="ghost" disabled={leaveBusy} onClick={() => setLeaving(null)}>
+                계속 쓰기
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="sticky bottom-24 z-10 flex items-center gap-2 rounded-full bg-white/95 p-1.5 pl-4 shadow-soft ring-1 ring-brand-100 backdrop-blur">
         <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate text-xs text-stone-400">

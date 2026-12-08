@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ChevronLeft, Lock, Send, Users } from "lucide-react";
+import { Lock, Send, Users } from "lucide-react";
 import { getPeople, displayName } from "@/lib/data";
 import { formatDate, timeAgo } from "@/lib/time";
 import { addComment, deleteComment, deleteDiary } from "@/app/actions";
@@ -14,9 +14,6 @@ import { Badge, Button, Card, Loading, cx, inputClass } from "@/components/ui";
 export default function DiaryPage(props: PageProps<"/diary/[id]">) {
   return (
     <>
-      <Link href="/diary" className="flex w-fit items-center gap-1 text-sm text-stone-400">
-        <ChevronLeft className="size-4" /> 일기 목록
-      </Link>
       <Suspense fallback={<Loading />}>
         <Diary {...props} />
       </Suspense>
