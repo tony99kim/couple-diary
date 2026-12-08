@@ -1,20 +1,16 @@
 -- 우리 교환일기 DB 스키마
 -- Supabase 대시보드 > SQL Editor 에 통째로 붙여넣고 Run 하세요. 여러 번 실행해도 안전해요.
--- 가입은 allowed_emails 에 등록된 두 이메일만 가능해서, "로그인한 사람" = 우리 둘이에요.
+-- 가입은 먼저 가입한 두 사람까지만 돼서, "로그인한 사람" = 우리 둘이에요.
 
--- ── 가입 가능한 이메일 (우리 둘) ─────────────────────────
-create table if not exists public.allowed_emails (
-  email text primary key
-);
-alter table public.allowed_emails enable row level security; -- 정책 없음 = 앱에서 읽기/쓰기 불가
--- 두 사람 이메일 등록 예시:
--- insert into public.allowed_emails (email) values ('me@example.com'), ('her@example.com') on conflict do nothing;
+-- ── 가입은 먼저 가입한 두 사람까지만 ─────────────────────
+-- 둘이 가입하면 그 뒤 가입은 DB에서 막혀요. 계정을 지우면 다시 자리가 생겨요.
+drop table if exists public.allowed_emails;
 
 create or replace function public.check_allowed_email()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if not exists (select 1 from public.allowed_emails where email = lower(new.email)) then
-    raise exception 'signup not allowed for this email';
+  if (select count(*) from auth.users) >= 2 then
+    raise exception 'signup closed: this diary is for two people only';
   end if;
   return new;
 end;

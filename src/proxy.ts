@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // 모든 요청에서 로그인 세션을 갱신하고, 로그인 안 했으면 /login으로 보내요.
-// (가입 자체가 DB에서 두 사람 이메일로만 제한돼 있어요: supabase/schema.sql 의 allowed_emails)
+// (가입은 DB에서 먼저 가입한 두 사람까지만 허용돼요: supabase/schema.sql)
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 

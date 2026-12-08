@@ -48,7 +48,7 @@ export async function signup(
     if (error.message.includes("already registered")) {
       return { error: "이미 가입된 이메일이에요. 로그인해 주세요." };
     }
-    return { error: "우리 둘만 가입할 수 있는 곳이에요 🙂 등록된 이메일인지 확인해 주세요." };
+    return { error: "이미 두 사람이 가입했어요. 우리 둘만 쓰는 곳이에요 🙂" };
   }
   if (!data.session) {
     return { error: "가입은 됐는데 이메일 확인이 필요해요. 메일함을 확인해 주세요." };
