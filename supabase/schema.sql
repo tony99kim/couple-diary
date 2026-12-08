@@ -150,3 +150,7 @@ create policy "wishes delete own" on public.wishes for delete to authenticated
 drop policy if exists "push own" on public.push_subscriptions;
 create policy "push own" on public.push_subscriptions for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- ── Data API 권한 (프로젝트 생성 때 자동 부여를 껐을 때 대비) ──────────
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
