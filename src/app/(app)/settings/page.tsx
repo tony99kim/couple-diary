@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { Bell, LogOut, UserRound } from "lucide-react";
+import { Bell, LogOut, Palette, UserRound } from "lucide-react";
+import { ThemePicker } from "@/components/theme-picker";
 import { getPeople, displayName } from "@/lib/data";
 import { saveNickname } from "@/app/actions";
 import { logout } from "@/app/login/actions";
@@ -30,6 +31,10 @@ async function Content() {
           <Button>저장</Button>
         </form>
         <p className="mt-2 px-1 text-xs text-stone-400">{partner ? `${displayName(partner)}의 화면에 이 이름으로 보여요.` : "상대방 화면에 이 이름으로 보여요."}</p>
+      </Card>
+      <Card>
+        <SectionTitle icon={<Palette className="size-4" />}>화면 모드</SectionTitle>
+        <ThemePicker />
       </Card>
       <Card>
         <SectionTitle icon={<Bell className="size-4" />}>알림</SectionTitle>

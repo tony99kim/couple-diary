@@ -9,10 +9,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fff6f3" },
-    { media: "(prefers-color-scheme: dark)", color: "#171113" },
-  ],
+  themeColor: "#fff6f3",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -20,8 +17,14 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" className="h-full antialiased">
+    <html lang="ko" data-theme="light" className="h-full antialiased" suppressHydrationWarning>
       <head>
+        {/* 저장된 화면 모드를 첫 화면 그리기 전에 적용 (기본: 밝게) */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("theme")||"light";document.documentElement.dataset.theme=t;var d=t==="dark"||(t==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);if(d){var m=document.querySelector('meta[name="theme-color"]');if(m)m.content="#171113"}}catch(e){}`,
+          }}
+        />
         <link
           rel="stylesheet"
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
