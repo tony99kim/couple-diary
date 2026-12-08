@@ -17,10 +17,14 @@
 
 ### 1. Supabase
 1. [supabase.com](https://supabase.com)에 GitHub로 가입하고 **New project**를 만들어요. Region은 **Northeast Asia (Seoul)**.
-2. **Authentication → Sign In / Providers**에서 **Allow new users to sign up**을 꺼요. (아무나 가입 못 하게)
-3. **Authentication → Users → Add user → Create new user**로 두 사람 계정을 만들어요. **Auto Confirm User**를 체크해요.
-4. **SQL Editor**에 [`supabase/schema.sql`](supabase/schema.sql) 내용을 통째로 붙여넣고 **Run**. (표와 권한이 만들어져요)
+2. **SQL Editor**에 [`supabase/schema.sql`](supabase/schema.sql) 내용을 통째로 붙여넣고 **Run**. (표와 권한이 만들어져요)
+3. 같은 SQL Editor에서 두 사람 이메일을 등록해요. 여기 없는 이메일은 가입이 막혀요.
+   ```sql
+   insert into public.allowed_emails (email) values ('me@example.com'), ('her@example.com');
+   ```
+4. **Authentication → Sign In / Providers**에서 **Confirm email**을 꺼요. (가입하자마자 바로 들어가게)
 5. **Project Settings → API Keys**에서 Project URL, publishable key, secret key를 복사해 둬요.
+6. 앱 주소의 **/signup**에서 각자 가입하면 끝이에요.
 
 ### 알림 키 만들기
 ```bash

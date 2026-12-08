@@ -1,8 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isAllowedEmail } from "@/lib/allowed";
 
-// 모든 요청에서 로그인 세션을 갱신하고, 허락된 두 사람이 아니면 /login으로 보내요.
+// 모든 요청에서 로그인 세션을 갱신하고, 로그인 안 했으면 /login으로 보내요.
+// (가입 자체가 DB에서 두 사람 이메일로만 제한돼 있어요: supabase/schema.sql 의 allowed_emails)
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -34,8 +34,9 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const isLoginPage = request.nextUrl.pathname.startsWith("/login");
-  const allowed = user && isAllowedEmail(user.email);
+  const path = request.nextUrl.pathname;
+  const isLoginPage = path.startsWith("/login") || path.startsWith("/signup");
+  const allowed = !!user;
 
   if (!allowed && !isLoginPage) {
     const url = request.nextUrl.clone();

@@ -1,6 +1,29 @@
 -- 우리 교환일기 DB 스키마
 -- Supabase 대시보드 > SQL Editor 에 통째로 붙여넣고 Run 하세요. 여러 번 실행해도 안전해요.
--- 회원가입은 꺼 두고 두 사람 계정만 만들기 때문에, "로그인한 사람" = 우리 둘이에요.
+-- 가입은 allowed_emails 에 등록된 두 이메일만 가능해서, "로그인한 사람" = 우리 둘이에요.
+
+-- ── 가입 가능한 이메일 (우리 둘) ─────────────────────────
+create table if not exists public.allowed_emails (
+  email text primary key
+);
+alter table public.allowed_emails enable row level security; -- 정책 없음 = 앱에서 읽기/쓰기 불가
+-- 두 사람 이메일 등록 예시:
+-- insert into public.allowed_emails (email) values ('me@example.com'), ('her@example.com') on conflict do nothing;
+
+create or replace function public.check_allowed_email()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from public.allowed_emails where email = lower(new.email)) then
+    raise exception 'signup not allowed for this email';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists check_allowed_email on auth.users;
+create trigger check_allowed_email
+  before insert on auth.users
+  for each row execute function public.check_allowed_email();
 
 -- ── 프로필 + 지금 내 마음 ────────────────────────────────
 create table if not exists public.profiles (
@@ -15,7 +38,7 @@ create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   insert into public.profiles (id, nickname)
-  values (new.id, split_part(new.email, '@', 1))
+  values (new.id, coalesce(nullif(new.raw_user_meta_data ->> 'nickname', ''), split_part(new.email, '@', 1)))
   on conflict (id) do nothing;
   return new;
 end;
