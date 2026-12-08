@@ -18,7 +18,7 @@ export function Nav() {
 export function NavBar({ pathname }: { pathname: string }) {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <ul className="mx-auto flex max-w-md items-center justify-between rounded-full bg-white/90 p-1.5 shadow-soft ring-1 ring-brand-100 backdrop-blur-xl">
+      <ul className="mx-auto flex max-w-md items-center md:max-w-lg justify-between rounded-full bg-white/90 p-1.5 shadow-soft ring-1 ring-brand-100 backdrop-blur-xl">
         {tabs.map(({ href, label, Icon }) => {
           const active = href === "/" ? pathname === "/" || pathname.startsWith("/prayer") || pathname.startsWith("/mood") : pathname.startsWith(href);
           return (
@@ -26,11 +26,11 @@ export function NavBar({ pathname }: { pathname: string }) {
               <Link
                 href={href}
                 className={`flex items-center justify-center gap-1.5 rounded-full py-2.5 text-sm font-semibold transition ${
-                  active ? "bg-brand-500 text-white shadow-[0_6px_16px_-6px_rgb(236_90_126/0.6)]" : "text-stone-400"
+                  active ? "bg-brand-500 text-onbrand shadow-[0_6px_16px_-6px_rgb(236_90_126/0.6)]" : "text-stone-400"
                 }`}
               >
                 <Icon className="size-5" strokeWidth={active ? 2.4 : 2} />
-                {active && <span>{label}</span>}
+                <span className={active ? "" : "hidden md:inline"}>{label}</span>
               </Link>
             </li>
           );

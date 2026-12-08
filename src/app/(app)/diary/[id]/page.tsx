@@ -6,6 +6,9 @@ import { getPeople, displayName } from "@/lib/data";
 import { formatDate, timeAgo } from "@/lib/time";
 import { addComment, deleteComment, deleteDiary } from "@/app/actions";
 import { DiaryEditor } from "@/components/diary-editor";
+import { PhotoGrid } from "@/components/photo-grid";
+import { HeartButton } from "@/components/heart-button";
+import { signPhotos } from "@/lib/photos";
 import { Badge, Button, Card, Loading, cx, inputClass } from "@/components/ui";
 
 export default function DiaryPage(props: PageProps<"/diary/[id]">) {
@@ -28,7 +31,7 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
 
   const { data: diary } = await supabase
     .from("diaries")
-    .select("id, title, content, author_id, is_private, is_draft, created_at, updated_at")
+    .select("id, title, content, author_id, is_private, is_draft, created_at, updated_at, photos")
     .eq("id", id)
     .maybeSingle();
   if (!diary) notFound();
@@ -42,11 +45,13 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
     return <DiaryEditor partnerName={partnerName} initial={diary} />;
   }
 
-  const { data: comments } = await supabase
-    .from("comments")
-    .select("id, content, author_id, created_at")
-    .eq("diary_id", id)
-    .order("created_at");
+  const [{ data: comments }, { data: reactions }, photoUrls] = await Promise.all([
+    supabase.from("comments").select("id, content, author_id, created_at").eq("diary_id", id).order("created_at"),
+    supabase.from("reactions").select("user_id").eq("target_type", "diary").eq("target_id", id),
+    signPhotos(supabase, diary.photos ?? []),
+  ]);
+  const iLiked = !!reactions?.some((r) => r.user_id === user.id);
+  const theyLiked = !!reactions?.some((r) => r.user_id !== user.id);
 
   return (
     <>
@@ -71,8 +76,15 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
         </div>
         {diary.title && <h1 className="mb-2 text-xl font-extrabold text-stone-900">{diary.title}</h1>}
         <p className="whitespace-pre-wrap text-[16px] leading-7 text-stone-700">{diary.content}</p>
-        {mine && (
-          <div className="mt-6 flex justify-end gap-2">
+        <PhotoGrid urls={(diary.photos ?? []).map((p: string) => photoUrls[p]).filter(Boolean)} className="mt-4" />
+        <div className="mt-6 flex items-center justify-end gap-2">
+          {!diary.is_private && (
+            <span className="mr-auto">
+              <HeartButton type="diary" id={id} mine={iLiked} theirs={theyLiked} partnerName={partnerName} />
+            </span>
+          )}
+          {mine && (
+            <>
             <Link href={`/diary/${id}?edit=1`} className="rounded-full bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-600">
               수정
             </Link>
@@ -80,8 +92,9 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
               <input type="hidden" name="id" value={id} />
               <button className="rounded-full px-4 py-2 text-sm font-semibold text-stone-400">삭제</button>
             </form>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </Card>
 
       {diary.is_private ? (
@@ -101,7 +114,7 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
                   <div
                     className={cx(
                       "max-w-[85%] whitespace-pre-wrap rounded-3xl px-4 py-2.5 text-[15px] leading-6",
-                      cm ? "rounded-br-md bg-brand-500 text-white" : "rounded-bl-md bg-brand-50 text-stone-800",
+                      cm ? "rounded-br-md bg-brand-500 text-onbrand" : "rounded-bl-md bg-brand-50 text-stone-800",
                     )}
                   >
                     {c.content}

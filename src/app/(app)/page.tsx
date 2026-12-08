@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { BookHeart, ChevronRight, HandHeart, PenLine } from "lucide-react";
+import { BookHeart, ChevronRight, HandHeart, MessageCircleHeart, PenLine } from "lucide-react";
 import { getPeople, displayName, type Profile } from "@/lib/data";
 import { formatDate, timeAgo, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
-import { savePrayer } from "@/app/actions";
+import { saveAnswer, savePrayer } from "@/app/actions";
+import { questionFor } from "@/lib/questions";
+import { HeartButton } from "@/components/heart-button";
+import { TodayStamps, type StampKey } from "@/components/today-stamps";
 import { Badge, Button, Card, Loading, SectionTitle, cx, inputClass } from "@/components/ui";
 import { InviteCard } from "@/components/invite-card";
 
@@ -43,8 +46,16 @@ async function HomeContent() {
   const today = todayKST();
   const partnerName = displayName(partner);
 
-  const [{ data: prayers }, { data: diaries }, { count: draftCount }] = await Promise.all([
-    supabase.from("prayers").select("author_id, content").eq("for_date", today),
+  const dayStart = new Date(`${today}T00:00:00+09:00`).toISOString();
+  const [
+    { data: prayers },
+    { data: diaries },
+    { count: draftCount },
+    { data: todayDiaries },
+    { data: answered },
+    { data: answers },
+  ] = await Promise.all([
+    supabase.from("prayers").select("id, author_id, content").eq("for_date", today),
     supabase
       .from("diaries")
       .select("id, title, content, author_id, is_private, created_at, comments(count)")
@@ -52,7 +63,29 @@ async function HomeContent() {
       .order("created_at", { ascending: false })
       .limit(4),
     supabase.from("diaries").select("id", { count: "exact", head: true }).eq("is_draft", true).eq("author_id", user.id),
+    supabase.from("diaries").select("author_id").eq("is_draft", false).gte("created_at", dayStart),
+    supabase.rpc("answered_users", { d: today }),
+    supabase.from("answers").select("user_id, content").eq("question_date", today),
   ]);
+
+  const prayerIds = (prayers ?? []).map((p) => p.id);
+  const { data: prayerReactions } = prayerIds.length
+    ? await supabase.from("reactions").select("target_id, user_id").eq("target_type", "prayer").in("target_id", prayerIds)
+    : { data: [] as { target_id: string; user_id: string }[] };
+
+  const answeredSet = new Set<string>((answered as string[] | null) ?? []);
+  const stampsFor = (p: Profile): Set<StampKey> => {
+    const s = new Set<StampKey>();
+    if (prayers?.some((x) => x.author_id === p.id)) s.add("prayer");
+    if (todayDiaries?.some((x) => x.author_id === p.id)) s.add("diary");
+    if (p.mood_updated_at && p.mood_updated_at >= dayStart) s.add("mood");
+    if (answeredSet.has(p.id)) s.add("answer");
+    return s;
+  };
+  const myAnswer = answers?.find((a) => a.user_id === user.id);
+  const partnerAnswer = answers?.find((a) => a.user_id !== user.id);
+  const partnerAnswered = partner ? answeredSet.has(partner.id) : false;
+  const question = questionFor(today);
 
   const myPrayer = prayers?.find((p) => p.author_id === user.id);
   const partnerPrayer = prayers?.find((p) => p.author_id !== user.id);
@@ -80,6 +113,13 @@ async function HomeContent() {
         </div>
       </section>
 
+      <TodayStamps
+        rows={[
+          { name: "나", done: stampsFor(me) },
+          ...(partner ? [{ name: partnerName, done: stampsFor(partner) }] : []),
+        ]}
+      />
+
       {/* 오늘의 기도 */}
       <Card>
         <SectionTitle
@@ -94,15 +134,31 @@ async function HomeContent() {
         </SectionTitle>
 
         {partner && (
-          <div className="mb-3 rounded-2xl bg-amber-50/70 p-4">
-            <p className="text-xs font-semibold text-amber-600">{partnerName} → 나</p>
-            <p className={cx("mt-1 text-[15px] leading-6", partnerPrayer ? "text-stone-800" : "text-stone-400")}>
-              {partnerPrayer?.content ?? "아직 오늘의 기도가 도착하지 않았어요"}
-            </p>
+          <div className="mb-3 flex items-start gap-3 rounded-2xl bg-amber-50/70 p-4">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold text-amber-600">{partnerName} → 나</p>
+              <p className={cx("mt-1 text-[15px] leading-6", partnerPrayer ? "text-stone-800" : "text-stone-400")}>
+                {partnerPrayer?.content ?? "아직 오늘의 기도가 도착하지 않았어요"}
+              </p>
+            </div>
+            {partnerPrayer && (
+              <HeartButton
+                type="prayer"
+                id={partnerPrayer.id}
+                size="sm"
+                mine={!!prayerReactions?.some((r) => r.target_id === partnerPrayer.id && r.user_id === user.id)}
+                theirs={false}
+              />
+            )}
           </div>
         )}
 
-        <p className="mb-1.5 px-1 text-xs font-semibold text-stone-400">나 → {partner ? partnerName : "상대방"}</p>
+        <p className="mb-1.5 flex items-center justify-between px-1 text-xs font-semibold text-stone-400">
+          <span>나 → {partner ? partnerName : "상대방"}</span>
+          {myPrayer && prayerReactions?.some((r) => r.target_id === myPrayer.id && r.user_id !== user.id) && (
+            <span className="text-brand-500">{josa(partnerName, "이/가")} ♥를 보냈어요</span>
+          )}
+        </p>
         <form action={savePrayer} className="flex items-center gap-2">
           <input
             name="content"
@@ -115,6 +171,43 @@ async function HomeContent() {
             {myPrayer ? "수정" : "보내기"}
           </Button>
         </form>
+      </Card>
+
+      {/* 오늘의 질문 */}
+      <Card className="bg-gradient-to-br from-white to-brand-50/60">
+        <SectionTitle
+          icon={<MessageCircleHeart className="size-4" />}
+          action={
+            <Link href="/question" className="flex items-center text-xs font-semibold text-stone-400">
+              지난 질문 <ChevronRight className="size-3.5" />
+            </Link>
+          }
+        >
+          오늘의 질문
+        </SectionTitle>
+        <p className="mb-4 text-lg font-bold leading-snug text-stone-900">Q. {question}</p>
+        {myAnswer ? (
+          <div className="flex flex-col gap-2">
+            <div className="rounded-2xl bg-white/90 px-4 py-3 ring-1 ring-brand-100">
+              <p className="text-[11px] font-semibold text-stone-400">나의 답</p>
+              <p className="mt-0.5 whitespace-pre-wrap text-[15px] leading-6 text-stone-800">{myAnswer.content}</p>
+            </div>
+            {partner && (
+              <div className="rounded-2xl bg-brand-50 px-4 py-3">
+                <p className="text-[11px] font-semibold text-brand-500">{partnerName}의 답</p>
+                <p className={cx("mt-0.5 whitespace-pre-wrap text-[15px] leading-6", partnerAnswer ? "text-stone-800" : "text-stone-400")}>
+                  {partnerAnswer?.content ?? "아직 답하지 않았어요. 답하면 알림이 가요."}
+                </p>
+              </div>
+            )}
+          </div>
+        ) : (
+          <form action={saveAnswer} className="flex flex-col gap-2">
+            {partnerAnswered && <p className="px-1 text-xs font-semibold text-brand-500">💌 {josa(partnerName, "이/가")} 먼저 답했어요! 답하면 볼 수 있어요.</p>}
+            <textarea name="content" required rows={2} placeholder="내 답을 적어 주세요" className={cx(inputClass, "resize-none")} />
+            <Button className="self-end">답하고 확인하기</Button>
+          </form>
+        )}
       </Card>
 
       {/* 최근 일기 */}

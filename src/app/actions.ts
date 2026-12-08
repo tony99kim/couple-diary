@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { getPeople, displayName } from "@/lib/data";
 import { sendPush } from "@/lib/push";
 import { todayKST } from "@/lib/time";
+import { josa } from "@/lib/josa";
 
 const text = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 
@@ -15,7 +16,7 @@ function notifyPartner(partnerId: string | undefined, title: string, body: strin
 }
 
 // ── 일기 ──────────────────────────────────────────
-export type DraftInput = { id?: string | null; title: string; content: string; is_private: boolean };
+export type DraftInput = { id?: string | null; title: string; content: string; is_private: boolean; photos?: string[] };
 
 /** 임시저장: 처음이면 새 초안을 만들고, 이후엔 같은 초안을 덮어써요. */
 export async function saveDraft(input: DraftInput): Promise<{ id: string; savedAt: string }> {
@@ -24,6 +25,7 @@ export async function saveDraft(input: DraftInput): Promise<{ id: string; savedA
     title: input.title.trim() || null,
     content: input.content,
     is_private: input.is_private,
+    photos: (input.photos ?? []).slice(0, 6),
     updated_at: new Date().toISOString(),
   };
   if (input.id) {
@@ -52,7 +54,14 @@ export async function publishDiary(input: DraftInput) {
   const content = input.content.trim();
   if (!content) throw new Error("내용을 적어 주세요.");
   const now = new Date().toISOString();
-  const row = { title: input.title.trim() || null, content, is_private: input.is_private, is_draft: false, updated_at: now };
+  const row = {
+    title: input.title.trim() || null,
+    content,
+    is_private: input.is_private,
+    photos: (input.photos ?? []).slice(0, 6),
+    is_draft: false,
+    updated_at: now,
+  };
 
   let id = input.id ?? null;
   if (id) {
@@ -132,10 +141,10 @@ export async function saveMood(formData: FormData) {
   const { user, me, partner, supabase } = await getPeople();
   const mood_emoji = text(formData, "mood_emoji") || null;
   const mood_text = text(formData, "mood_text") || null;
-  await supabase
-    .from("profiles")
-    .update({ mood_emoji, mood_text, mood_updated_at: new Date().toISOString() })
-    .eq("id", user.id);
+  await Promise.all([
+    supabase.from("profiles").update({ mood_emoji, mood_text, mood_updated_at: new Date().toISOString() }).eq("id", user.id),
+    supabase.from("mood_logs").insert({ emoji: mood_emoji, text: mood_text }),
+  ]);
   notifyPartner(
     partner?.id,
     `${mood_emoji ?? "🌤️"} ${displayName(me)}의 지금 마음`,
@@ -208,4 +217,65 @@ export async function removePushSubscription(endpoint: string) {
 export async function sendTestPush() {
   const { user } = await getPeople();
   await sendPush([user.id], { title: "💌 알림 테스트", body: "알림이 잘 와요!", url: "/settings" });
+}
+
+// ── 하트 반응 ─────────────────────────────────────
+export async function toggleReaction(type: "diary" | "prayer", targetId: string) {
+  const { user, me, partner, supabase } = await getPeople();
+  const { data: existing } = await supabase
+    .from("reactions")
+    .select("id")
+    .eq("target_type", type)
+    .eq("target_id", targetId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (existing) {
+    await supabase.from("reactions").delete().eq("id", existing.id);
+  } else {
+    await supabase.from("reactions").insert({ target_type: type, target_id: targetId });
+    notifyPartner(
+      partner?.id,
+      `♥ ${displayName(me)}`,
+      type === "diary" ? "일기에 하트를 보냈어요" : "기도에 하트를 보냈어요",
+      type === "diary" ? `/diary/${targetId}` : "/prayer",
+    );
+  }
+  revalidatePath("/", "layout");
+}
+
+// ── 오늘의 질문 ────────────────────────────────────
+export async function saveAnswer(formData: FormData) {
+  const { user, me, partner, supabase } = await getPeople();
+  const content = text(formData, "content");
+  if (!content) return;
+  const day = todayKST();
+  const { data: existing } = await supabase
+    .from("answers")
+    .select("id")
+    .eq("question_date", day)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (existing) await supabase.from("answers").update({ content }).eq("id", existing.id);
+  else {
+    await supabase.from("answers").insert({ content, question_date: day });
+    notifyPartner(partner?.id, `💭 ${josa(displayName(me), "이/가")} 오늘의 질문에 답했어요`, "답하면 서로의 답이 보여요", "/question");
+  }
+  revalidatePath("/", "layout");
+}
+
+// ── 데이트 기록 (위시 → 다녀왔어요) ─────────────────────
+export async function recordVisit(input: { id: string; visited_on: string; review: string; photos: string[] }) {
+  const { supabase } = await getPeople();
+  await supabase
+    .from("wishes")
+    .update({
+      done: true,
+      done_at: new Date().toISOString(),
+      visited_on: input.visited_on || todayKST(),
+      review: input.review.trim() || null,
+      photos: input.photos.slice(0, 6),
+    })
+    .eq("id", input.id);
+  revalidatePath("/wish");
+  redirect("/wish?kind=memories");
 }

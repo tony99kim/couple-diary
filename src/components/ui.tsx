@@ -39,7 +39,7 @@ export const inputClass =
   "w-full min-w-0 rounded-2xl border-0 bg-brand-50/60 px-4 py-3 text-[15px] text-stone-800 outline-none ring-1 ring-brand-100 placeholder:text-stone-400 focus:bg-white focus:ring-2 focus:ring-brand-300 transition";
 
 const variants = {
-  primary: "bg-brand-500 text-white shadow-[0_6px_16px_-6px_rgb(236_90_126/0.6)] active:bg-brand-600",
+  primary: "bg-brand-500 text-onbrand shadow-[0_6px_16px_-6px_rgb(236_90_126/0.6)] active:bg-brand-600",
   soft: "bg-brand-50 text-brand-600 active:bg-brand-100",
   ghost: "bg-transparent text-stone-500 active:bg-stone-100",
 };
@@ -140,7 +140,7 @@ export function Segments({ items }: { items: { href: string; label: ReactNode; a
             scroll={false}
             className={cx(
               "whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition",
-              it.active ? "bg-stone-900 text-white" : "bg-white/80 text-stone-500 ring-1 ring-brand-100",
+              it.active ? "bg-ink text-onink" : "bg-white/80 text-stone-500 ring-1 ring-brand-100",
             )}
           >
             {it.label}

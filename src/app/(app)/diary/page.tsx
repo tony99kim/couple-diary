@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Lock, MessageCircle, PenLine, Users } from "lucide-react";
 import { getPeople, displayName } from "@/lib/data";
 import { formatDate, timeAgo } from "@/lib/time";
+import { signPhotos } from "@/lib/photos";
 import { Badge, Card, Empty, LinkButton, Loading, PageHeader, Segments, cx } from "@/components/ui";
 
 export default function DiaryList(props: PageProps<"/diary">) {
@@ -35,7 +36,7 @@ async function List({ searchParams }: PageProps<"/diary">) {
 
   let q = supabase
     .from("diaries")
-    .select("id, title, content, author_id, is_private, is_draft, created_at, updated_at, comments(count)")
+    .select("id, title, content, author_id, is_private, is_draft, created_at, updated_at, photos, comments(count)")
     .order(filter === "draft" ? "updated_at" : "created_at", { ascending: false })
     .limit(100);
   if (filter === "draft") q = q.eq("is_draft", true).eq("author_id", user.id);
@@ -49,6 +50,11 @@ async function List({ searchParams }: PageProps<"/diary">) {
     q,
     supabase.from("diaries").select("id", { count: "exact", head: true }).eq("is_draft", true).eq("author_id", user.id),
   ]);
+
+  const thumbs = await signPhotos(
+    supabase,
+    (diaries ?? []).map((d) => d.photos?.[0]).filter(Boolean) as string[],
+  );
 
   const seg = (key: Filter, label: string) => ({ href: key === "all" ? "/diary" : `/diary?f=${key}`, label, active: filter === key });
 
@@ -106,8 +112,21 @@ async function List({ searchParams }: PageProps<"/diary">) {
                         ) : null}
                       </span>
                     </div>
-                    {d.title && <p className="font-bold text-stone-900">{d.title}</p>}
-                    <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-[15px] leading-6 text-stone-600">{d.content || "(내용 없음)"}</p>
+                    <div className="flex gap-3">
+                      <div className="min-w-0 flex-1">
+                        {d.title && <p className="font-bold text-stone-900">{d.title}</p>}
+                        <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-[15px] leading-6 text-stone-600">{d.content || "(내용 없음)"}</p>
+                      </div>
+                      {d.photos?.[0] && thumbs[d.photos[0]] && (
+                        <div className="relative size-20 shrink-0 overflow-hidden rounded-2xl bg-brand-50">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={thumbs[d.photos[0]]} alt="" className="size-full object-cover" />
+                          {d.photos.length > 1 && (
+                            <span className="absolute bottom-1 right-1 rounded-full bg-black/50 px-1.5 text-[10px] font-bold text-onbrand">+{d.photos.length - 1}</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
                     {count > 0 && (
                       <p className="mt-3 flex items-center gap-1 text-xs font-semibold text-brand-500">
                         <MessageCircle className="size-3.5" /> 댓글 {count}

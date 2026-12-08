@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { getPeople, displayName } from "@/lib/data";
 import { formatDay, todayKST } from "@/lib/time";
 import { Card, Empty, Loading, PageHeader, cx } from "@/components/ui";
+import { HeartButton } from "@/components/heart-button";
 
 export default function PrayerPage() {
   return (
@@ -18,17 +19,23 @@ async function PrayerList() {
   const { user, me, partner, supabase } = await getPeople();
   const { data } = await supabase
     .from("prayers")
-    .select("author_id, content, for_date")
+    .select("id, author_id, content, for_date")
     .order("for_date", { ascending: false })
     .limit(120);
 
-  const byDay = new Map<string, { mine?: string; theirs?: string }>();
+  type P = { id: string; content: string };
+  const byDay = new Map<string, { mine?: P; theirs?: P }>();
   for (const p of data ?? []) {
     const d = byDay.get(p.for_date) ?? {};
-    if (p.author_id === user.id) d.mine = p.content;
-    else d.theirs = p.content;
+    if (p.author_id === user.id) d.mine = p;
+    else d.theirs = p;
     byDay.set(p.for_date, d);
   }
+  const ids = (data ?? []).map((p) => p.id);
+  const { data: reactions } = ids.length
+    ? await supabase.from("reactions").select("target_id, user_id").eq("target_type", "prayer").in("target_id", ids)
+    : { data: [] as { target_id: string; user_id: string }[] };
+  const liked = (pid: string, byMe: boolean) => !!reactions?.some((r) => r.target_id === pid && (r.user_id === user.id) === byMe);
   const days = [...byDay.entries()];
   const total = data?.length ?? 0;
   const today = todayKST();
@@ -50,8 +57,14 @@ async function PrayerList() {
             <Card className="p-4">
               <p className="mb-3 text-xs font-bold text-stone-400">{day === today ? "오늘" : formatDay(day)}</p>
               <div className="flex flex-col gap-2">
-                <Bubble from={`${me_} → ${them}`} text={p.mine} mine />
-                {partner && <Bubble from={`${them} → ${me_}`} text={p.theirs} />}
+                <Bubble from={`${me_} → ${them}`} text={p.mine?.content} mine>
+                  {p.mine && liked(p.mine.id, false) && <span className="text-[11px] font-semibold text-brand-500">♥ {them}</span>}
+                </Bubble>
+                {partner && (
+                  <Bubble from={`${them} → ${me_}`} text={p.theirs?.content}>
+                    {p.theirs && <HeartButton type="prayer" id={p.theirs.id} size="sm" mine={liked(p.theirs.id, true)} theirs={false} />}
+                  </Bubble>
+                )}
               </div>
             </Card>
           </li>
@@ -61,11 +74,14 @@ async function PrayerList() {
   );
 }
 
-function Bubble({ from, text, mine }: { from: string; text?: string; mine?: boolean }) {
+function Bubble({ from, text, mine, children }: { from: string; text?: string; mine?: boolean; children?: React.ReactNode }) {
   return (
-    <div className={cx("rounded-2xl px-4 py-3", mine ? "bg-stone-50" : "bg-amber-50/70")}>
-      <p className={cx("text-[11px] font-semibold", mine ? "text-stone-400" : "text-amber-600")}>{from}</p>
-      <p className={cx("mt-0.5 text-[15px] leading-6", text ? "text-stone-800" : "text-stone-300")}>{text ?? "이 날은 기도가 없어요"}</p>
+    <div className={cx("flex items-start gap-2 rounded-2xl px-4 py-3", mine ? "bg-stone-50" : "bg-amber-50/70")}>
+      <div className="min-w-0 flex-1">
+        <p className={cx("text-[11px] font-semibold", mine ? "text-stone-400" : "text-amber-600")}>{from}</p>
+        <p className={cx("mt-0.5 text-[15px] leading-6", text ? "text-stone-800" : "text-stone-300")}>{text ?? "이 날은 기도가 없어요"}</p>
+      </div>
+      {children}
     </div>
   );
 }

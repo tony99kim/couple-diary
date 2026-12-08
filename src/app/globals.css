@@ -3,6 +3,41 @@
 :root {
   --background: #fff6f3;
   --foreground: #3a2e2c;
+  --ink: #2b2224;
+  --onink: #ffffff;
+  --glow-1: #ffe4ea;
+  --glow-2: #fff0e2;
+}
+
+/* 다크 모드: 팔레트 변수만 바꿔서 화면 전체가 따라와요 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --background: #171113;
+    --foreground: #efe6e8;
+    --ink: #f3e9eb;
+    --onink: #1a1416;
+    --glow-1: #3a1a24;
+    --glow-2: #2a1d18;
+    --color-white: #241b1e;
+    --color-stone-50: #2c2225;
+    --color-stone-100: #352a2d;
+    --color-stone-200: #4a3d41;
+    --color-stone-300: #6e6064;
+    --color-stone-400: #9b8e91;
+    --color-stone-500: #b9adb0;
+    --color-stone-600: #d1c6c9;
+    --color-stone-700: #e2d8db;
+    --color-stone-800: #eee6e8;
+    --color-stone-900: #f8f1f3;
+    --color-brand-50: #3a2129;
+    --color-brand-100: #4b2833;
+    --color-brand-200: #6b3445;
+    --color-amber-50: #3a2e1c;
+    --color-amber-600: #f4b860;
+    --color-emerald-500: #4ade80;
+    --shadow-soft: 0 10px 30px -14px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.3);
+  }
 }
 
 @theme inline {
@@ -16,6 +51,9 @@
   --color-brand-500: #ec5a7e;
   --color-brand-600: #d43f66;
   --color-cream: #fffaf6;
+  --color-onbrand: #ffffff;
+  --color-ink: var(--ink);
+  --color-onink: var(--onink);
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
     "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --shadow-soft: 0 10px 30px -14px rgb(236 90 126 / 0.28), 0 2px 6px -2px rgb(58 46 44 / 0.06);
@@ -27,8 +65,8 @@ html {
 
 body {
   background:
-    radial-gradient(1200px 500px at 100% -10%, #ffe4ea 0%, transparent 60%),
-    radial-gradient(900px 400px at -20% 0%, #fff0e2 0%, transparent 55%),
+    radial-gradient(1200px 500px at 100% -10%, var(--glow-1) 0%, transparent 60%),
+    radial-gradient(900px 400px at -20% 0%, var(--glow-2) 0%, transparent 55%),
     var(--background);
   background-attachment: fixed;
   color: var(--foreground);

@@ -5,10 +5,11 @@ import { Check, CloudUpload, Lock, Users } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
 import { publishDiary, saveDraft } from "@/app/actions";
 import { Button, cx } from "@/components/ui";
+import { PhotoPicker } from "@/components/photo-picker";
 
 type Props = {
   partnerName: string;
-  initial?: { id: string; title: string | null; content: string; is_private: boolean; is_draft: boolean };
+  initial?: { id: string; title: string | null; content: string; is_private: boolean; is_draft: boolean; photos?: string[] | null };
 };
 
 export function DiaryEditor({ partnerName, initial }: Props) {
@@ -16,6 +17,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
   const [title, setTitle] = useState(initial?.title ?? "");
   const [content, setContent] = useState(initial?.content ?? "");
   const [isPrivate, setIsPrivate] = useState(initial?.is_private ?? false);
+  const [photos, setPhotos] = useState<string[]>(initial?.photos ?? []);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">(initial ? "saved" : "idle");
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [publishing, startPublish] = useTransition();
@@ -24,17 +26,17 @@ export function DiaryEditor({ partnerName, initial }: Props) {
   // 이미 올린 일기를 고칠 땐 자동 임시저장하지 않아요 (고치는 중인 글이 바로 보이면 안 되니까)
   const isDraftMode = !initial || initial.is_draft;
   const dirty = useRef(false);
-  const latest = useRef({ title, content, isPrivate, id });
+  const latest = useRef({ title, content, isPrivate, id, photos });
   useEffect(() => {
-    latest.current = { title, content, isPrivate, id };
-  }, [title, content, isPrivate, id]);
+    latest.current = { title, content, isPrivate, id, photos };
+  }, [title, content, isPrivate, id, photos]);
 
   const save = useCallback(async () => {
     const cur = latest.current;
-    if (!cur.content.trim() && !cur.title.trim()) return;
+    if (!cur.content.trim() && !cur.title.trim() && cur.photos.length === 0) return;
     setStatus("saving");
     try {
-      const res = await saveDraft({ id: cur.id, title: cur.title, content: cur.content, is_private: cur.isPrivate });
+      const res = await saveDraft({ id: cur.id, title: cur.title, content: cur.content, is_private: cur.isPrivate, photos: cur.photos });
       setId(res.id);
       if (!cur.id) window.history.replaceState(null, "", `/diary/new?draft=${res.id}`);
       setSavedAt(new Date(res.savedAt).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }));
@@ -50,7 +52,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
     if (!isDraftMode || !dirty.current) return;
     const t = setTimeout(save, 2000);
     return () => clearTimeout(t);
-  }, [title, content, isPrivate, isDraftMode, save]);
+  }, [title, content, isPrivate, photos, isDraftMode, save]);
 
   // 창을 닫거나 앱을 내릴 때도 저장
   useEffect(() => {
@@ -71,7 +73,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
     setError(null);
     startPublish(async () => {
       try {
-        await publishDiary({ id, title, content, is_private: isPrivate });
+        await publishDiary({ id, title, content, is_private: isPrivate, photos });
       } catch (e) {
         unstable_rethrow(e);
         setError("올리지 못했어요. 잠시 뒤 다시 시도해 주세요.");
@@ -96,7 +98,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
             }}
             className={cx(
               "flex items-center justify-center gap-1.5 truncate rounded-full py-2.5 text-sm font-semibold transition",
-              isPrivate === v ? (v ? "bg-stone-800 text-white" : "bg-brand-500 text-white") : "text-stone-500",
+              isPrivate === v ? (v ? "bg-ink text-onink" : "bg-brand-500 text-onbrand") : "text-stone-500",
             )}
           >
             <Icon className="size-4 shrink-0" />
@@ -129,6 +131,15 @@ export function DiaryEditor({ partnerName, initial }: Props) {
           placeholder="오늘 하루는 어땠어?"
           className="w-full resize-none bg-transparent text-[16px] leading-7 text-stone-700 outline-none placeholder:text-stone-300"
         />
+        <div className="mt-2 border-t border-brand-100 pt-3">
+          <PhotoPicker
+            value={photos}
+            onChange={(p) => {
+              setPhotos(p);
+              touch();
+            }}
+          />
+        </div>
       </div>
 
       {error && <p className="px-2 text-sm text-brand-600">{error}</p>}

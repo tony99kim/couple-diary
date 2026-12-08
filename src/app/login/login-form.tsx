@@ -30,7 +30,7 @@ export function LoginForm({ mode = "login" }: { mode?: "login" | "signup" }) {
         className={field}
       />
       {state.error && <p className="text-sm text-brand-600">{state.error}</p>}
-      <button disabled={pending} className="mt-1 rounded-full bg-brand-500 py-4 font-semibold text-white shadow-[0_6px_16px_-6px_rgb(236_90_126/0.6)] transition active:scale-[0.98] disabled:opacity-60">
+      <button disabled={pending} className="mt-1 rounded-full bg-brand-500 py-4 font-semibold text-onbrand shadow-[0_6px_16px_-6px_rgb(236_90_126/0.6)] transition active:scale-[0.98] disabled:opacity-60">
         {pending ? "잠시만요…" : isSignup ? "가입하고 들어가기" : "들어가기"}
       </button>
       <p className="text-center text-sm text-stone-500">

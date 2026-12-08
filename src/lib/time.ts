@@ -31,3 +31,10 @@ export function timeAgo(iso: string, now = new Date()): string {
   if (diff < 172800) return "어제";
   return new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, month: "long", day: "numeric" }).format(new Date(iso));
 }
+
+/** 최근 n일의 한국 날짜 목록(오래된 순)과 시작 시각 */
+export function recentDays(n: number) {
+  const now = Date.now();
+  const days = Array.from({ length: n }, (_, i) => todayKST(new Date(now - (n - 1 - i) * 86400000)));
+  return { days, since: new Date(`${days[0]}T00:00:00+09:00`).toISOString() };
+}

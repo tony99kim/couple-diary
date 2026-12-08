@@ -175,3 +175,92 @@ create policy "push own" on public.push_subscriptions for all to authenticated
 -- ── Data API 권한 (프로젝트 생성 때 자동 부여를 껐을 때 대비) ──────────
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
+
+-- ════════════════════════════════════════════════════════
+-- 추가 기능 (사진, 반응, 기분 기록, 오늘의 질문, 데이트 기록)
+-- ════════════════════════════════════════════════════════
+
+-- ── 사진: diaries.photos / wishes.photos 에 저장소 경로 배열 ──
+alter table public.diaries add column if not exists photos text[] not null default '{}';
+alter table public.wishes add column if not exists photos text[] not null default '{}';
+alter table public.wishes add column if not exists review text;
+alter table public.wishes add column if not exists visited_on date;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('photos', 'photos', false, 5242880, array['image/webp', 'image/jpeg', 'image/png'])
+on conflict (id) do nothing;
+
+drop policy if exists "photos read" on storage.objects;
+create policy "photos read" on storage.objects for select to authenticated
+  using (bucket_id = 'photos');
+drop policy if exists "photos upload own" on storage.objects;
+create policy "photos upload own" on storage.objects for insert to authenticated
+  with check (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists "photos delete own" on storage.objects;
+create policy "photos delete own" on storage.objects for delete to authenticated
+  using (bucket_id = 'photos' and owner = auth.uid());
+
+-- ── 하트 반응 (일기 / 기도) ─────────────────────────────
+create table if not exists public.reactions (
+  id uuid primary key default gen_random_uuid(),
+  target_type text not null check (target_type in ('diary', 'prayer')),
+  target_id uuid not null,
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (target_type, target_id, user_id)
+);
+alter table public.reactions enable row level security;
+drop policy if exists "reactions read" on public.reactions;
+create policy "reactions read" on public.reactions for select to authenticated using (true);
+drop policy if exists "reactions own" on public.reactions;
+create policy "reactions own" on public.reactions for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists "reactions delete own" on public.reactions;
+create policy "reactions delete own" on public.reactions for delete to authenticated using (user_id = auth.uid());
+
+-- ── 기분 기록 ─────────────────────────────────────────
+create table if not exists public.mood_logs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  emoji text,
+  text text,
+  created_at timestamptz not null default now()
+);
+create index if not exists mood_logs_idx on public.mood_logs (user_id, created_at desc);
+alter table public.mood_logs enable row level security;
+drop policy if exists "mood logs read" on public.mood_logs;
+create policy "mood logs read" on public.mood_logs for select to authenticated using (true);
+drop policy if exists "mood logs insert own" on public.mood_logs;
+create policy "mood logs insert own" on public.mood_logs for insert to authenticated with check (user_id = auth.uid());
+
+-- ── 오늘의 질문 답변 (내가 답해야 상대 답이 보여요) ────────────
+create table if not exists public.answers (
+  id uuid primary key default gen_random_uuid(),
+  question_date date not null default (now() at time zone 'Asia/Seoul')::date,
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  content text not null,
+  created_at timestamptz not null default now(),
+  unique (question_date, user_id)
+);
+alter table public.answers enable row level security;
+
+create or replace function public.has_answered(d date)
+returns boolean language sql security definer set search_path = public stable as $$
+  select exists (select 1 from public.answers where question_date = d and user_id = auth.uid());
+$$;
+
+-- 누가 답했는지만 알려 주는 함수 (내용은 RLS로 가려져요)
+create or replace function public.answered_users(d date)
+returns setof uuid language sql security definer set search_path = public stable as $$
+  select user_id from public.answers where question_date = d;
+$$;
+
+drop policy if exists "answers read" on public.answers;
+create policy "answers read" on public.answers for select to authenticated
+  using (user_id = auth.uid() or public.has_answered(question_date));
+drop policy if exists "answers insert own" on public.answers;
+create policy "answers insert own" on public.answers for insert to authenticated with check (user_id = auth.uid());
+drop policy if exists "answers update own" on public.answers;
+create policy "answers update own" on public.answers for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+grant select, insert, update, delete on all tables in schema public to authenticated;
