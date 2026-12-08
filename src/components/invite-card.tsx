@@ -8,7 +8,7 @@ export function InviteCard() {
   const [copied, setCopied] = useState(false);
   const share = async () => {
     const url = `${window.location.origin}/signup`;
-    const data = { title: "우리 교환일기", text: "우리 둘만의 교환일기에 들어와 줘 💌", url };
+    const data = { title: "오늘의 우리", text: "우리 둘만의 공간 '오늘의 우리'에 들어와 줘 💌", url };
     if (navigator.share) {
       try {
         await navigator.share(data);

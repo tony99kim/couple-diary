@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "우리 교환일기",
+  title: "오늘의 우리",
   description: "둘만의 교환일기",
-  appleWebApp: { capable: true, title: "교환일기", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "오늘의 우리", statusBarStyle: "default" },
   icons: { apple: "/icons/apple-touch-icon.png" },
 };
 

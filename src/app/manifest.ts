@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "우리 교환일기",
-    short_name: "교환일기",
+    name: "오늘의 우리",
+    short_name: "오늘의 우리",
     description: "둘만의 교환일기",
     start_url: "/",
     display: "standalone",
