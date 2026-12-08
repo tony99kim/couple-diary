@@ -8,10 +8,10 @@
 
 ## 계획
 
-1. **뼈대** ✅ 두 사람만 로그인, PWA(홈 화면 설치), 배포
-2. **교환일기**: 일기, 서로의 일기에 댓글, 나만 보는 비공개 일기
-3. **오늘의 마음**: 하루 마무리 기도 한 줄, 지금 기분·상태, 밤 알림
-4. **우리 위시리스트**: 가고 싶은 곳·먹고 싶은 음식(인스타 링크), 좋아하는 것·받고 싶은 선물
+1. ✅ **뼈대**: 두 사람만 로그인, PWA(홈 화면 설치), 배포
+2. ✅ **교환일기**: 일기, 서로의 일기에 댓글, 나만 보는 비공개 일기
+3. ✅ **오늘의 마음**: 하루 마무리 기도 한 줄, 지금 기분·상태, 알림(새 일기·댓글·기도, 밤 9시 반 기도 알림)
+4. ✅ **우리 위시리스트**: 가고 싶은 곳·먹고 싶은 것(인스타 링크, 다녀옴 체크), 받고 싶은 선물·좋아하는 것
 
 ## 처음 설정하기
 
@@ -19,16 +19,24 @@
 1. [supabase.com](https://supabase.com)에 GitHub로 가입하고 **New project**를 만들어요. Region은 **Northeast Asia (Seoul)**.
 2. **Authentication → Sign In / Providers**에서 **Allow new users to sign up**을 꺼요. (아무나 가입 못 하게)
 3. **Authentication → Users → Add user → Create new user**로 두 사람 계정을 만들어요. **Auto Confirm User**를 체크해요.
-4. **Project Settings → API Keys**에서 Project URL과 publishable key를 복사해 둬요.
+4. **SQL Editor**에 [`supabase/schema.sql`](supabase/schema.sql) 내용을 통째로 붙여넣고 **Run**. (표와 권한이 만들어져요)
+5. **Project Settings → API Keys**에서 Project URL, publishable key, secret key를 복사해 둬요.
+
+### 알림 키 만들기
+```bash
+npx web-push generate-vapid-keys
+```
+Public Key는 `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, Private Key는 `VAPID_PRIVATE_KEY`에 넣어요. `CRON_SECRET`은 아무 긴 문자열이면 돼요.
 
 ### 2. Vercel
 1. [vercel.com](https://vercel.com)에 GitHub로 가입하고 **Add New → Project**에서 이 저장소를 가져와요.
-2. **Environment Variables**에 `.env.example`의 세 값을 넣어요.
+2. **Environment Variables**에 `.env.example`의 값들을 채워 넣어요.
 3. **Deploy**를 누르면 끝이에요. 이후로는 GitHub에 올릴 때마다 자동 배포돼요.
 
 ### 3. 휴대폰에 설치
 - **아이폰**: Safari로 주소를 열고 공유 버튼 → **홈 화면에 추가**
 - **안드로이드**: Chrome으로 열고 메뉴 → **앱 설치** (또는 홈 화면에 추가)
+- 설치한 앱의 **설정 → 알림 켜기**를 누르면 알림을 받아요. (아이폰은 iOS 16.4 이상, 홈 화면에 설치한 앱에서만 돼요)
 
 ## 로컬에서 실행
 
