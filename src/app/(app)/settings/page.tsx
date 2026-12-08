@@ -1,14 +1,16 @@
 import { Suspense } from "react";
-import { getPeople } from "@/lib/data";
+import { Bell, LogOut, UserRound } from "lucide-react";
+import { getPeople, displayName } from "@/lib/data";
 import { saveNickname } from "@/app/actions";
 import { logout } from "@/app/login/actions";
 import { PushToggle } from "@/components/push-toggle";
-import { Button, Card, Loading, PageTitle, inputClass } from "@/components/ui";
+import { InviteCard } from "@/components/invite-card";
+import { Button, Card, Loading, PageHeader, SectionTitle, inputClass } from "@/components/ui";
 
 export default function Settings() {
   return (
     <>
-      <PageTitle>⚙️ 설정</PageTitle>
+      <PageHeader title="설정" />
       <Suspense fallback={<Loading />}>
         <Content />
       </Suspense>
@@ -17,25 +19,28 @@ export default function Settings() {
 }
 
 async function Content() {
-  const { me, user } = await getPeople();
+  const { me, partner, user } = await getPeople();
   return (
     <>
+      {!partner && <InviteCard />}
       <Card>
-        <h2 className="mb-2 font-semibold">내 이름</h2>
-        <form action={saveNickname} className="flex gap-2">
+        <SectionTitle icon={<UserRound className="size-4" />}>내 이름</SectionTitle>
+        <form action={saveNickname} className="flex items-center gap-2">
           <input name="nickname" defaultValue={me.nickname ?? ""} required className={inputClass} />
           <Button>저장</Button>
         </form>
-        <p className="mt-2 text-xs text-stone-400">상대방 화면에 이 이름으로 보여요.</p>
+        <p className="mt-2 px-1 text-xs text-stone-400">{partner ? `${displayName(partner)}의 화면에 이 이름으로 보여요.` : "상대방 화면에 이 이름으로 보여요."}</p>
       </Card>
       <Card>
-        <h2 className="mb-2 font-semibold">알림</h2>
+        <SectionTitle icon={<Bell className="size-4" />}>알림</SectionTitle>
         <PushToggle />
       </Card>
-      <Card>
-        <p className="text-sm text-stone-500">{user.email}</p>
-        <form action={logout} className="mt-2">
-          <button className="text-sm text-stone-400 underline">로그아웃</button>
+      <Card className="flex items-center justify-between gap-3">
+        <p className="min-w-0 truncate text-sm text-stone-500">{user.email}</p>
+        <form action={logout}>
+          <Button variant="ghost" size="sm">
+            <LogOut className="size-4" /> 로그아웃
+          </Button>
         </form>
       </Card>
     </>

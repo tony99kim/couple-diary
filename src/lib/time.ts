@@ -6,20 +6,28 @@ export function todayKST(now = new Date()): string {
 }
 
 export function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat("ko-KR", {
-    timeZone: TZ,
-    month: "long",
-    day: "numeric",
-    weekday: "short",
-  }).format(new Date(iso));
+  return new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, month: "long", day: "numeric", weekday: "short" }).format(
+    new Date(iso),
+  );
+}
+
+/** YYYY-MM-DD → 12월 9일 (수) */
+export function formatDay(day: string): string {
+  return formatDate(`${day}T12:00:00+09:00`);
 }
 
 export function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat("ko-KR", {
-    timeZone: TZ,
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(iso));
+  return new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }).format(
+    new Date(iso),
+  );
+}
+
+/** 방금 전 / 5분 전 / 3시간 전 / 어제 / 12월 1일 */
+export function timeAgo(iso: string, now = new Date()): string {
+  const diff = (now.getTime() - new Date(iso).getTime()) / 1000;
+  if (diff < 60) return "방금 전";
+  if (diff < 3600) return `${Math.floor(diff / 60)}분 전`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}시간 전`;
+  if (diff < 172800) return "어제";
+  return new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, month: "long", day: "numeric" }).format(new Date(iso));
 }

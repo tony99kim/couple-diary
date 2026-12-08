@@ -57,9 +57,11 @@ create table if not exists public.diaries (
   title text,
   content text not null,
   is_private boolean not null default false,
+  is_draft boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.diaries add column if not exists is_draft boolean not null default false;
 create index if not exists diaries_created_at_idx on public.diaries (created_at desc);
 
 create table if not exists public.comments (
@@ -118,10 +120,10 @@ drop policy if exists "profiles update own" on public.profiles;
 create policy "profiles update own" on public.profiles for update to authenticated
   using (id = auth.uid()) with check (id = auth.uid());
 
--- 일기: 공개 일기는 둘 다, 비공개 일기는 쓴 사람만
+-- 일기: 함께 보기 일기는 둘 다, 나만 보기·임시저장 일기는 쓴 사람만
 drop policy if exists "diaries read" on public.diaries;
 create policy "diaries read" on public.diaries for select to authenticated
-  using (not is_private or author_id = auth.uid());
+  using ((not is_private and not is_draft) or author_id = auth.uid());
 drop policy if exists "diaries insert own" on public.diaries;
 create policy "diaries insert own" on public.diaries for insert to authenticated
   with check (author_id = auth.uid());

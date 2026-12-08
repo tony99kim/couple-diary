@@ -11,7 +11,7 @@ export type Profile = {
 };
 
 export function displayName(p: Profile | null | undefined) {
-  return p?.nickname || "누군가";
+  return p?.nickname || "상대방";
 }
 
 /** 나와 상대방 프로필 */

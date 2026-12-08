@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { BookHeart, House, MapPinned, Settings } from "lucide-react";
 
 const tabs = [
-  { href: "/", label: "홈", emoji: "🏠" },
-  { href: "/diary", label: "일기", emoji: "📔" },
-  { href: "/wish", label: "위시", emoji: "📍" },
-  { href: "/settings", label: "설정", emoji: "⚙️" },
+  { href: "/", label: "홈", Icon: House },
+  { href: "/diary", label: "일기", Icon: BookHeart },
+  { href: "/wish", label: "위시", Icon: MapPinned },
+  { href: "/settings", label: "설정", Icon: Settings },
 ];
 
 export function Nav() {
@@ -16,18 +17,20 @@ export function Nav() {
 
 export function NavBar({ pathname }: { pathname: string }) {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-rose-100 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-      <ul className="mx-auto flex max-w-md">
-        {tabs.map((t) => {
-          const active = t.href === "/" ? pathname === "/" : pathname.startsWith(t.href);
+    <nav className="fixed inset-x-0 bottom-0 z-20 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <ul className="mx-auto flex max-w-md items-center justify-between rounded-full bg-white/90 p-1.5 shadow-soft ring-1 ring-brand-100 backdrop-blur-xl">
+        {tabs.map(({ href, label, Icon }) => {
+          const active = href === "/" ? pathname === "/" || pathname.startsWith("/prayer") || pathname.startsWith("/mood") : pathname.startsWith(href);
           return (
-            <li key={t.href} className="flex-1">
+            <li key={href} className="flex-1">
               <Link
-                href={t.href}
-                className={`flex flex-col items-center gap-0.5 py-2 text-xs ${active ? "font-semibold text-rose-500" : "text-stone-400"}`}
+                href={href}
+                className={`flex items-center justify-center gap-1.5 rounded-full py-2.5 text-sm font-semibold transition ${
+                  active ? "bg-brand-500 text-white shadow-[0_6px_16px_-6px_rgb(236_90_126/0.6)]" : "text-stone-400"
+                }`}
               >
-                <span className="text-xl">{t.emoji}</span>
-                {t.label}
+                <Icon className="size-5" strokeWidth={active ? 2.4 : 2} />
+                {active && <span>{label}</span>}
               </Link>
             </li>
           );

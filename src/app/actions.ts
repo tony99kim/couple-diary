@@ -15,41 +15,69 @@ function notifyPartner(partnerId: string | undefined, title: string, body: strin
 }
 
 // ── 일기 ──────────────────────────────────────────
-export async function createDiary(formData: FormData) {
-  const { me, partner, supabase } = await getPeople();
-  const title = text(formData, "title") || null;
-  const content = text(formData, "content");
-  const isPrivate = formData.get("is_private") === "on";
-  if (!content) return;
+export type DraftInput = { id?: string | null; title: string; content: string; is_private: boolean };
 
+/** 임시저장: 처음이면 새 초안을 만들고, 이후엔 같은 초안을 덮어써요. */
+export async function saveDraft(input: DraftInput): Promise<{ id: string; savedAt: string }> {
+  const { user, supabase } = await getPeople();
+  const row = {
+    title: input.title.trim() || null,
+    content: input.content,
+    is_private: input.is_private,
+    updated_at: new Date().toISOString(),
+  };
+  if (input.id) {
+    const { data, error } = await supabase
+      .from("diaries")
+      .update(row)
+      .eq("id", input.id)
+      .eq("author_id", user.id)
+      .eq("is_draft", true)
+      .select("id, updated_at")
+      .single();
+    if (!error && data) return { id: data.id, savedAt: data.updated_at };
+  }
   const { data, error } = await supabase
     .from("diaries")
-    .insert({ title, content, is_private: isPrivate })
-    .select("id")
+    .insert({ ...row, is_draft: true })
+    .select("id, updated_at")
     .single();
-  if (error) throw new Error("일기를 저장하지 못했어요.");
-
-  if (!isPrivate) {
-    notifyPartner(partner?.id, `📔 ${displayName(me)}의 새 일기`, title ?? content.slice(0, 40), `/diary/${data.id}`);
-  }
-  revalidatePath("/", "layout");
-  redirect(`/diary/${data.id}`);
+  if (error || !data) throw new Error("임시저장에 실패했어요.");
+  return { id: data.id, savedAt: data.updated_at };
 }
 
-export async function updateDiary(formData: FormData) {
-  const { supabase } = await getPeople();
-  const id = text(formData, "id");
-  const content = text(formData, "content");
-  if (!content) return;
-  await supabase
-    .from("diaries")
-    .update({
-      title: text(formData, "title") || null,
-      content,
-      is_private: formData.get("is_private") === "on",
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", id);
+/** 올리기: 초안이면 공개로 전환, 아니면 새로 만들기 */
+export async function publishDiary(input: DraftInput) {
+  const { user, me, partner, supabase } = await getPeople();
+  const content = input.content.trim();
+  if (!content) throw new Error("내용을 적어 주세요.");
+  const now = new Date().toISOString();
+  const row = { title: input.title.trim() || null, content, is_private: input.is_private, is_draft: false, updated_at: now };
+
+  let id = input.id ?? null;
+  if (id) {
+    const { data: existing } = await supabase.from("diaries").select("is_draft").eq("id", id).eq("author_id", user.id).maybeSingle();
+    if (!existing) id = null;
+    else {
+      await supabase
+        .from("diaries")
+        .update(existing.is_draft ? { ...row, created_at: now } : row)
+        .eq("id", id);
+      if (!existing.is_draft) {
+        revalidatePath("/", "layout");
+        redirect(`/diary/${id}`);
+      }
+    }
+  }
+  if (!id) {
+    const { data, error } = await supabase.from("diaries").insert(row).select("id").single();
+    if (error || !data) throw new Error("일기를 저장하지 못했어요.");
+    id = data.id as string;
+  }
+
+  if (!input.is_private) {
+    notifyPartner(partner?.id, `📔 ${displayName(me)}의 새 일기`, row.title ?? content.slice(0, 40), `/diary/${id}`);
+  }
   revalidatePath("/", "layout");
   redirect(`/diary/${id}`);
 }
@@ -94,7 +122,7 @@ export async function savePrayer(formData: FormData) {
     await supabase.from("prayers").update({ content }).eq("id", existing.id);
   } else {
     await supabase.from("prayers").insert({ content, for_date: today });
-    notifyPartner(partner?.id, `🙏 ${displayName(me)}의 오늘 기도`, content.slice(0, 80), "/");
+    notifyPartner(partner?.id, `🙏 ${displayName(me)}의 오늘 기도`, content.slice(0, 80), "/prayer");
   }
   revalidatePath("/", "layout");
 }
@@ -115,6 +143,7 @@ export async function saveMood(formData: FormData) {
     "/",
   );
   revalidatePath("/", "layout");
+  if (formData.get("back") === "1") redirect("/");
 }
 
 // ── 위시리스트 ─────────────────────────────────────

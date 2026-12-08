@@ -1,113 +1,171 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { getPeople, displayName } from "@/lib/data";
-import { formatDate, formatDateTime, todayKST } from "@/lib/time";
-import { savePrayer, saveMood } from "@/app/actions";
-import { Card, Loading, PageTitle, Button, inputClass } from "@/components/ui";
+import { BookHeart, ChevronRight, HandHeart, PenLine } from "lucide-react";
+import { getPeople, displayName, type Profile } from "@/lib/data";
+import { formatDate, timeAgo, todayKST } from "@/lib/time";
+import { josa } from "@/lib/josa";
+import { savePrayer } from "@/app/actions";
+import { Badge, Button, Card, Loading, SectionTitle, cx, inputClass } from "@/components/ui";
+import { InviteCard } from "@/components/invite-card";
 
 export default function Home() {
   return (
-    <>
-      <PageTitle>우리 교환일기 💌</PageTitle>
-      <Suspense fallback={<Loading />}>
-        <HomeContent />
-      </Suspense>
-    </>
+    <Suspense fallback={<Loading />}>
+      <HomeContent />
+    </Suspense>
   );
 }
 
-const MOODS = ["😊", "🥰", "😴", "😢", "😤", "🤒", "😵‍💫", "🔥"];
+function MoodCard({ person, label, mine }: { person: Profile | null; label: string; mine?: boolean }) {
+  const body = (
+    <div
+      className={cx(
+        "flex h-full flex-col gap-2 rounded-[24px] p-4 transition active:scale-[0.98]",
+        mine ? "bg-white/90 ring-1 ring-brand-100" : "bg-gradient-to-br from-brand-50 to-white ring-1 ring-brand-100",
+      )}
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-semibold text-stone-400">{label}</span>
+        {mine && <PenLine className="size-3.5 text-stone-300" />}
+      </div>
+      <span className="text-4xl leading-none">{person?.mood_emoji ?? (mine ? "🙂" : "🫥")}</span>
+      <p className="line-clamp-2 min-h-10 text-sm font-medium text-stone-700">
+        {person?.mood_text ?? (mine ? "지금 기분을 알려 주세요" : "아직 소식이 없어요")}
+      </p>
+      <span className="text-[11px] text-stone-400">{person?.mood_updated_at ? timeAgo(person.mood_updated_at) : " "}</span>
+    </div>
+  );
+  return mine ? <Link href="/mood">{body}</Link> : body;
+}
 
 async function HomeContent() {
   const { user, me, partner, supabase } = await getPeople();
   const today = todayKST();
+  const partnerName = displayName(partner);
 
-  const [{ data: prayers }, { data: diaries }] = await Promise.all([
+  const [{ data: prayers }, { data: diaries }, { count: draftCount }] = await Promise.all([
     supabase.from("prayers").select("author_id, content").eq("for_date", today),
     supabase
       .from("diaries")
-      .select("id, title, content, author_id, is_private, created_at")
+      .select("id, title, content, author_id, is_private, created_at, comments(count)")
+      .eq("is_draft", false)
       .order("created_at", { ascending: false })
-      .limit(3),
+      .limit(4),
+    supabase.from("diaries").select("id", { count: "exact", head: true }).eq("is_draft", true).eq("author_id", user.id),
   ]);
 
   const myPrayer = prayers?.find((p) => p.author_id === user.id);
   const partnerPrayer = prayers?.find((p) => p.author_id !== user.id);
-  const nameOf = (id: string) => (id === user.id ? "나" : displayName(partner));
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  const greeting = hour < 6 ? "늦은 밤이에요" : hour < 12 ? "좋은 아침이에요" : hour < 18 ? "좋은 오후예요" : "오늘 하루 수고했어요";
 
   return (
     <>
-      {/* 지금 마음 */}
-      <Card>
-        <h2 className="mb-3 font-semibold">🌤️ 지금 우리 마음</h2>
-        {partner && (
-          <div className="mb-4 rounded-xl bg-rose-50 p-3">
-            <p className="text-sm text-stone-500">{displayName(partner)}</p>
-            <p className="mt-1 text-lg">
-              {partner.mood_emoji ?? "🫥"} {partner.mood_text ?? "아직 소식이 없어요"}
-            </p>
-            {partner.mood_updated_at && (
-              <p className="mt-1 text-xs text-stone-400">{formatDateTime(partner.mood_updated_at)}</p>
-            )}
-          </div>
-        )}
-        <form action={saveMood} className="flex flex-col gap-2">
-          <p className="text-sm text-stone-500">나는 지금…</p>
-          <div className="flex flex-wrap gap-1">
-            {MOODS.map((m) => (
-              <label key={m} className="cursor-pointer">
-                <input type="radio" name="mood_emoji" value={m} defaultChecked={me.mood_emoji === m} className="peer sr-only" />
-                <span className="block rounded-lg p-1.5 text-2xl peer-checked:bg-rose-100">{m}</span>
-              </label>
-            ))}
-          </div>
-          <div className="flex gap-2">
-            <input name="mood_text" defaultValue={me.mood_text ?? ""} placeholder="예: 회의 지옥… 퇴근하고 싶다" className={inputClass} />
-            <Button>공유</Button>
-          </div>
-        </form>
-      </Card>
+      <header className="pt-2">
+        <p className="text-sm font-medium text-brand-500">{formatDate(new Date().toISOString())}</p>
+        <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-stone-900">
+          {greeting},<br />
+          {displayName(me)} {partner && <span className="text-brand-500">♥ {partnerName}</span>}
+        </h1>
+      </header>
 
-      {/* 기도 한 줄 */}
+      {!partner && <InviteCard />}
+
+      {/* 지금 우리 마음 */}
+      <section>
+        <SectionTitle>지금 우리 마음</SectionTitle>
+        <div className="grid grid-cols-2 gap-3">
+          <MoodCard person={me} label="나" mine />
+          <MoodCard person={partner} label={partner ? partnerName : "상대방"} />
+        </div>
+      </section>
+
+      {/* 오늘의 기도 */}
       <Card>
-        <h2 className="mb-3 font-semibold">🙏 오늘의 기도 한 줄 <span className="text-sm font-normal text-stone-400">{formatDate(new Date().toISOString())}</span></h2>
+        <SectionTitle
+          icon={<HandHeart className="size-4" />}
+          action={
+            <Link href="/prayer" className="flex items-center text-xs font-semibold text-stone-400">
+              지난 기도 <ChevronRight className="size-3.5" />
+            </Link>
+          }
+        >
+          오늘의 기도 한 줄
+        </SectionTitle>
+
         {partner && (
-          <div className="mb-3 rounded-xl bg-amber-50 p-3">
-            <p className="text-sm text-stone-500">{displayName(partner)}의 기도</p>
-            <p className="mt-1">{partnerPrayer?.content ?? "아직 오늘의 기도가 없어요"}</p>
+          <div className="mb-3 rounded-2xl bg-amber-50/70 p-4">
+            <p className="text-xs font-semibold text-amber-600">{partnerName} → 나</p>
+            <p className={cx("mt-1 text-[15px] leading-6", partnerPrayer ? "text-stone-800" : "text-stone-400")}>
+              {partnerPrayer?.content ?? "아직 오늘의 기도가 도착하지 않았어요"}
+            </p>
           </div>
         )}
-        <form action={savePrayer} className="flex gap-2">
+
+        <p className="mb-1.5 px-1 text-xs font-semibold text-stone-400">나 → {partner ? partnerName : "상대방"}</p>
+        <form action={savePrayer} className="flex items-center gap-2">
           <input
             name="content"
             defaultValue={myPrayer?.content ?? ""}
-            placeholder={`${displayName(partner)}를 위한 오늘의 기도`}
+            placeholder={partner ? `${josa(partnerName, "을/를")} 위한 오늘의 기도` : "오늘의 기도"}
             className={inputClass}
             required
           />
-          <Button>{myPrayer ? "수정" : "보내기"}</Button>
+          <Button size="md" className="px-4">
+            {myPrayer ? "수정" : "보내기"}
+          </Button>
         </form>
       </Card>
 
       {/* 최근 일기 */}
       <Card>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-semibold">📔 최근 일기</h2>
-          <Link href="/diary/new" className="text-sm text-rose-500">+ 쓰기</Link>
-        </div>
+        <SectionTitle
+          icon={<BookHeart className="size-4" />}
+          action={
+            <Link href="/diary/new" className="flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-600">
+              <PenLine className="size-3.5" /> 쓰기
+            </Link>
+          }
+        >
+          최근 일기
+        </SectionTitle>
+        {draftCount ? (
+          <Link href="/diary?f=draft" className="mb-2 flex items-center justify-between rounded-2xl bg-stone-50 px-4 py-3 text-sm text-stone-500">
+            <span>✏️ 쓰다 만 일기 {draftCount}개</span>
+            <ChevronRight className="size-4" />
+          </Link>
+        ) : null}
         {diaries && diaries.length > 0 ? (
-          <ul className="flex flex-col divide-y divide-rose-50">
-            {diaries.map((d) => (
-              <li key={d.id}>
-                <Link href={`/diary/${d.id}`} className="block py-2">
-                  <p className="truncate font-medium">{d.is_private && "🔒 "}{d.title || d.content.slice(0, 30)}</p>
-                  <p className="text-xs text-stone-400">{nameOf(d.author_id)} · {formatDate(d.created_at)}</p>
-                </Link>
-              </li>
-            ))}
+          <ul className="flex flex-col">
+            {diaries.map((d) => {
+              const mine = d.author_id === user.id;
+              const count = (d.comments as unknown as { count: number }[])[0]?.count ?? 0;
+              return (
+                <li key={d.id}>
+                  <Link href={`/diary/${d.id}`} className="flex items-center gap-3 rounded-2xl px-1 py-2.5 active:bg-brand-50/60">
+                    <span
+                      className={cx(
+                        "flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold",
+                        mine ? "bg-stone-100 text-stone-500" : "bg-brand-100 text-brand-600",
+                      )}
+                    >
+                      {(mine ? displayName(me) : partnerName).slice(0, 1)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-stone-800">{d.title || d.content.slice(0, 30)}</p>
+                      <p className="text-xs text-stone-400">
+                        {mine ? "나" : partnerName} · {timeAgo(d.created_at)}
+                        {count > 0 && ` · 댓글 ${count}`}
+                      </p>
+                    </div>
+                    {d.is_private && <Badge tone="stone">🔒</Badge>}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         ) : (
-          <p className="text-sm text-stone-400">첫 일기를 써 볼까요?</p>
+          <p className="py-4 text-center text-sm text-stone-400">첫 일기를 써 볼까요?</p>
         )}
       </Card>
     </>

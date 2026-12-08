@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { login, signup, type LoginState } from "./actions";
 
 const field =
-  "rounded-xl border border-rose-200 bg-white px-4 py-3 outline-none focus:border-rose-400";
+  "w-full rounded-2xl border-0 bg-white px-4 py-3.5 text-[15px] outline-none ring-1 ring-brand-100 placeholder:text-stone-400 focus:ring-2 focus:ring-brand-300";
 
 export function LoginForm({ mode = "login" }: { mode?: "login" | "signup" }) {
   const isSignup = mode === "signup";
@@ -29,15 +29,15 @@ export function LoginForm({ mode = "login" }: { mode?: "login" | "signup" }) {
         placeholder={isSignup ? "비밀번호 (6자 이상)" : "비밀번호"}
         className={field}
       />
-      {state.error && <p className="text-sm text-rose-500">{state.error}</p>}
-      <button disabled={pending} className="rounded-xl bg-rose-400 py-3 font-semibold text-white disabled:opacity-60">
+      {state.error && <p className="text-sm text-brand-600">{state.error}</p>}
+      <button disabled={pending} className="mt-1 rounded-full bg-brand-500 py-4 font-semibold text-white shadow-[0_6px_16px_-6px_rgb(236_90_126/0.6)] transition active:scale-[0.98] disabled:opacity-60">
         {pending ? "잠시만요…" : isSignup ? "가입하고 들어가기" : "들어가기"}
       </button>
       <p className="text-center text-sm text-stone-500">
         {isSignup ? (
-          <>이미 가입했나요? <Link href="/login" className="text-rose-500">로그인</Link></>
+          <>이미 가입했나요? <Link href="/login" className="text-brand-600">로그인</Link></>
         ) : (
-          <>처음이에요? <Link href="/signup" className="text-rose-500">회원가입</Link></>
+          <>처음이에요? <Link href="/signup" className="text-brand-600">회원가입</Link></>
         )}
       </p>
     </form>

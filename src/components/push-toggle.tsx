@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui";
 import { removePushSubscription, savePushSubscription, sendTestPush } from "@/app/actions";
 
 function urlBase64ToUint8Array(base64: string) {
@@ -74,20 +75,20 @@ export function PushToggle() {
 
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm text-stone-500">{msg[state]}</p>
+      <p className="px-1 text-sm text-stone-500">{msg[state]}</p>
       {state === "off" && (
-        <button disabled={busy} onClick={enable} className="rounded-xl bg-rose-400 py-2 font-semibold text-white disabled:opacity-60">
+        <Button size="lg" disabled={busy} onClick={enable}>
           🔔 알림 켜기
-        </button>
+        </Button>
       )}
       {state === "on" && (
         <div className="flex gap-2">
-          <button disabled={busy} onClick={() => sendTestPush()} className="flex-1 rounded-xl bg-rose-50 py-2 text-rose-500">
+          <Button variant="soft" className="flex-1" disabled={busy} onClick={() => sendTestPush()}>
             테스트 알림
-          </button>
-          <button disabled={busy} onClick={disable} className="flex-1 rounded-xl bg-stone-100 py-2 text-stone-500">
+          </Button>
+          <Button variant="ghost" className="flex-1 bg-stone-100" disabled={busy} onClick={disable}>
             알림 끄기
-          </button>
+          </Button>
         </div>
       )}
     </div>
