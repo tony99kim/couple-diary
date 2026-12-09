@@ -7,6 +7,7 @@ import { discardDraft, publishDiary, saveDraft } from "@/app/actions";
 import { setLeaveGuard } from "@/lib/leave-guard";
 import { Button, cx } from "@/components/ui";
 import { PhotoPicker } from "@/components/photo-picker";
+import { josa } from "@/lib/josa";
 
 // 이 기기에 쓰던 내용을 같이 보관해요. 인터넷이 끊겨 서버 저장이 안 돼도 글이 사라지지 않게.
 type Backup = { title: string; content: string; isPrivate: boolean; photos: string[]; at: number };
@@ -50,6 +51,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
   // 이미 올린 일기를 고칠 땐 자동 임시저장하지 않아요 (고치는 중인 글이 바로 보이면 안 되니까)
   const isDraftMode = !initial || initial.is_draft;
   const dirty = useRef(false);
+  const publishingRef = useRef(false);
   const latest = useRef({ title, content, isPrivate, id, photos });
   useEffect(() => {
     latest.current = { title, content, isPrivate, id, photos };
@@ -82,6 +84,8 @@ export function DiaryEditor({ partnerName, initial }: Props) {
   }, [title, content, isPrivate, photos, id, initial?.id]);
 
   const save = useCallback(async () => {
+    // 올리는 중에는 임시저장하지 않아요 (올린 뒤에 같은 글이 임시저장본으로 또 생기지 않게)
+    if (publishingRef.current) return;
     const cur = latest.current;
     if (!cur.content.trim() && !cur.title.trim() && cur.photos.length === 0) return;
     if (!navigator.onLine) {
@@ -204,6 +208,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
       return;
     }
     leavingRef.current = true; // 올리는 중엔 나갈 때 임시저장하지 않아요
+    publishingRef.current = true;
     const backup = { title, content, isPrivate, photos, at: Date.now() };
     startPublish(async () => {
       try {
@@ -213,6 +218,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
         unstable_rethrow(e);
         writeBackup(id, backup);
         leavingRef.current = false;
+        publishingRef.current = false;
         setError("올리지 못했어요. 잠시 뒤 다시 시도해 주세요.");
       }
     });
@@ -223,7 +229,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
       {/* 공개 범위 */}
       <div className="grid grid-cols-2 gap-1 rounded-full bg-white/80 p-1 ring-1 ring-brand-100">
         {[
-          { v: false, label: `${partnerName}와 함께 보기`, Icon: Users },
+          { v: false, label: `${josa(partnerName, "와/과")} 함께 보기`, Icon: Users },
           { v: true, label: "나만 보기", Icon: Lock },
         ].map(({ v, label, Icon }) => (
           <button

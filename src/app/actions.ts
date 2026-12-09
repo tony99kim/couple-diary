@@ -50,6 +50,9 @@ export async function saveDraft(input: DraftInput): Promise<{ id: string; savedA
       await cleanupRemovedPhotos(supabase, prev?.photos, row.photos);
       return { id: data.id, savedAt: data.updated_at };
     }
+    // 이미 올린 일기면 새 임시저장본을 만들지 않아요 (같은 글이 두 번 생기지 않게)
+    const { data: still } = await supabase.from("diaries").select("id").eq("id", input.id).eq("author_id", user.id).maybeSingle();
+    if (still) throw new Error("이미 올린 일기예요.");
   }
   const { data, error } = await supabase
     .from("diaries")
@@ -80,10 +83,11 @@ export async function publishDiary(input: DraftInput) {
     const { data: existing } = await supabase.from("diaries").select("is_draft, photos").eq("id", id).eq("author_id", user.id).maybeSingle();
     if (!existing) id = null;
     else {
-      await supabase
+      const { error } = await supabase
         .from("diaries")
         .update(existing.is_draft ? { ...row, created_at: now } : row)
         .eq("id", id);
+      if (error) throw new Error("일기를 저장하지 못했어요.");
       await cleanupRemovedPhotos(supabase, existing.photos, row.photos);
       if (!existing.is_draft) {
         revalidatePath("/", "layout");
@@ -125,7 +129,8 @@ export async function addComment(formData: FormData) {
   const diaryId = text(formData, "diary_id");
   const content = text(formData, "content");
   if (!content) return;
-  await supabase.from("comments").insert({ diary_id: diaryId, content });
+  const { error } = await supabase.from("comments").insert({ diary_id: diaryId, content });
+  if (error) throw new Error("댓글을 남기지 못했어요.");
   notifyPartner(partner?.id, `💬 ${displayName(me)}의 댓글`, content.slice(0, 60), `/diary/${diaryId}`, `comment-${diaryId}`);
   revalidatePath(`/diary/${diaryId}`);
 }
@@ -150,9 +155,11 @@ export async function savePrayer(formData: FormData) {
     .maybeSingle();
 
   if (existing) {
-    await supabase.from("prayers").update({ content }).eq("id", existing.id);
+    const { error } = await supabase.from("prayers").update({ content }).eq("id", existing.id);
+    if (error) throw new Error("기도를 저장하지 못했어요.");
   } else {
-    await supabase.from("prayers").insert({ content, for_date: today });
+    const { error } = await supabase.from("prayers").insert({ content, for_date: today });
+    if (error) throw new Error("기도를 저장하지 못했어요.");
     notifyPartner(partner?.id, `🙏 ${displayName(me)}의 오늘 기도`, content.slice(0, 80), "/prayer", "prayer");
   }
   revalidatePath("/", "layout");
@@ -163,10 +170,11 @@ export async function saveMood(formData: FormData) {
   const { user, me, partner, supabase } = await getPeople();
   const mood_emoji = text(formData, "mood_emoji") || null;
   const mood_text = text(formData, "mood_text") || null;
-  await Promise.all([
+  const [{ error }] = await Promise.all([
     supabase.from("profiles").update({ mood_emoji, mood_text, mood_updated_at: new Date().toISOString() }).eq("id", user.id),
     supabase.from("mood_logs").insert({ emoji: mood_emoji, text: mood_text }),
   ]);
+  if (error) throw new Error("마음을 저장하지 못했어요.");
   notifyPartner(
     partner?.id,
     `${mood_emoji ?? "🌤️"} ${displayName(me)}의 지금 마음`,
@@ -189,7 +197,8 @@ export async function addWish(formData: FormData) {
   const rawUrl = text(formData, "url");
   // "instagram.com/..."처럼 https:// 없이 붙여넣어도 링크가 되게
   const url = rawUrl ? (/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`) : null;
-  await supabase.from("wishes").insert({ kind, title, url, memo: text(formData, "memo") || null });
+  const { error } = await supabase.from("wishes").insert({ kind, title, url, memo: text(formData, "memo") || null });
+  if (error) throw new Error("위시를 추가하지 못했어요.");
 
   const label = { place: "📍 가고 싶은 곳", food: "🍜 먹고 싶은 것", gift: "🎁 받고 싶은 선물", like: "💗 좋아하는 것" }[kind];
   notifyPartner(partner?.id, `${label} 추가 (${displayName(me)})`, title, `/wish?kind=${kind}`, `wish-${kind}`);
@@ -218,7 +227,8 @@ export async function saveNickname(formData: FormData) {
   const { user, supabase } = await getPeople();
   const nickname = text(formData, "nickname");
   if (!nickname) return;
-  await supabase.from("profiles").update({ nickname }).eq("id", user.id);
+  const { error } = await supabase.from("profiles").update({ nickname: nickname.slice(0, 20) }).eq("id", user.id);
+  if (error) throw new Error("이름을 저장하지 못했어요.");
   revalidatePath("/", "layout");
 }
 
@@ -227,12 +237,13 @@ export async function savePushSubscription(sub: {
   keys: { p256dh: string; auth: string };
 }) {
   const { user, supabase } = await getPeople();
-  await supabase.from("push_subscriptions").upsert({
+  const { error } = await supabase.from("push_subscriptions").upsert({
     endpoint: sub.endpoint,
     user_id: user.id,
     p256dh: sub.keys.p256dh,
     auth: sub.keys.auth,
   });
+  if (error) throw new Error("알림 등록에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
 }
 
 export async function removePushSubscription(endpoint: string) {
@@ -278,16 +289,19 @@ export async function saveAnswer(formData: FormData) {
   const today = todayKST();
   // 지난 질문에도 답할 수 있어요 (오늘까지만)
   const asked = text(formData, "date");
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(asked) && asked <= today ? asked : today;
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(asked) && !Number.isNaN(Date.parse(asked)) && asked <= today ? asked : today;
   const { data: existing } = await supabase
     .from("answers")
     .select("id")
     .eq("question_date", day)
     .eq("user_id", user.id)
     .maybeSingle();
-  if (existing) await supabase.from("answers").update({ content }).eq("id", existing.id);
-  else {
-    await supabase.from("answers").insert({ content, question_date: day });
+  if (existing) {
+    const { error } = await supabase.from("answers").update({ content }).eq("id", existing.id);
+    if (error) throw new Error("답을 저장하지 못했어요.");
+  } else {
+    const { error } = await supabase.from("answers").insert({ content, question_date: day });
+    if (error) throw new Error("답을 저장하지 못했어요.");
     if (day === today) notifyPartner(partner?.id, `💭 ${josa(displayName(me), "이/가")} 오늘의 질문에 답했어요`, "답하면 서로의 답이 보여요", "/", "answer");
   }
   revalidatePath("/", "layout");
@@ -297,16 +311,18 @@ export async function saveAnswer(formData: FormData) {
 export async function recordVisit(input: { id: string; visited_on: string; review: string; photos: string[] }) {
   const { supabase } = await getPeople();
   const { data: prev } = await supabase.from("wishes").select("photos").eq("id", input.id).maybeSingle();
-  await supabase
+  const visited = /^\d{4}-\d{2}-\d{2}$/.test(input.visited_on) && !Number.isNaN(Date.parse(input.visited_on)) ? input.visited_on : todayKST();
+  const { error } = await supabase
     .from("wishes")
     .update({
       done: true,
       done_at: new Date().toISOString(),
-      visited_on: input.visited_on || todayKST(),
+      visited_on: visited,
       review: input.review.trim() || null,
       photos: input.photos.slice(0, 6),
     })
     .eq("id", input.id);
+  if (error) throw new Error("저장하지 못했어요.");
   await cleanupRemovedPhotos(supabase, prev?.photos, input.photos.slice(0, 6));
   revalidatePath("/wish");
   redirect("/wish?kind=memories");

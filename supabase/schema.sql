@@ -190,9 +190,24 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('photos', 'photos', false, 5242880, array['image/webp', 'image/jpeg', 'image/png'])
 on conflict (id) do nothing;
 
+-- 사진 보기: 내가 올린 사진, 함께 보는 일기의 사진, 위시 추억 사진만.
+-- (나만 보기·임시저장 일기의 사진은 상대가 저장소를 직접 뒤져도 안 보여요. 미리보기는 uid/thumb/파일 이름이에요.)
 drop policy if exists "photos read" on storage.objects;
 create policy "photos read" on storage.objects for select to authenticated
-  using (bucket_id = 'photos');
+  using (
+    bucket_id = 'photos' and (
+      (storage.foldername(name))[1] = auth.uid()::text
+      or exists (
+        select 1 from public.diaries d
+        where not d.is_private and not d.is_draft
+          and replace(name, '/thumb/', '/') = any (d.photos)
+      )
+      or exists (
+        select 1 from public.wishes w
+        where replace(name, '/thumb/', '/') = any (w.photos)
+      )
+    )
+  );
 drop policy if exists "photos upload own" on storage.objects;
 create policy "photos upload own" on storage.objects for insert to authenticated
   with check (bucket_id = 'photos' and (storage.foldername(name))[1] = auth.uid()::text);
@@ -264,3 +279,9 @@ create policy "answers update own" on public.answers for update to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 grant select, insert, update, delete on all tables in schema public to authenticated;
+
+-- 로그인 안 한 사람은 DB 함수를 부를 수 없게 (누가 답했는지 같은 정보가 밖으로 새지 않게)
+revoke execute on function public.has_answered(date) from public, anon;
+revoke execute on function public.answered_users(date) from public, anon;
+grant execute on function public.has_answered(date) to authenticated;
+grant execute on function public.answered_users(date) to authenticated;

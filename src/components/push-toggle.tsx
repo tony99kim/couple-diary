@@ -70,14 +70,19 @@ export function PushToggle() {
 
   async function disable() {
     setBusy(true);
-    const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.getSubscription();
-    if (sub) {
-      await removePushSubscription(sub.endpoint);
-      await sub.unsubscribe();
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) {
+        await removePushSubscription(sub.endpoint);
+        await sub.unsubscribe();
+      }
+      setState("off");
+    } catch {
+      alert("알림을 끄지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.");
+    } finally {
+      setBusy(false);
     }
-    setState("off");
-    setBusy(false);
   }
 
   const msg: Record<State, string> = {
