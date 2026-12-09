@@ -15,6 +15,7 @@ type State = "loading" | "unsupported" | "ios-install" | "off" | "on" | "denied"
 export function PushToggle() {
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
+  const [hint, setHint] = useState<string | null>(null);
 
   useEffect(() => {
     const check = async () => {
@@ -48,7 +49,11 @@ export function PushToggle() {
       const key = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
       if (!key) throw new Error("알림 키가 아직 설정되지 않았어요.");
       const permission = await Notification.requestPermission();
-      if (permission !== "granted") return setState("denied");
+      if (permission !== "granted") {
+        setHint("아직 휴대폰에서 알림이 막혀 있어요. 앱을 지우고 Chrome에서 다시 설치하면 허용 창이 새로 떠요.");
+        return setState("denied");
+      }
+      setHint(null);
       const reg = await navigator.serviceWorker.ready;
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
@@ -87,6 +92,7 @@ export function PushToggle() {
   return (
     <div className="flex flex-col gap-2">
       <p className="px-1 text-sm text-stone-500">{msg[state]}</p>
+      {hint && <p className="rounded-2xl bg-amber-50 px-3 py-2 text-sm text-amber-700">{hint}</p>}
       {state === "off" && (
         <Button size="lg" disabled={busy} onClick={enable}>
           🔔 알림 켜기
