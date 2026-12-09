@@ -1,27 +1,35 @@
 import { Suspense } from "react";
 import { getPeople, displayName } from "@/lib/data";
-import { formatDay, todayKST } from "@/lib/time";
+import { formatDay, formatMonth, monthRange, parseMonth, todayKST } from "@/lib/time";
+import { MonthNav } from "@/components/month-nav";
 import { Card, Empty, Loading, PageHeader, cx } from "@/components/ui";
 import { HeartButton } from "@/components/heart-button";
 
-export default function PrayerPage() {
+export default function PrayerPage(props: PageProps<"/prayer">) {
   return (
     <>
       <PageHeader subtitle="하루를 마무리하는 한 줄" title="우리의 기도 🙏" />
       <Suspense fallback={<Loading />}>
-        <PrayerList />
+        <PrayerList {...props} />
       </Suspense>
     </>
   );
 }
 
-async function PrayerList() {
+async function PrayerList({ searchParams }: PageProps<"/prayer">) {
+  const { m } = await searchParams;
+  const month = parseMonth(m);
+  const { first, next } = monthRange(month);
   const { user, me, partner, supabase } = await getPeople();
-  const { data } = await supabase
-    .from("prayers")
-    .select("id, author_id, content, for_date")
-    .order("for_date", { ascending: false })
-    .limit(120);
+  const [{ data }, { count: allCount }] = await Promise.all([
+    supabase
+      .from("prayers")
+      .select("id, author_id, content, for_date")
+      .gte("for_date", first)
+      .lt("for_date", next)
+      .order("for_date", { ascending: false }),
+    supabase.from("prayers").select("id", { count: "exact", head: true }),
+  ]);
 
   type P = { id: string; content: string };
   const byDay = new Map<string, { mine?: P; theirs?: P }>();
@@ -40,8 +48,14 @@ async function PrayerList() {
   const total = data?.length ?? 0;
   const today = todayKST();
 
+  const nav = <MonthNav month={month} href={(mo) => (mo === today.slice(0, 7) ? "/prayer" : `/prayer?m=${mo}`)} />;
   if (days.length === 0) {
-    return <Empty emoji="🕊️" title="아직 기도가 없어요" desc="홈에서 오늘의 기도 한 줄을 보내 보세요." />;
+    return (
+      <>
+        {nav}
+        <Empty emoji="🕊️" title={`${formatMonth(month)}엔 기도가 없어요`} desc="홈에서 오늘의 기도 한 줄을 보내 보세요." />
+      </>
+    );
   }
 
   const me_ = displayName(me);
@@ -49,7 +63,10 @@ async function PrayerList() {
 
   return (
     <>
-      <p className="-mt-2 text-sm text-stone-500">지금까지 {total}개의 기도를 나눴어요.</p>
+      {nav}
+      <p className="-mt-2 px-1 text-sm text-stone-500">
+        이 달 {total}개 · 지금까지 {allCount ?? total}개의 기도를 나눴어요.
+      </p>
       <ol className="relative flex flex-col gap-4 border-l-2 border-dashed border-brand-200 pl-5">
         {days.map(([day, p]) => (
           <li key={day} className="relative">

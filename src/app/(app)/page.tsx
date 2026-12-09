@@ -4,13 +4,12 @@ import { BookHeart, ChevronRight, HandHeart, MessageCircleHeart, PenLine } from 
 import { getPeople, displayName, type Profile } from "@/lib/data";
 import { formatDate, timeAgo, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
-import { saveAnswer } from "@/app/actions";
+import { AnswerBox } from "@/components/answer-box";
 import { PrayerBox } from "@/components/prayer-box";
-import { SubmitButton } from "@/components/submit-button";
 import { questionFor } from "@/lib/questions";
 import { HeartButton } from "@/components/heart-button";
 import { TodayStamps, type StampKey } from "@/components/today-stamps";
-import { Badge, Card, Loading, SectionTitle, cx, inputClass } from "@/components/ui";
+import { Badge, Card, Loading, SectionTitle, cx } from "@/components/ui";
 import { InviteCard } from "@/components/invite-card";
 
 export default function Home() {
@@ -181,28 +180,26 @@ async function HomeContent() {
           오늘의 질문
         </SectionTitle>
         <p className="mb-4 text-lg font-bold leading-snug text-stone-900">Q. {question}</p>
-        {myAnswer ? (
-          <div className="flex flex-col gap-2">
-            <div className="rounded-2xl bg-white/90 px-4 py-3 ring-1 ring-brand-100">
-              <p className="text-[11px] font-semibold text-stone-400">나의 답</p>
-              <p className="mt-0.5 whitespace-pre-wrap text-[15px] leading-6 text-stone-800">{myAnswer.content}</p>
+        <div className="flex flex-col gap-2">
+          <AnswerBox
+            key={myAnswer?.content ?? ""}
+            day={today}
+            content={myAnswer?.content ?? null}
+            hint={
+              partnerAnswered && !myAnswer ? (
+                <p className="px-1 text-xs font-semibold text-brand-500">💌 {josa(partnerName, "이/가")} 먼저 답했어요! 답하면 볼 수 있어요.</p>
+              ) : undefined
+            }
+          />
+          {myAnswer && partner && (
+            <div className="rounded-2xl bg-brand-50 px-4 py-3">
+              <p className="text-[11px] font-semibold text-brand-500">{partnerName}의 답</p>
+              <p className={cx("mt-0.5 whitespace-pre-wrap text-[15px] leading-6", partnerAnswer ? "text-stone-800" : "text-stone-400")}>
+                {partnerAnswer?.content ?? "아직 답하지 않았어요. 답하면 알림이 가요."}
+              </p>
             </div>
-            {partner && (
-              <div className="rounded-2xl bg-brand-50 px-4 py-3">
-                <p className="text-[11px] font-semibold text-brand-500">{partnerName}의 답</p>
-                <p className={cx("mt-0.5 whitespace-pre-wrap text-[15px] leading-6", partnerAnswer ? "text-stone-800" : "text-stone-400")}>
-                  {partnerAnswer?.content ?? "아직 답하지 않았어요. 답하면 알림이 가요."}
-                </p>
-              </div>
-            )}
-          </div>
-        ) : (
-          <form action={saveAnswer} className="flex flex-col gap-2">
-            {partnerAnswered && <p className="px-1 text-xs font-semibold text-brand-500">💌 {josa(partnerName, "이/가")} 먼저 답했어요! 답하면 볼 수 있어요.</p>}
-            <textarea name="content" required rows={2} placeholder="내 답을 적어 주세요" className={cx(inputClass, "resize-none")} />
-            <SubmitButton className="self-end" pendingText="보내는 중…">답하고 확인하기</SubmitButton>
-          </form>
-        )}
+          )}
+        </div>
       </Card>
 
       {/* 최근 일기 */}

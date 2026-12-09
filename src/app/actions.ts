@@ -275,7 +275,10 @@ export async function saveAnswer(formData: FormData) {
   const { user, me, partner, supabase } = await getPeople();
   const content = text(formData, "content");
   if (!content) return;
-  const day = todayKST();
+  const today = todayKST();
+  // 지난 질문에도 답할 수 있어요 (오늘까지만)
+  const asked = text(formData, "date");
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(asked) && asked <= today ? asked : today;
   const { data: existing } = await supabase
     .from("answers")
     .select("id")
@@ -285,7 +288,7 @@ export async function saveAnswer(formData: FormData) {
   if (existing) await supabase.from("answers").update({ content }).eq("id", existing.id);
   else {
     await supabase.from("answers").insert({ content, question_date: day });
-    notifyPartner(partner?.id, `💭 ${josa(displayName(me), "이/가")} 오늘의 질문에 답했어요`, "답하면 서로의 답이 보여요", "/", "answer");
+    if (day === today) notifyPartner(partner?.id, `💭 ${josa(displayName(me), "이/가")} 오늘의 질문에 답했어요`, "답하면 서로의 답이 보여요", "/", "answer");
   }
   revalidatePath("/", "layout");
 }

@@ -38,3 +38,35 @@ export function recentDays(n: number) {
   const days = Array.from({ length: n }, (_, i) => todayKST(new Date(now - (n - 1 - i) * 86400000)));
   return { days, since: new Date(`${days[0]}T00:00:00+09:00`).toISOString() };
 }
+
+/** ?m=YYYY-MM 값을 읽어요. 이상하거나 미래면 이번 달. */
+export function parseMonth(m: string | string[] | undefined): string {
+  const cur = todayKST().slice(0, 7);
+  const v = typeof m === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : cur;
+  return v > cur ? cur : v;
+}
+
+/** YYYY-MM에서 n달 이동 */
+export function shiftMonth(month: string, n: number): string {
+  const [y, mo] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, mo - 1 + n, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+/** 그 달의 첫날·다음 달 첫날 (YYYY-MM-DD)과 한국 시간 기준 ISO 범위 */
+export function monthRange(month: string) {
+  const first = `${month}-01`;
+  const next = `${shiftMonth(month, 1)}-01`;
+  return {
+    first,
+    next,
+    startISO: new Date(`${first}T00:00:00+09:00`).toISOString(),
+    endISO: new Date(`${next}T00:00:00+09:00`).toISOString(),
+  };
+}
+
+/** 2026-12 → 2026년 12월 */
+export function formatMonth(month: string) {
+  const [y, m] = month.split("-");
+  return `${y}년 ${Number(m)}월`;
+}
