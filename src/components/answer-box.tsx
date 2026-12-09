@@ -1,0 +1,72 @@
+"use client";
+
+import { useState } from "react";
+import { Pencil } from "lucide-react";
+import { saveAnswer } from "@/app/actions";
+import { cx, inputClass } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
+
+/** 내 답: 답한 뒤엔 문장으로 보이고, "고치기"로 다시 고칠 수 있어요. 지난 질문에도 답할 수 있어요. */
+export function AnswerBox({
+  day,
+  content,
+  hint,
+  submitLabel = "답하고 확인하기",
+  tone = "white",
+}: {
+  day: string;
+  content: string | null;
+  hint?: React.ReactNode;
+  submitLabel?: string;
+  tone?: "white" | "stone";
+}) {
+  const [editing, setEditing] = useState(false);
+
+  if (content && !editing) {
+    return (
+      <div className={cx("rounded-2xl px-4 py-3", tone === "white" ? "bg-white/90 ring-1 ring-brand-100" : "bg-stone-50")}>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[11px] font-semibold text-stone-400">나의 답</p>
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="-my-1 flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold text-stone-400 active:bg-stone-100"
+          >
+            <Pencil className="size-3" /> 고치기
+          </button>
+        </div>
+        <p className="mt-0.5 whitespace-pre-wrap text-[15px] leading-6 text-stone-800">{content}</p>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      action={async (fd) => {
+        await saveAnswer(fd);
+        setEditing(false);
+      }}
+      className="flex flex-col gap-2"
+    >
+      {hint}
+      <input type="hidden" name="date" value={day} />
+      <textarea
+        name="content"
+        required
+        rows={2}
+        defaultValue={content ?? ""}
+        autoFocus={editing}
+        placeholder="내 답을 적어 주세요"
+        className={cx(inputClass, "resize-none")}
+      />
+      <div className="flex justify-end gap-2">
+        {editing && (
+          <button type="button" onClick={() => setEditing(false)} className="rounded-full px-4 text-sm font-semibold text-stone-400">
+            취소
+          </button>
+        )}
+        <SubmitButton pendingText="보내는 중…">{editing ? "고치기 완료" : submitLabel}</SubmitButton>
+      </div>
+    </form>
+  );
+}

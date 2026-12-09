@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ChevronLeft, ChevronRight, Lock, MessageCircle, PenLine, Users } from "lucide-react";
 import { getPeople, displayName } from "@/lib/data";
-import { formatDate, timeAgo } from "@/lib/time";
+import { formatDate, formatMonth, monthRange, parseMonth, timeAgo, todayKST } from "@/lib/time";
+import { MonthNav } from "@/components/month-nav";
 import { signPhotos } from "@/lib/photos";
 import { Badge, Card, Empty, LinkButton, Loading, PageHeader, Segments, cx } from "@/components/ui";
 
@@ -31,7 +32,10 @@ const FILTERS = ["all", "partner", "mine", "private", "draft"] as const;
 type Filter = (typeof FILTERS)[number];
 
 async function List({ searchParams }: PageProps<"/diary">) {
-  const { f, page: pageParam } = await searchParams;
+  const { f, page: pageParam, m } = await searchParams;
+  const month = parseMonth(m);
+  const isCurMonth = month === todayKST().slice(0, 7);
+  const { startISO, endISO } = monthRange(month);
   const page = Math.max(1, Number(pageParam) || 1);
   const filter: Filter = FILTERS.includes(f as Filter) ? (f as Filter) : "all";
   const { user, partner, supabase } = await getPeople();
@@ -44,7 +48,7 @@ async function List({ searchParams }: PageProps<"/diary">) {
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   if (filter === "draft") q = q.eq("is_draft", true).eq("author_id", user.id);
   else {
-    q = q.eq("is_draft", false);
+    q = q.eq("is_draft", false).gte("created_at", startISO).lt("created_at", endISO);
     if (filter === "mine") q = q.eq("author_id", user.id);
     if (filter === "partner") q = q.neq("author_id", user.id);
     if (filter === "private") q = q.eq("is_private", true).eq("author_id", user.id);
@@ -59,15 +63,17 @@ async function List({ searchParams }: PageProps<"/diary">) {
     (diaries ?? []).map((d) => d.photos?.[0]).filter(Boolean) as string[],
   );
 
-  const seg = (key: Filter, label: string) => ({ href: key === "all" ? "/diary" : `/diary?f=${key}`, label, active: filter === key });
-  const pages = Math.max(1, Math.ceil((total ?? 0) / PAGE_SIZE));
-  const pageHref = (n: number) => {
+  const listHref = (fl: Filter, mo: string, n = 1) => {
     const sp = new URLSearchParams();
-    if (filter !== "all") sp.set("f", filter);
+    if (fl !== "all") sp.set("f", fl);
+    if (fl !== "draft" && mo !== todayKST().slice(0, 7)) sp.set("m", mo);
     if (n > 1) sp.set("page", String(n));
     const qs = sp.toString();
     return qs ? `/diary?${qs}` : "/diary";
   };
+  const seg = (key: Filter, label: string) => ({ href: listHref(key, month), label, active: filter === key });
+  const pages = Math.max(1, Math.ceil((total ?? 0) / PAGE_SIZE));
+  const pageHref = (n: number) => listHref(filter, month, n);
 
   return (
     <>
@@ -81,12 +87,14 @@ async function List({ searchParams }: PageProps<"/diary">) {
         ]}
       />
 
+      {filter !== "draft" && <MonthNav month={month} href={(mo) => listHref(filter, mo)} />}
+
       {!diaries?.length ? (
         <Empty
           emoji={filter === "draft" ? "✏️" : "📔"}
-          title={filter === "draft" ? "쓰다 만 일기가 없어요" : "아직 일기가 없어요"}
-          desc="오늘 하루를 적어 볼까요?"
-          action={<LinkButton href="/diary/new">일기 쓰기</LinkButton>}
+          title={filter === "draft" ? "쓰다 만 일기가 없어요" : isCurMonth ? "이번 달 일기가 아직 없어요" : `${formatMonth(month)}엔 일기가 없어요`}
+          desc={isCurMonth || filter === "draft" ? "오늘 하루를 적어 볼까요?" : "다른 달을 넘겨 보세요."}
+          action={isCurMonth || filter === "draft" ? <LinkButton href="/diary/new">일기 쓰기</LinkButton> : undefined}
         />
       ) : (
         <ul className="flex flex-col gap-3">
