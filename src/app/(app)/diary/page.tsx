@@ -139,7 +139,7 @@ async function List({ searchParams }: PageProps<"/diary">) {
                       {d.photos?.[0] && thumbs[d.photos[0]] && (
                         <div className="relative size-20 shrink-0 overflow-hidden rounded-2xl bg-brand-50">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={thumbs[d.photos[0]]} alt="" className="size-full object-cover" />
+                          <img src={`${thumbs[d.photos[0]]}?s=thumb`} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
                           {d.photos.length > 1 && (
                             <span className="absolute bottom-1 right-1 rounded-full bg-black/50 px-1.5 text-[10px] font-bold text-onbrand">+{d.photos.length - 1}</span>
                           )}

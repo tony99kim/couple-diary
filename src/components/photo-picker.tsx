@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/image";
+import { thumbPath, thumbSrc } from "@/lib/photo-path";
 
 type Props = { value: string[]; onChange: (paths: string[]) => void; max?: number };
 
@@ -30,6 +31,11 @@ export function PhotoPicker({ value, onChange, max = 6 }: Props) {
         const path = `${uid}/${crypto.randomUUID()}.${ext}`;
         const { error: upErr } = await supabase.storage.from("photos").upload(path, blob, { contentType: blob.type, cacheControl: "31536000" });
         if (upErr) throw upErr;
+        // 목록용 작은 미리보기도 같이 올려요 (실패해도 원본이 대신 보여요)
+        try {
+          const small = await compressImage(f, 640, 0.72);
+          await supabase.storage.from("photos").upload(thumbPath(path), small, { contentType: small.type, cacheControl: "31536000" });
+        } catch {}
         setUrls((u) => ({ ...u, [path]: URL.createObjectURL(blob) }));
         added.push(path);
       } catch {
@@ -48,7 +54,7 @@ export function PhotoPicker({ value, onChange, max = 6 }: Props) {
         {value.map((p) => (
           <div key={p} className="relative size-20 shrink-0 overflow-hidden rounded-2xl bg-brand-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={urls[p] ?? `/api/photo/${p}`} alt="" className="size-full object-cover" />
+            <img src={urls[p] ?? thumbSrc(p)} alt="" className="size-full object-cover" />
             <button
               type="button"
               aria-label="사진 빼기"
