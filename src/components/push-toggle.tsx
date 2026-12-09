@@ -17,7 +17,7 @@ export function PushToggle() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    (async () => {
+    const check = async () => {
       const isIOS = /iPhone|iPad/.test(navigator.userAgent);
       const standalone = window.matchMedia("(display-mode: standalone)").matches;
       if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
@@ -28,7 +28,18 @@ export function PushToggle() {
       const reg = await navigator.serviceWorker.register("/sw.js");
       const sub = await reg.pushManager.getSubscription();
       setState(sub ? "on" : "off");
-    })();
+    };
+    void check();
+    // 기기 설정에서 알림을 허용하고 돌아오면 바로 다시 확인해요
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
   }, []);
 
   async function enable() {
@@ -68,7 +79,7 @@ export function PushToggle() {
     loading: "확인 중…",
     unsupported: "이 브라우저는 알림을 지원하지 않아요.",
     "ios-install": "아이폰은 Safari 공유 버튼 → '홈 화면에 추가'로 설치한 뒤 거기서 켜 주세요.",
-    denied: "알림이 차단돼 있어요. 기기 설정에서 이 앱의 알림을 허용해 주세요.",
+    denied: "알림이 차단돼 있어요. 휴대폰 설정 → 애플리케이션 → 오늘의 우리 → 알림에서 허용한 뒤 아래 버튼을 눌러 주세요.",
     off: "새 일기·댓글·기도, 밤 9시 반 기도 알림을 받아요.",
     on: "알림이 켜져 있어요 🔔",
   };
@@ -79,6 +90,11 @@ export function PushToggle() {
       {state === "off" && (
         <Button size="lg" disabled={busy} onClick={enable}>
           🔔 알림 켜기
+        </Button>
+      )}
+      {state === "denied" && (
+        <Button size="lg" variant="soft" disabled={busy} onClick={enable}>
+          허용했어요, 다시 켜기
         </Button>
       )}
       {state === "on" && (
