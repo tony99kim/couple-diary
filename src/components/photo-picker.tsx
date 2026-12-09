@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/image";
@@ -14,6 +14,11 @@ export function PhotoPicker({ value, onChange, max = 6 }: Props) {
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  // 올리는 동안 사진을 빼도 다시 살아나지 않게 늘 최신 목록을 써요
+  const current = useRef(value);
+  useEffect(() => {
+    current.current = value;
+  }, [value]);
 
   async function onFiles(files: FileList | null) {
     if (!files?.length) return;
@@ -44,7 +49,7 @@ export function PhotoPicker({ value, onChange, max = 6 }: Props) {
         setUploading((n) => n - 1);
       }
     }
-    onChange([...value, ...added]);
+    if (added.length) onChange([...current.current, ...added].slice(0, max));
     if (input.current) input.current.value = "";
   }
 

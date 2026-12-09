@@ -1,8 +1,10 @@
-const CACHE = "oneul-v2"; // 앱 파일, 오프라인 화면
+const CACHE = "oneul-v3"; // 오프라인 화면, 아이콘
+const STATIC = "oneul-static-v1"; // 앱 파일·글꼴 (배포할 때마다 새 파일이 생겨서 개수를 제한해요)
 const PAGES = "oneul-pages-v1"; // 최근에 본 화면 (오프라인에서 보기)
-const PHOTOS = "oneul-photos-v1"; // 사진 (파일 이름이 안 바뀌어서 한 번 받으면 끝)
-const KEEP = [CACHE, PAGES, PHOTOS];
+const PHOTOS = "oneul-photos-v2"; // 사진 (파일 이름이 안 바뀌어서 한 번 받으면 끝)
+const KEEP = [CACHE, STATIC, PAGES, PHOTOS];
 const PRECACHE = ["/offline.html", "/icons/icon-192.png", "/icons/icon-512.png"];
+const MAX_STATIC = 250;
 const MAX_PAGES = 40;
 const MAX_PHOTOS = 300;
 
@@ -25,13 +27,20 @@ async function trim(name, max) {
   for (let i = 0; i < keys.length - max; i++) await cache.delete(keys[i]);
 }
 
-function cacheFirst(req, name, max) {
+// 진짜 파일만 저장해요. 로그인이 풀려서 로그인 화면으로 돌려보내진 응답이 사진 자리에 저장되면 안 되니까요.
+function cacheable(res, onlyImages) {
+  if (!res.ok || res.redirected || res.type !== "basic") return false;
+  if (onlyImages && !(res.headers.get("content-type") || "").startsWith("image/")) return false;
+  return true;
+}
+
+function cacheFirst(req, name, max, onlyImages) {
   return caches.open(name).then((cache) =>
     cache.match(req).then(
       (hit) =>
         hit ||
         fetch(req).then((res) => {
-          if (res.ok) {
+          if (cacheable(res, onlyImages)) {
             cache.put(req, res.clone()).then(() => max && trim(name, max));
           }
           return res;
@@ -48,13 +57,13 @@ self.addEventListener("fetch", (event) => {
 
   // 정적 파일: 캐시 우선 (빠른 화면)
   if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/fonts/")) {
-    event.respondWith(cacheFirst(req, CACHE));
+    event.respondWith(cacheFirst(req, STATIC, MAX_STATIC));
     return;
   }
 
   // 사진: 캐시 우선. 오프라인에서도 보여요.
   if (url.pathname.startsWith("/api/photo/")) {
-    event.respondWith(cacheFirst(req, PHOTOS, MAX_PHOTOS));
+    event.respondWith(cacheFirst(req, PHOTOS, MAX_PHOTOS, true));
     return;
   }
 
@@ -96,7 +105,13 @@ self.addEventListener("message", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  const data = event.data ? event.data.json() : {};
+  // 내용이 이상해도 알림은 꼭 띄워요 (안 띄우면 아이폰이 알림 구독을 끊을 수 있어요)
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
   event.waitUntil(
     self.registration.showNotification(data.title || "오늘의 우리", {
       body: data.body || "",
@@ -134,13 +149,13 @@ self.addEventListener("notificationclick", (event) => {
   const url = event.notification.data?.url || "/";
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
-      for (const c of list) {
-        if ("focus" in c) {
-          c.navigate(url);
-          return c.focus();
-        }
-      }
-      return clients.openWindow(url);
+      const c = list.find((w) => "focus" in w);
+      if (!c) return clients.openWindow(url);
+      // 열려 있는 앱을 앞으로 가져오고 알림이 가리키는 화면으로 옮겨요. 옮기지 못하면 새로 열어요.
+      return c
+        .focus()
+        .then((w) => (w || c).navigate(url))
+        .catch(() => clients.openWindow(url));
     }),
   );
 });

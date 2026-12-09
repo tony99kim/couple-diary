@@ -1,10 +1,13 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendPush } from "@/lib/push";
 import { todayKST } from "@/lib/time";
+import { josa } from "@/lib/josa";
 
 // Vercel Cron이 매일 밤 9시 30분(KST)에 호출해요. 오늘 기도를 아직 안 쓴 사람에게 알림.
 export async function GET(request: Request) {
-  if (request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
+  // 비밀값이 비어 있으면 "Bearer undefined"로 누구나 부를 수 있으니 막아요
+  const secret = process.env.CRON_SECRET;
+  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return new Response("Unauthorized", { status: 401 });
   }
   const admin = createAdminClient();
@@ -25,7 +28,7 @@ export async function GET(request: Request) {
         const partner = all.find((o) => o.id !== p.id);
         return sendPush([p.id], {
           title: "🙏 오늘 하루 마무리",
-          body: `${partner?.nickname ?? "우리"}를 위한 기도 한 줄 남겨 줄래요?`,
+          body: `${josa(partner?.nickname || "우리", "을/를")} 위한 기도 한 줄 남겨 줄래요?`,
           url: "/",
           tag: "reminder",
         });
