@@ -9,7 +9,9 @@ import { DiaryEditor } from "@/components/diary-editor";
 import { PhotoGrid } from "@/components/photo-grid";
 import { HeartButton } from "@/components/heart-button";
 import { signPhotos } from "@/lib/photos";
-import { Badge, Button, Card, Loading, cx, inputClass } from "@/components/ui";
+import { ConfirmDelete } from "@/components/confirm-delete";
+import { SubmitButton } from "@/components/submit-button";
+import { Badge, Card, Loading, cx, inputClass } from "@/components/ui";
 
 export default function DiaryPage(props: PageProps<"/diary/[id]">) {
   return (
@@ -87,7 +89,7 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
             </Link>
             <form action={deleteDiary}>
               <input type="hidden" name="id" value={id} />
-              <button className="rounded-full px-4 py-2 text-sm font-semibold text-stone-400">삭제</button>
+              <ConfirmDelete className="rounded-full px-4 py-2 text-sm font-semibold text-stone-400" confirmLabel="정말 지울까요?" />
             </form>
             </>
           )}
@@ -120,7 +122,7 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
                     <form action={deleteComment}>
                       <input type="hidden" name="id" value={c.id} />
                       <input type="hidden" name="diary_id" value={id} />
-                      <button className="px-2 pt-1 text-[11px] text-stone-300">삭제</button>
+                      <ConfirmDelete className="px-2 pt-1 text-[11px] text-stone-300" />
                     </form>
                   )}
                 </li>
@@ -130,9 +132,9 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
           <form action={addComment} className="flex items-center gap-2">
             <input type="hidden" name="diary_id" value={id} />
             <input name="content" required placeholder="따뜻한 한마디" className={inputClass} />
-            <Button aria-label="댓글 등록" className="size-12 px-0">
+            <SubmitButton aria-label="댓글 등록" className="size-12 px-0">
               <Send className="size-5" />
-            </Button>
+            </SubmitButton>
           </form>
         </Card>
       )}

@@ -30,9 +30,9 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims는 로그인 토큰을 서버에서 바로 검증해요 (만료됐을 때만 Supabase에 다녀와요).
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims?.sub ? data.claims : null;
 
   const path = request.nextUrl.pathname;
   const isLoginPage = path.startsWith("/login") || path.startsWith("/signup");

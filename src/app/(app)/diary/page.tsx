@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Lock, MessageCircle, PenLine, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock, MessageCircle, PenLine, Users } from "lucide-react";
 import { getPeople, displayName } from "@/lib/data";
 import { formatDate, timeAgo } from "@/lib/time";
 import { signPhotos } from "@/lib/photos";
@@ -25,20 +25,23 @@ export default function DiaryList(props: PageProps<"/diary">) {
   );
 }
 
+const PAGE_SIZE = 15;
+
 const FILTERS = ["all", "partner", "mine", "private", "draft"] as const;
 type Filter = (typeof FILTERS)[number];
 
 async function List({ searchParams }: PageProps<"/diary">) {
-  const { f } = await searchParams;
+  const { f, page: pageParam } = await searchParams;
+  const page = Math.max(1, Number(pageParam) || 1);
   const filter: Filter = FILTERS.includes(f as Filter) ? (f as Filter) : "all";
   const { user, partner, supabase } = await getPeople();
   const partnerName = displayName(partner);
 
   let q = supabase
     .from("diaries")
-    .select("id, title, content, author_id, is_private, is_draft, created_at, updated_at, photos, comments(count)")
+    .select("id, title, content, author_id, is_private, is_draft, created_at, updated_at, photos, comments(count)", { count: "exact" })
     .order(filter === "draft" ? "updated_at" : "created_at", { ascending: false })
-    .limit(100);
+    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   if (filter === "draft") q = q.eq("is_draft", true).eq("author_id", user.id);
   else {
     q = q.eq("is_draft", false);
@@ -46,7 +49,7 @@ async function List({ searchParams }: PageProps<"/diary">) {
     if (filter === "partner") q = q.neq("author_id", user.id);
     if (filter === "private") q = q.eq("is_private", true).eq("author_id", user.id);
   }
-  const [{ data: diaries }, { count: draftCount }] = await Promise.all([
+  const [{ data: diaries, count: total }, { count: draftCount }] = await Promise.all([
     q,
     supabase.from("diaries").select("id", { count: "exact", head: true }).eq("is_draft", true).eq("author_id", user.id),
   ]);
@@ -57,6 +60,14 @@ async function List({ searchParams }: PageProps<"/diary">) {
   );
 
   const seg = (key: Filter, label: string) => ({ href: key === "all" ? "/diary" : `/diary?f=${key}`, label, active: filter === key });
+  const pages = Math.max(1, Math.ceil((total ?? 0) / PAGE_SIZE));
+  const pageHref = (n: number) => {
+    const sp = new URLSearchParams();
+    if (filter !== "all") sp.set("f", filter);
+    if (n > 1) sp.set("page", String(n));
+    const qs = sp.toString();
+    return qs ? `/diary?${qs}` : "/diary";
+  };
 
   return (
     <>
@@ -139,6 +150,49 @@ async function List({ searchParams }: PageProps<"/diary">) {
           })}
         </ul>
       )}
+      {pages > 1 && <Pager page={page} pages={pages} href={pageHref} />}
     </>
+  );
+}
+
+/** 페이지 번호: 지금 페이지 앞뒤로 2개씩 보여요 */
+function Pager({ page, pages, href }: { page: number; pages: number; href: (n: number) => string }) {
+  const from = Math.max(1, Math.min(page - 2, pages - 4));
+  const nums = Array.from({ length: Math.min(5, pages) }, (_, i) => from + i);
+  const arrow = "flex size-10 items-center justify-center rounded-full text-stone-500";
+  return (
+    <nav aria-label="페이지" className="flex items-center justify-center gap-1 pt-1">
+      {page > 1 ? (
+        <Link href={href(page - 1)} aria-label="이전 페이지" className={cx(arrow, "active:bg-brand-50")}>
+          <ChevronLeft className="size-5" />
+        </Link>
+      ) : (
+        <span className={cx(arrow, "opacity-30")}>
+          <ChevronLeft className="size-5" />
+        </span>
+      )}
+      {nums.map((n) => (
+        <Link
+          key={n}
+          href={href(n)}
+          aria-current={n === page ? "page" : undefined}
+          className={cx(
+            "flex size-10 items-center justify-center rounded-full text-sm font-semibold",
+            n === page ? "bg-brand-500 text-onbrand" : "text-stone-500 active:bg-brand-50",
+          )}
+        >
+          {n}
+        </Link>
+      ))}
+      {page < pages ? (
+        <Link href={href(page + 1)} aria-label="다음 페이지" className={cx(arrow, "active:bg-brand-50")}>
+          <ChevronRight className="size-5" />
+        </Link>
+      ) : (
+        <span className={cx(arrow, "opacity-30")}>
+          <ChevronRight className="size-5" />
+        </span>
+      )}
+    </nav>
   );
 }

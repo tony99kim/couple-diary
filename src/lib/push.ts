@@ -2,7 +2,7 @@ import "server-only";
 import * as webpush from "web-push";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type PushPayload = { title: string; body: string; url?: string };
+export type PushPayload = { title: string; body: string; url?: string; tag?: string };
 
 function configured() {
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -33,6 +33,7 @@ export async function sendPush(userIds: string[], payload: PushPayload) {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
           JSON.stringify(payload),
+          { TTL: 60 * 60 * 24, urgency: "high" },
         );
       } catch (err: unknown) {
         const status = (err as { statusCode?: number }).statusCode;

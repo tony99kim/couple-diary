@@ -1,12 +1,28 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/admin";
 
-/** 저장소 경로 → 1시간짜리 서명 URL */
-export async function signPhotos(supabase: SupabaseClient, paths: string[]): Promise<Record<string, string>> {
-  const unique = [...new Set(paths.filter(Boolean))];
-  if (unique.length === 0) return {};
-  const { data } = await supabase.storage.from("photos").createSignedUrls(unique, 60 * 60);
+/** 사진 경로 → 우리 앱 주소. 주소가 늘 같아서 휴대폰이 한 번 받은 사진을 다시 받지 않아요. */
+export function photoUrl(path: string) {
+  return `/api/photo/${path}`;
+}
+
+/** 저장소 경로 → 화면에서 쓸 주소 (예전 이름을 그대로 둬요) */
+export async function signPhotos(_supabase: SupabaseClient, paths: string[]): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
-  for (const d of data ?? []) if (d.path && d.signedUrl) out[d.path] = d.signedUrl;
+  for (const p of paths) if (p) out[p] = photoUrl(p);
   return out;
+}
+
+/** 더 이상 안 쓰는 사진 파일을 저장소에서 지워요 (무료 1GB 아끼기). 실패해도 조용히 넘어가요. */
+export async function removePhotos(supabase: SupabaseClient, paths: (string | null | undefined)[]) {
+  const list = [...new Set(paths.filter((p): p is string => !!p))];
+  if (list.length === 0) return;
+  // 상대가 올린 사진(위시 추억)도 지울 수 있게, 가능하면 관리자 키로 지워요.
+  const client = createAdminClient() ?? supabase;
+  try {
+    await client.storage.from("photos").remove(list);
+  } catch {
+    // 무시
+  }
 }

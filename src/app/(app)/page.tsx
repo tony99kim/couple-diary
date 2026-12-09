@@ -4,11 +4,13 @@ import { BookHeart, ChevronRight, HandHeart, MessageCircleHeart, PenLine } from 
 import { getPeople, displayName, type Profile } from "@/lib/data";
 import { formatDate, timeAgo, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
-import { saveAnswer, savePrayer } from "@/app/actions";
+import { saveAnswer } from "@/app/actions";
+import { PrayerBox } from "@/components/prayer-box";
+import { SubmitButton } from "@/components/submit-button";
 import { questionFor } from "@/lib/questions";
 import { HeartButton } from "@/components/heart-button";
 import { TodayStamps, type StampKey } from "@/components/today-stamps";
-import { Badge, Button, Card, Loading, SectionTitle, cx, inputClass } from "@/components/ui";
+import { Badge, Card, Loading, SectionTitle, cx, inputClass } from "@/components/ui";
 import { InviteCard } from "@/components/invite-card";
 
 export default function Home() {
@@ -159,18 +161,11 @@ async function HomeContent() {
             <span className="text-brand-500">{josa(partnerName, "이/가")} ♥를 보냈어요</span>
           )}
         </p>
-        <form action={savePrayer} className="flex items-center gap-2">
-          <input
-            name="content"
-            defaultValue={myPrayer?.content ?? ""}
-            placeholder={partner ? `${josa(partnerName, "을/를")} 위한 오늘의 기도` : "오늘의 기도"}
-            className={inputClass}
-            required
-          />
-          <Button size="md" className="px-4">
-            {myPrayer ? "수정" : "보내기"}
-          </Button>
-        </form>
+        <PrayerBox
+          key={myPrayer?.content ?? ""}
+          content={myPrayer?.content ?? null}
+          placeholder={partner ? `${josa(partnerName, "을/를")} 위한 오늘의 기도` : "오늘의 기도"}
+        />
       </Card>
 
       {/* 오늘의 질문 */}
@@ -205,7 +200,7 @@ async function HomeContent() {
           <form action={saveAnswer} className="flex flex-col gap-2">
             {partnerAnswered && <p className="px-1 text-xs font-semibold text-brand-500">💌 {josa(partnerName, "이/가")} 먼저 답했어요! 답하면 볼 수 있어요.</p>}
             <textarea name="content" required rows={2} placeholder="내 답을 적어 주세요" className={cx(inputClass, "resize-none")} />
-            <Button className="self-end">답하고 확인하기</Button>
+            <SubmitButton className="self-end" pendingText="보내는 중…">답하고 확인하기</SubmitButton>
           </form>
         )}
       </Card>
