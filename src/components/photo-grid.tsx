@@ -18,7 +18,7 @@ export function PhotoGrid({ urls, className = "" }: { urls: string[]; className?
             className={cx("overflow-hidden bg-brand-50", urls.length === 1 ? "aspect-[4/3]" : "aspect-square", urls.length === 3 && i === 0 && "col-span-2 aspect-[2/1]")}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={u} alt="" loading="lazy" className="size-full object-cover" />
+            <img src={urls.length === 1 ? u : `${u}?s=thumb`} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
           </button>
         ))}
       </div>

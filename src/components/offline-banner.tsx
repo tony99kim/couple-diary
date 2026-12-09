@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { WifiOff } from "lucide-react";
 import { savePushSubscription } from "@/app/actions";
 
@@ -22,6 +23,24 @@ async function syncPush() {
 
 export function OfflineBanner() {
   const [offline, setOffline] = useState(false);
+  const router = useRouter();
+
+  // 앱을 내렸다가 30초 넘게 지나서 다시 열면, 또는 인터넷이 다시 연결되면 새 내용을 불러와요
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 30_000 && navigator.onLine) router.refresh();
+    };
+    const onOnline = () => router.refresh();
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onOnline);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [router]);
+
   useEffect(() => {
     const update = () => setOffline(!navigator.onLine);
     update();
