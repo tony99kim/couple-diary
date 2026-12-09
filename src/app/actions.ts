@@ -7,12 +7,20 @@ import { getPeople, displayName } from "@/lib/data";
 import { sendPush } from "@/lib/push";
 import { todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
+import { removePhotos } from "@/lib/photos";
 
 const text = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 
-function notifyPartner(partnerId: string | undefined, title: string, body: string, url: string) {
+/** tag가 같은 알림은 쌓이지 않고 최신 것 하나로 바뀌어요. */
+function notifyPartner(partnerId: string | undefined, title: string, body: string, url: string, tag?: string) {
   if (!partnerId) return;
-  after(() => sendPush([partnerId], { title, body, url }));
+  after(() => sendPush([partnerId], { title, body, url, tag }));
+}
+
+/** 일기에서 빠진 사진을 저장소에서도 지워요 */
+async function cleanupRemovedPhotos(supabase: Awaited<ReturnType<typeof getPeople>>["supabase"], before: string[] | null | undefined, after_: string[]) {
+  const keep = new Set(after_);
+  await removePhotos(supabase, (before ?? []).filter((p) => !keep.has(p)));
 }
 
 // ── 일기 ──────────────────────────────────────────
@@ -29,6 +37,7 @@ export async function saveDraft(input: DraftInput): Promise<{ id: string; savedA
     updated_at: new Date().toISOString(),
   };
   if (input.id) {
+    const { data: prev } = await supabase.from("diaries").select("photos").eq("id", input.id).eq("author_id", user.id).eq("is_draft", true).maybeSingle();
     const { data, error } = await supabase
       .from("diaries")
       .update(row)
@@ -37,7 +46,10 @@ export async function saveDraft(input: DraftInput): Promise<{ id: string; savedA
       .eq("is_draft", true)
       .select("id, updated_at")
       .single();
-    if (!error && data) return { id: data.id, savedAt: data.updated_at };
+    if (!error && data) {
+      await cleanupRemovedPhotos(supabase, prev?.photos, row.photos);
+      return { id: data.id, savedAt: data.updated_at };
+    }
   }
   const { data, error } = await supabase
     .from("diaries")
@@ -65,13 +77,14 @@ export async function publishDiary(input: DraftInput) {
 
   let id = input.id ?? null;
   if (id) {
-    const { data: existing } = await supabase.from("diaries").select("is_draft").eq("id", id).eq("author_id", user.id).maybeSingle();
+    const { data: existing } = await supabase.from("diaries").select("is_draft, photos").eq("id", id).eq("author_id", user.id).maybeSingle();
     if (!existing) id = null;
     else {
       await supabase
         .from("diaries")
         .update(existing.is_draft ? { ...row, created_at: now } : row)
         .eq("id", id);
+      await cleanupRemovedPhotos(supabase, existing.photos, row.photos);
       if (!existing.is_draft) {
         revalidatePath("/", "layout");
         redirect(`/diary/${id}`);
@@ -85,7 +98,7 @@ export async function publishDiary(input: DraftInput) {
   }
 
   if (!input.is_private) {
-    notifyPartner(partner?.id, `📔 ${displayName(me)}의 새 일기`, row.title ?? content.slice(0, 40), `/diary/${id}`);
+    notifyPartner(partner?.id, `📔 ${displayName(me)}의 새 일기`, row.title ?? content.slice(0, 40), `/diary/${id}`, "diary");
   }
   revalidatePath("/", "layout");
   redirect(`/diary/${id}`);
@@ -94,13 +107,15 @@ export async function publishDiary(input: DraftInput) {
 /** 일기 쓰다 나갈 때 "지우고 나가기"를 고르면 임시저장본을 지워요. 올린 일기는 건드리지 않아요. */
 export async function discardDraft(id: string) {
   const { user, supabase } = await getPeople();
-  await supabase.from("diaries").delete().eq("id", id).eq("author_id", user.id).eq("is_draft", true);
+  const { data } = await supabase.from("diaries").delete().eq("id", id).eq("author_id", user.id).eq("is_draft", true).select("photos");
+  await removePhotos(supabase, (data ?? []).flatMap((d) => d.photos ?? []));
   revalidatePath("/", "layout");
 }
 
 export async function deleteDiary(formData: FormData) {
-  const { supabase } = await getPeople();
-  await supabase.from("diaries").delete().eq("id", text(formData, "id"));
+  const { user, supabase } = await getPeople();
+  const { data } = await supabase.from("diaries").delete().eq("id", text(formData, "id")).eq("author_id", user.id).select("photos");
+  await removePhotos(supabase, (data ?? []).flatMap((d) => d.photos ?? []));
   revalidatePath("/", "layout");
   redirect("/diary");
 }
@@ -111,7 +126,7 @@ export async function addComment(formData: FormData) {
   const content = text(formData, "content");
   if (!content) return;
   await supabase.from("comments").insert({ diary_id: diaryId, content });
-  notifyPartner(partner?.id, `💬 ${displayName(me)}의 댓글`, content.slice(0, 60), `/diary/${diaryId}`);
+  notifyPartner(partner?.id, `💬 ${displayName(me)}의 댓글`, content.slice(0, 60), `/diary/${diaryId}`, `comment-${diaryId}`);
   revalidatePath(`/diary/${diaryId}`);
 }
 
@@ -138,7 +153,7 @@ export async function savePrayer(formData: FormData) {
     await supabase.from("prayers").update({ content }).eq("id", existing.id);
   } else {
     await supabase.from("prayers").insert({ content, for_date: today });
-    notifyPartner(partner?.id, `🙏 ${displayName(me)}의 오늘 기도`, content.slice(0, 80), "/prayer");
+    notifyPartner(partner?.id, `🙏 ${displayName(me)}의 오늘 기도`, content.slice(0, 80), "/prayer", "prayer");
   }
   revalidatePath("/", "layout");
 }
@@ -157,6 +172,7 @@ export async function saveMood(formData: FormData) {
     `${mood_emoji ?? "🌤️"} ${displayName(me)}의 지금 마음`,
     mood_text ?? "기분을 바꿨어요",
     "/",
+    "mood",
   );
   revalidatePath("/", "layout");
   if (formData.get("back") === "1") redirect("/");
@@ -170,11 +186,13 @@ export async function addWish(formData: FormData) {
   const kind = text(formData, "kind");
   const title = text(formData, "title");
   if (!title || !KINDS.includes(kind as (typeof KINDS)[number])) return;
-  const url = text(formData, "url") || null;
+  const rawUrl = text(formData, "url");
+  // "instagram.com/..."처럼 https:// 없이 붙여넣어도 링크가 되게
+  const url = rawUrl ? (/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`) : null;
   await supabase.from("wishes").insert({ kind, title, url, memo: text(formData, "memo") || null });
 
   const label = { place: "📍 가고 싶은 곳", food: "🍜 먹고 싶은 것", gift: "🎁 받고 싶은 선물", like: "💗 좋아하는 것" }[kind];
-  notifyPartner(partner?.id, `${label} 추가 (${displayName(me)})`, title, `/wish?kind=${kind}`);
+  notifyPartner(partner?.id, `${label} 추가 (${displayName(me)})`, title, `/wish?kind=${kind}`, `wish-${kind}`);
   revalidatePath("/wish");
 }
 
@@ -190,7 +208,8 @@ export async function toggleWish(formData: FormData) {
 
 export async function deleteWish(formData: FormData) {
   const { supabase } = await getPeople();
-  await supabase.from("wishes").delete().eq("id", text(formData, "id"));
+  const { data } = await supabase.from("wishes").delete().eq("id", text(formData, "id")).select("photos");
+  await removePhotos(supabase, (data ?? []).flatMap((w) => w.photos ?? []));
   revalidatePath("/wish");
 }
 
@@ -245,6 +264,7 @@ export async function toggleReaction(type: "diary" | "prayer", targetId: string)
       `♥ ${displayName(me)}`,
       type === "diary" ? "일기에 하트를 보냈어요" : "기도에 하트를 보냈어요",
       type === "diary" ? `/diary/${targetId}` : "/prayer",
+      "heart",
     );
   }
   revalidatePath("/", "layout");
@@ -265,7 +285,7 @@ export async function saveAnswer(formData: FormData) {
   if (existing) await supabase.from("answers").update({ content }).eq("id", existing.id);
   else {
     await supabase.from("answers").insert({ content, question_date: day });
-    notifyPartner(partner?.id, `💭 ${josa(displayName(me), "이/가")} 오늘의 질문에 답했어요`, "답하면 서로의 답이 보여요", "/question");
+    notifyPartner(partner?.id, `💭 ${josa(displayName(me), "이/가")} 오늘의 질문에 답했어요`, "답하면 서로의 답이 보여요", "/", "answer");
   }
   revalidatePath("/", "layout");
 }
@@ -273,6 +293,7 @@ export async function saveAnswer(formData: FormData) {
 // ── 데이트 기록 (위시 → 다녀왔어요) ─────────────────────
 export async function recordVisit(input: { id: string; visited_on: string; review: string; photos: string[] }) {
   const { supabase } = await getPeople();
+  const { data: prev } = await supabase.from("wishes").select("photos").eq("id", input.id).maybeSingle();
   await supabase
     .from("wishes")
     .update({
@@ -283,6 +304,7 @@ export async function recordVisit(input: { id: string; visited_on: string; revie
       photos: input.photos.slice(0, 6),
     })
     .eq("id", input.id);
+  await cleanupRemovedPhotos(supabase, prev?.photos, input.photos.slice(0, 6));
   revalidatePath("/wish");
   redirect("/wish?kind=memories");
 }

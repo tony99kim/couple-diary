@@ -27,6 +27,7 @@ export async function GET(request: Request) {
           title: "🙏 오늘 하루 마무리",
           body: `${partner?.nickname ?? "우리"}를 위한 기도 한 줄 남겨 줄래요?`,
           url: "/",
+          tag: "reminder",
         });
       }),
   );

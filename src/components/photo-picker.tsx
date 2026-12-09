@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/image";
@@ -14,24 +14,11 @@ export function PhotoPicker({ value, onChange, max = 6 }: Props) {
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    const missing = value.filter((p) => !urls[p]);
-    if (missing.length === 0) return;
-    supabase.storage
-      .from("photos")
-      .createSignedUrls(missing, 3600)
-      .then(({ data }) => {
-        const next: Record<string, string> = {};
-        for (const d of data ?? []) if (d.path && d.signedUrl) next[d.path] = d.signedUrl;
-        setUrls((u) => ({ ...u, ...next }));
-      });
-  }, [value, urls, supabase]);
-
   async function onFiles(files: FileList | null) {
     if (!files?.length) return;
     setError(null);
-    const { data: auth } = await supabase.auth.getUser();
-    const uid = auth.user?.id;
+    const { data: auth } = await supabase.auth.getClaims();
+    const uid = auth?.claims?.sub;
     if (!uid) return setError("로그인이 필요해요.");
     const list = [...files].slice(0, max - value.length);
     setUploading(list.length);
@@ -60,10 +47,8 @@ export function PhotoPicker({ value, onChange, max = 6 }: Props) {
       <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
         {value.map((p) => (
           <div key={p} className="relative size-20 shrink-0 overflow-hidden rounded-2xl bg-brand-50">
-            {urls[p] && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={urls[p]} alt="" className="size-full object-cover" />
-            )}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={urls[p] ?? `/api/photo/${p}`} alt="" className="size-full object-cover" />
             <button
               type="button"
               aria-label="사진 빼기"

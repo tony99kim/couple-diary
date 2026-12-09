@@ -8,6 +8,27 @@ import { setLeaveGuard } from "@/lib/leave-guard";
 import { Button, cx } from "@/components/ui";
 import { PhotoPicker } from "@/components/photo-picker";
 
+// 이 기기에 쓰던 내용을 같이 보관해요. 인터넷이 끊겨 서버 저장이 안 돼도 글이 사라지지 않게.
+type Backup = { title: string; content: string; isPrivate: boolean; photos: string[]; at: number };
+const backupKey = (id: string | null) => `diary-backup:${id ?? "new"}`;
+function readBackup(id: string | null): Backup | null {
+  try {
+    return JSON.parse(localStorage.getItem(backupKey(id)) ?? "null");
+  } catch {
+    return null;
+  }
+}
+function writeBackup(id: string | null, b: Backup) {
+  try {
+    localStorage.setItem(backupKey(id), JSON.stringify(b));
+  } catch {}
+}
+function clearBackup(...ids: (string | null)[]) {
+  try {
+    for (const id of ids) localStorage.removeItem(backupKey(id));
+  } catch {}
+}
+
 type Props = {
   partnerName: string;
   initial?: { id: string; title: string | null; content: string; is_private: boolean; is_draft: boolean; photos?: string[] | null };
@@ -23,6 +44,8 @@ export function DiaryEditor({ partnerName, initial }: Props) {
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [publishing, startPublish] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [restored, setRestored] = useState(false);
+  const [offline, setOffline] = useState(false);
 
   // 이미 올린 일기를 고칠 땐 자동 임시저장하지 않아요 (고치는 중인 글이 바로 보이면 안 되니까)
   const isDraftMode = !initial || initial.is_draft;
@@ -32,12 +55,50 @@ export function DiaryEditor({ partnerName, initial }: Props) {
     latest.current = { title, content, isPrivate, id, photos };
   }, [title, content, isPrivate, id, photos]);
 
+  // 처음 열 때: 이 기기에 서버보다 새로운 내용이 남아 있으면 불러와요
+  useEffect(() => {
+    const b = readBackup(initial?.id ?? null);
+    if (!b) return;
+    const same = b.title === (initial?.title ?? "") && b.content === (initial?.content ?? "") && b.photos.join() === (initial?.photos ?? []).join();
+    if (same || (!b.content.trim() && !b.title.trim() && !b.photos.length)) {
+      clearBackup(initial?.id ?? null);
+      return;
+    }
+    /* eslint-disable react-hooks/set-state-in-effect -- 한 번만 복원 */
+    setTitle(b.title);
+    setContent(b.content);
+    setIsPrivate(b.isPrivate);
+    setPhotos(b.photos);
+    setRestored(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    dirty.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 고칠 때마다 이 기기에 바로 보관
+  useEffect(() => {
+    if (!dirty.current) return;
+    writeBackup(id ?? initial?.id ?? null, { title, content, isPrivate, photos, at: Date.now() });
+  }, [title, content, isPrivate, photos, id, initial?.id]);
+
   const save = useCallback(async () => {
     const cur = latest.current;
     if (!cur.content.trim() && !cur.title.trim() && cur.photos.length === 0) return;
+    if (!navigator.onLine) {
+      setStatus("error");
+      return;
+    }
     setStatus("saving");
     try {
       const res = await saveDraft({ id: cur.id, title: cur.title, content: cur.content, is_private: cur.isPrivate, photos: cur.photos });
+      // 서버에 저장됐으니 기기 보관본은 지워요 (저장하는 사이 또 고쳤으면 남겨 둬요)
+      const now = latest.current;
+      if (now.title === cur.title && now.content === cur.content && now.photos === cur.photos && now.isPrivate === cur.isPrivate) {
+        clearBackup(null, cur.id, res.id);
+      } else {
+        writeBackup(res.id, { title: now.title, content: now.content, isPrivate: now.isPrivate, photos: now.photos, at: Date.now() });
+        clearBackup(null);
+      }
       setId(res.id);
       if (!cur.id) window.history.replaceState(null, "", `/diary/new?draft=${res.id}`);
       setSavedAt(new Date(res.savedAt).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }));
@@ -54,6 +115,21 @@ export function DiaryEditor({ partnerName, initial }: Props) {
     const t = setTimeout(save, 2000);
     return () => clearTimeout(t);
   }, [title, content, isPrivate, photos, isDraftMode, save]);
+
+  // 인터넷이 끊겼다가 돌아오면 바로 저장
+  useEffect(() => {
+    const update = () => {
+      setOffline(!navigator.onLine);
+      if (navigator.onLine && dirty.current && isDraftMode) void save();
+    };
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, [isDraftMode, save]);
 
   // 창을 닫거나 앱을 내릴 때도 저장
   useEffect(() => {
@@ -106,6 +182,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
     try {
       if (action === "save") await save();
       if (action === "discard" && latest.current.id) await discardDraft(latest.current.id);
+      if (action !== "save") clearBackup(null, latest.current.id, initial?.id ?? null);
     } finally {
       leavingRef.current = true;
       dirty.current = false;
@@ -122,12 +199,19 @@ export function DiaryEditor({ partnerName, initial }: Props) {
 
   const publish = () => {
     setError(null);
+    if (!navigator.onLine) {
+      setError("인터넷이 끊겨 있어요. 쓴 내용은 이 기기에 보관돼 있으니 연결되면 다시 올려 주세요.");
+      return;
+    }
     leavingRef.current = true; // 올리는 중엔 나갈 때 임시저장하지 않아요
+    const backup = { title, content, isPrivate, photos, at: Date.now() };
     startPublish(async () => {
       try {
+        clearBackup(null, id, initial?.id ?? null);
         await publishDiary({ id, title, content, is_private: isPrivate, photos });
       } catch (e) {
         unstable_rethrow(e);
+        writeBackup(id, backup);
         leavingRef.current = false;
         setError("올리지 못했어요. 잠시 뒤 다시 시도해 주세요.");
       }
@@ -195,6 +279,11 @@ export function DiaryEditor({ partnerName, initial }: Props) {
         </div>
       </div>
 
+      {restored && (
+        <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-700">
+          저장이 안 됐던 내용을 이 기기에서 찾아서 불러왔어요.
+        </p>
+      )}
       {error && <p className="px-2 text-sm text-brand-600">{error}</p>}
 
       {leaving && (
@@ -237,6 +326,8 @@ export function DiaryEditor({ partnerName, initial }: Props) {
               <>
                 <Check className="size-3.5 text-emerald-500" /> {savedAt ? `${savedAt} 임시저장됨` : "임시저장됨"}
               </>
+            ) : offline ? (
+              "인터넷 연결 없음 · 이 기기에 보관 중"
             ) : status === "error" ? (
               "저장 실패, 다시 시도해 주세요"
             ) : (

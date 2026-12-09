@@ -1,9 +1,9 @@
 import { Suspense } from "react";
-import { Bell, LogOut, Palette, UserRound } from "lucide-react";
+import { Bell, Palette, UserRound } from "lucide-react";
 import { ThemePicker } from "@/components/theme-picker";
 import { getPeople, displayName } from "@/lib/data";
 import { saveNickname } from "@/app/actions";
-import { logout } from "@/app/login/actions";
+import { LogoutButton } from "@/components/logout-button";
 import { PushToggle } from "@/components/push-toggle";
 import { InviteCard } from "@/components/invite-card";
 import { Button, Card, Loading, PageHeader, SectionTitle, inputClass } from "@/components/ui";
@@ -42,11 +42,7 @@ async function Content() {
       </Card>
       <Card className="flex items-center justify-between gap-3">
         <p className="min-w-0 truncate text-sm text-stone-500">{user.email}</p>
-        <form action={logout}>
-          <Button variant="ghost" size="sm">
-            <LogOut className="size-4" /> 로그아웃
-          </Button>
-        </form>
+        <LogoutButton />
       </Card>
     </>
   );

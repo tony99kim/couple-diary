@@ -7,7 +7,9 @@ import { formatDay } from "@/lib/time";
 import { signPhotos } from "@/lib/photos";
 import { PhotoGrid } from "@/components/photo-grid";
 import { addWish, deleteWish, toggleWish } from "@/app/actions";
-import { Button, Card, Empty, Loading, PageHeader, Segments, cx, inputClass } from "@/components/ui";
+import { ConfirmDelete } from "@/components/confirm-delete";
+import { SubmitButton } from "@/components/submit-button";
+import { Card, Empty, Loading, PageHeader, Segments, cx, inputClass } from "@/components/ui";
 
 const KINDS = {
   place: { label: "가고 싶은 곳", emoji: "📍", placeholder: "예: 성수 ○○카페", shared: true, done: "다녀왔어요" },
@@ -82,11 +84,11 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
         <form action={addWish} className="flex flex-col gap-2">
           <input type="hidden" name="kind" value={kind} />
           <input name="title" required placeholder={meta.placeholder} className={inputClass} />
-          <input name="url" type="url" placeholder="인스타·지도 링크 붙여넣기 (선택)" className={inputClass} />
+          <input name="url" inputMode="url" autoCapitalize="off" placeholder="인스타·지도 링크 붙여넣기 (선택)" className={inputClass} />
           <input name="memo" placeholder="메모 (선택)" className={inputClass} />
-          <Button size="lg" className="mt-1">
+          <SubmitButton size="lg" className="mt-1" pendingText="추가하는 중…">
             {meta.emoji} 추가
-          </Button>
+          </SubmitButton>
         </form>
       </details>
 
@@ -150,9 +152,7 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
                   {w.author_id === user.id && (
                     <form action={deleteWish}>
                       <input type="hidden" name="id" value={w.id} />
-                      <button aria-label="삭제" className="p-1 text-stone-300">
-                        <Trash2 className="size-4" />
-                      </button>
+                      <ConfirmDelete label={<Trash2 className="size-4" />} confirmLabel="삭제?" className="p-1 text-xs text-stone-300" />
                     </form>
                   )}
                 </Card>

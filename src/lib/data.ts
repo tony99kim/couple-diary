@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth";
 
@@ -15,9 +16,8 @@ export function displayName(p: Profile | null | undefined) {
 }
 
 /** 나와 상대방 프로필 */
-export async function getPeople() {
-  const user = await getCurrentUser();
-  const supabase = await createClient();
+export const getPeople = cache(async () => {
+  const [user, supabase] = await Promise.all([getCurrentUser(), createClient()]);
   const { data } = await supabase
     .from("profiles")
     .select("id, nickname, mood_emoji, mood_text, mood_updated_at");
@@ -31,4 +31,4 @@ export async function getPeople() {
   };
   const partner = profiles.find((p) => p.id !== user.id) ?? null;
   return { user, me, partner, supabase };
-}
+});
