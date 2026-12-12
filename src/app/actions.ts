@@ -212,14 +212,50 @@ export async function toggleWish(formData: FormData) {
     .from("wishes")
     .update({ done: !done, done_at: !done ? new Date().toISOString() : null })
     .eq("id", text(formData, "id"));
-  revalidatePath("/wish");
+  revalidatePath("/wish", "layout");
 }
 
 export async function deleteWish(formData: FormData) {
   const { supabase } = await getPeople();
-  const { data } = await supabase.from("wishes").delete().eq("id", text(formData, "id")).select("photos");
+  const { data } = await supabase.from("wishes").delete().eq("id", text(formData, "id")).select("photos, kind");
   await removePhotos(supabase, (data ?? []).flatMap((w) => w.photos ?? []));
   revalidatePath("/wish");
+  if (formData.get("back") === "1") redirect(`/wish?kind=${data?.[0]?.kind ?? "place"}`);
+}
+
+/** 여러 개 한꺼번에 지우기 (내가 쓴 것만 지워져요) */
+export async function deleteWishes(ids: string[]) {
+  const { user, supabase } = await getPeople();
+  const list = ids.filter((id) => typeof id === "string").slice(0, 200);
+  if (list.length === 0) return;
+  const { data, error } = await supabase.from("wishes").delete().in("id", list).eq("author_id", user.id).select("photos");
+  if (error) throw new Error("지우지 못했어요.");
+  await removePhotos(supabase, (data ?? []).flatMap((w) => w.photos ?? []));
+  revalidatePath("/wish");
+}
+
+/** 이름·링크·메모 고치기 */
+export async function updateWish(formData: FormData) {
+  const { supabase } = await getPeople();
+  const id = text(formData, "id");
+  const title = text(formData, "title");
+  if (!id || !title) return;
+  const rawUrl = text(formData, "url");
+  const url = rawUrl ? (/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`) : null;
+  const { error } = await supabase.from("wishes").update({ title, url, memo: text(formData, "memo") || null }).eq("id", id);
+  if (error) throw new Error("고치지 못했어요.");
+  revalidatePath("/wish");
+  revalidatePath(`/wish/${id}`);
+}
+
+/** 다녀온 기록을 "아직 안 가봤어요"로 되돌리기 (사진·후기는 남겨 둬요) */
+export async function unvisitWish(formData: FormData) {
+  const { supabase } = await getPeople();
+  const id = text(formData, "id");
+  const { error } = await supabase.from("wishes").update({ done: false, done_at: null, visited_on: null }).eq("id", id);
+  if (error) throw new Error("되돌리지 못했어요.");
+  revalidatePath("/wish");
+  revalidatePath(`/wish/${id}`);
 }
 
 // ── 설정 ──────────────────────────────────────────
@@ -310,7 +346,7 @@ export async function saveAnswer(formData: FormData) {
 // ── 데이트 기록 (위시 → 다녀왔어요) ─────────────────────
 export async function recordVisit(input: { id: string; visited_on: string; review: string; photos: string[] }) {
   const { supabase } = await getPeople();
-  const { data: prev } = await supabase.from("wishes").select("photos").eq("id", input.id).maybeSingle();
+  const { data: prev } = await supabase.from("wishes").select("photos, kind").eq("id", input.id).maybeSingle();
   const visited = /^\d{4}-\d{2}-\d{2}$/.test(input.visited_on) && !Number.isNaN(Date.parse(input.visited_on)) ? input.visited_on : todayKST();
   const { error } = await supabase
     .from("wishes")
@@ -325,5 +361,5 @@ export async function recordVisit(input: { id: string; visited_on: string; revie
   if (error) throw new Error("저장하지 못했어요.");
   await cleanupRemovedPhotos(supabase, prev?.photos, input.photos.slice(0, 6));
   revalidatePath("/wish");
-  redirect("/wish?kind=memories");
+  redirect(`/wish?kind=${prev?.kind ?? "place"}`);
 }

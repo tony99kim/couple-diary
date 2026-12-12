@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Check, ExternalLink, MapPin, Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { getPeople, displayName } from "@/lib/data";
 import { josa } from "@/lib/josa";
 import { formatDay } from "@/lib/time";
 import { signPhotos } from "@/lib/photos";
 import { PhotoGrid } from "@/components/photo-grid";
-import { addWish, deleteWish, toggleWish } from "@/app/actions";
-import { ConfirmDelete } from "@/components/confirm-delete";
+import { addWish } from "@/app/actions";
+import { WishList } from "@/components/wish-list";
+import { linkLabel } from "@/lib/link-label";
 import { SubmitButton } from "@/components/submit-button";
-import { Card, Empty, Loading, PageHeader, Segments, cx, inputClass } from "@/components/ui";
+import { Card, Empty, Loading, PageHeader, Segments, inputClass } from "@/components/ui";
 
 const KINDS = {
   place: { label: "가고 싶은 곳", emoji: "📍", placeholder: "예: 성수 ○○카페", shared: true, done: "다녀왔어요" },
@@ -31,21 +32,7 @@ export default function WishPage(props: PageProps<"/wish">) {
   );
 }
 
-type Wish = { id: string; author_id: string; title: string; url: string | null; memo: string | null; done: boolean };
-
-function linkLabel(url: string) {
-  try {
-    const host = new URL(url).hostname.replace(/^www\./, "");
-    if (host.includes("instagram")) return "인스타그램에서 보기";
-    if (host.includes("naver")) return "네이버 지도에서 보기";
-    if (host.includes("kakao")) return "카카오맵에서 보기";
-    if (host.includes("google")) return "구글 지도에서 보기";
-    if (host.includes("youtube") || host.includes("youtu.be")) return "유튜브에서 보기";
-    return host;
-  } catch {
-    return "링크 열기";
-  }
-}
+type Wish = { id: string; author_id: string; title: string; url: string | null; memo: string | null; done: boolean; visited_on: string | null };
 
 async function Wishes({ searchParams }: PageProps<"/wish">) {
   const { kind: raw } = await searchParams;
@@ -57,7 +44,7 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
 
   const { data } = await supabase
     .from("wishes")
-    .select("id, author_id, title, url, memo, done")
+    .select("id, author_id, title, url, memo, done, visited_on")
     .eq("kind", kind)
     .order("done")
     .order("created_at", { ascending: false });
@@ -100,66 +87,25 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
         />
       )}
 
-      {wishes.length > 0 &&
-        groups.map((g, i) =>
-          g.items.length === 0 && g.hideEmpty ? null : (
-            <section key={i} className="flex flex-col gap-2.5">
-              {g.title && <h2 className="px-1 text-sm font-bold text-stone-500">{g.title}</h2>}
-              {g.items.length === 0 && <p className="px-1 text-sm text-stone-400">아직 없어요</p>}
-              {g.items.map((w) => (
-                <Card key={w.id} className={cx("flex items-start gap-3 p-4", w.done && "opacity-60")}>
-                  {meta.shared && !w.done ? (
-                    <Link
-                      href={`/wish/${w.id}`}
-                      aria-label="다녀왔어요 기록하기"
-                      className="mt-0.5 flex size-7 items-center justify-center rounded-full text-transparent ring-2 ring-brand-200"
-                    >
-                      <Check className="size-4" strokeWidth={3} />
-                    </Link>
-                  ) : kind !== "like" && (
-                    <form action={toggleWish}>
-                      <input type="hidden" name="id" value={w.id} />
-                      <input type="hidden" name="done" value={String(w.done)} />
-                      <button
-                        aria-label={w.done ? "완료 취소" : "완료로 표시"}
-                        className={cx(
-                          "mt-0.5 flex size-7 items-center justify-center rounded-full ring-2 transition",
-                          w.done ? "bg-brand-500 text-onbrand ring-brand-500" : "text-transparent ring-brand-200",
-                        )}
-                      >
-                        <Check className="size-4" strokeWidth={3} />
-                      </button>
-                    </form>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className={cx("font-semibold text-stone-800", w.done && "line-through")}>{w.title}</p>
-                    {w.memo && <p className="mt-0.5 text-sm text-stone-500">{w.memo}</p>}
-                    {w.url && (
-                      <a
-                        href={w.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mt-2 inline-flex max-w-full items-center gap-1 truncate rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600"
-                      >
-                        {kind === "place" ? <MapPin className="size-3.5 shrink-0" /> : <ExternalLink className="size-3.5 shrink-0" />}
-                        <span className="truncate">{linkLabel(w.url)}</span>
-                      </a>
-                    )}
-                    {meta.shared && partner && (
-                      <p className="mt-1.5 text-[11px] text-stone-400">{w.author_id === user.id ? "내가" : josa(partnerName, "이/가")} 추가</p>
-                    )}
-                  </div>
-                  {w.author_id === user.id && (
-                    <form action={deleteWish}>
-                      <input type="hidden" name="id" value={w.id} />
-                      <ConfirmDelete label={<Trash2 className="size-4" />} confirmLabel="삭제?" className="p-1 text-xs text-stone-300" />
-                    </form>
-                  )}
-                </Card>
-              ))}
-            </section>
-          ),
-        )}
+      {wishes.length > 0 && (
+        <WishList
+          kind={kind}
+          groups={groups.map((g) => ({
+            ...g,
+            items: g.items.map((w) => ({
+              id: w.id,
+              title: w.title,
+              url: w.url,
+              urlLabel: w.url ? linkLabel(w.url) : null,
+              memo: w.memo,
+              done: w.done,
+              mine: w.author_id === user.id,
+              by: meta.shared && partner ? `${w.author_id === user.id ? "내가" : josa(partnerName, "이/가")} 추가` : null,
+              visited: w.done && w.visited_on ? `${formatDay(w.visited_on)} ${meta.done}` : null,
+            })),
+          }))}
+        />
+      )}
     </>
   );
 }
@@ -194,7 +140,7 @@ async function Memories() {
     <>
       <WishTabs active="memories" />
       {items.length === 0 ? (
-        <Empty emoji="📸" title="아직 추억이 없어요" desc="가고 싶은 곳에서 체크를 누르면 사진과 후기를 남길 수 있어요." />
+        <Empty emoji="📸" title="아직 추억이 없어요" desc="가고 싶은 곳을 눌러 다녀왔어요로 바꾸면 사진과 후기를 남길 수 있어요." />
       ) : (
         <ul className="flex flex-col gap-4">
           {items.map((w) => (
