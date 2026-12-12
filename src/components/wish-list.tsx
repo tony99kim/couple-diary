@@ -13,7 +13,6 @@ export type WishItem = {
   urlLabel: string | null;
   memo: string | null;
   done: boolean;
-  mine: boolean;
   by: string | null;
   visited: string | null;
 };
@@ -22,7 +21,6 @@ type Group = { title: string; items: WishItem[]; hideEmpty?: boolean };
 
 /**
  * 위시 목록: 왼쪽 네모로 골라서 한꺼번에 지우고, 칸을 누르면 자세히 보기로 가요.
- * 지우기는 내가 추가한 것만 돼서, 상대가 추가한 것엔 네모가 없어요.
  */
 export function WishList({ groups, kind }: { groups: Group[]; kind: string }) {
   const router = useRouter();
@@ -47,8 +45,8 @@ export function WishList({ groups, kind }: { groups: Group[]; kind: string }) {
     });
   };
 
-  const mineIds = groups.flatMap((g) => g.items.filter((w) => w.mine).map((w) => w.id));
-  const allOn = mineIds.length > 0 && mineIds.every((id) => selected.has(id));
+  const allIds = groups.flatMap((g) => g.items.map((w) => w.id));
+  const allOn = allIds.length > 0 && allIds.every((id) => selected.has(id));
 
   const remove = () => {
     if (!armed) return setArmed(true);
@@ -85,32 +83,27 @@ export function WishList({ groups, kind }: { groups: Group[]; kind: string }) {
                     on && "ring-2 ring-brand-300",
                   )}
                 >
-                  {w.mine ? (
-                    <button
-                      type="button"
-                      role="checkbox"
-                      aria-checked={on}
-                      aria-label={`${w.title} 선택`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggle(w.id);
-                      }}
-                      className="-m-2 p-2"
-                    >
-                      <span
-                        className={cx(
-                          "flex size-6 items-center justify-center rounded-lg ring-2 transition",
-                          on ? "bg-brand-500 text-onbrand ring-brand-500" : "text-transparent ring-brand-200",
-                        )}
-                      >
-                        <Check className="size-4" strokeWidth={3} />
-                      </span>
-                    </button>
-                  ) : (
-                    <span className="size-6 shrink-0" aria-hidden />
-                  )}
-                  <div className={cx("min-w-0 flex-1", w.done && "opacity-60")}
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    aria-label={`${w.title} 선택`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggle(w.id);
+                    }}
+                    className="-m-2 p-2"
                   >
+                    <span
+                      className={cx(
+                        "flex size-6 items-center justify-center rounded-lg ring-2 transition",
+                        on ? "bg-brand-500 text-onbrand ring-brand-500" : "text-transparent ring-brand-200",
+                      )}
+                    >
+                      <Check className="size-4" strokeWidth={3} />
+                    </span>
+                  </button>
+                  <div className={cx("min-w-0 flex-1", w.done && "opacity-60")}>
                     <p className={cx("font-semibold text-stone-800", w.done && "line-through")}>{w.title}</p>
                     {w.memo && <p className="mt-0.5 text-sm text-stone-500">{w.memo}</p>}
                     {w.url && (
@@ -144,7 +137,7 @@ export function WishList({ groups, kind }: { groups: Group[]; kind: string }) {
               type="button"
               onClick={() => {
                 setArmed(false);
-                setSelected(allOn ? new Set() : new Set(mineIds));
+                setSelected(allOn ? new Set() : new Set(allIds));
               }}
               className="whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold text-stone-500 active:bg-stone-100"
             >

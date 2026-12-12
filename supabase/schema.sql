@@ -155,7 +155,7 @@ drop policy if exists "prayers update own" on public.prayers;
 create policy "prayers update own" on public.prayers for update to authenticated
   using (author_id = auth.uid()) with check (author_id = auth.uid());
 
--- 위시리스트: 둘이 함께 쓰는 목록 (다녀옴 체크는 누구나, 삭제는 쓴 사람만)
+-- 위시리스트: 둘이 함께 쓰는 목록 (고치기·다녀옴 체크·삭제 모두 둘 다)
 drop policy if exists "wishes read" on public.wishes;
 create policy "wishes read" on public.wishes for select to authenticated using (true);
 drop policy if exists "wishes insert own" on public.wishes;
@@ -164,8 +164,8 @@ create policy "wishes insert own" on public.wishes for insert to authenticated
 drop policy if exists "wishes update" on public.wishes;
 create policy "wishes update" on public.wishes for update to authenticated using (true) with check (true);
 drop policy if exists "wishes delete own" on public.wishes;
-create policy "wishes delete own" on public.wishes for delete to authenticated
-  using (author_id = auth.uid());
+drop policy if exists "wishes delete" on public.wishes;
+create policy "wishes delete" on public.wishes for delete to authenticated using (true);
 
 -- 푸시 구독: 자기 것만 (알림 발송은 서버가 secret key로 읽어요)
 drop policy if exists "push own" on public.push_subscriptions;

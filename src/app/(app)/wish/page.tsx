@@ -8,15 +8,11 @@ import { PhotoGrid } from "@/components/photo-grid";
 import { WishList } from "@/components/wish-list";
 import { WishAdd } from "@/components/wish-add";
 import { linkLabel } from "@/lib/link-label";
+import { WISH_KINDS, isWishKind, type WishKind } from "@/lib/wish";
 import { Card, Empty, Loading, PageHeader, Segments } from "@/components/ui";
 
-const KINDS = {
-  place: { label: "가고 싶은 곳", emoji: "📍", placeholder: "예: 성수 ○○카페", shared: true, done: "다녀왔어요" },
-  food: { label: "먹고 싶은 것", emoji: "🍜", placeholder: "예: 을지로 노가리", shared: true, done: "먹었어요" },
-  gift: { label: "받고 싶은 선물", emoji: "🎁", placeholder: "예: 핸드크림", shared: false, done: "받았어요" },
-  like: { label: "좋아하는 것", emoji: "💗", placeholder: "예: 딸기 케이크", shared: false, done: "" },
-} as const;
-type Kind = keyof typeof KINDS;
+const KINDS = WISH_KINDS;
+type Kind = WishKind;
 type Tab = Kind | "memories";
 
 export default function WishPage(props: PageProps<"/wish">) {
@@ -35,7 +31,7 @@ type Wish = { id: string; author_id: string; title: string; url: string | null; 
 async function Wishes({ searchParams }: PageProps<"/wish">) {
   const { kind: raw } = await searchParams;
   if (raw === "memories") return <Memories />;
-  const kind: Kind = typeof raw === "string" && raw in KINDS ? (raw as Kind) : "place";
+  const kind: Kind = isWishKind(raw) ? raw : "place";
   const meta = KINDS[kind];
   const { user, partner, supabase } = await getPeople();
   const partnerName = displayName(partner);
@@ -84,7 +80,6 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
               urlLabel: w.url ? linkLabel(w.url) : null,
               memo: w.memo,
               done: w.done,
-              mine: w.author_id === user.id,
               by: meta.shared && partner ? `${w.author_id === user.id ? "내가" : josa(partnerName, "이/가")} 추가` : null,
               visited: w.done && w.visited_on ? `${formatDay(w.visited_on)} ${meta.done}` : null,
             })),
