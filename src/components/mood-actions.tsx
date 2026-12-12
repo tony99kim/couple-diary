@@ -3,13 +3,13 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { Heart } from "lucide-react";
 import { sendMoodPing } from "@/app/actions";
-import { REACTS, findNeed } from "@/lib/mood";
+import { REACTS, parseNeeds } from "@/lib/mood";
 import { josa } from "@/lib/josa";
 import { cx } from "@/components/ui";
 
 type Props = {
   partnerName: string;
-  need: string | null; // 상대가 지금 필요하다고 한 것 (만료되면 null)
+  need: string | null; // 상대가 지금 필요하다고 한 것들 "comfort,call" (만료되면 null)
   cared: boolean; // 내가 이번 마음에 챙겨줬는지
   sentReacts: string[]; // 이번 마음에 내가 보낸 반응
   myPokes: number; // 오늘 내가 콕 찌른 횟수
@@ -23,7 +23,7 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
   const [pokes, setPokes] = useState(myPokes);
   const [bump, setBump] = useState(0);
   const [error, setError] = useState("");
-  const n = findNeed(need);
+  const needs = parseNeeds(need);
 
   const run = (fn: () => Promise<unknown>) =>
     start(async () => {
@@ -39,10 +39,16 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
     <section className="flex flex-col gap-3 rounded-[28px] bg-white/90 p-4 shadow-soft ring-1 ring-brand-100/60">
       <h2 className="px-1 text-[15px] font-bold text-stone-800">{partnerName}에게 마음 전하기</h2>
 
-      {n && (
+      {needs.length > 0 && (
         <div className="flex items-center gap-3 rounded-2xl bg-brand-50 px-4 py-3">
-          <span className="text-2xl leading-none">{n.emoji}</span>
-          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-700">{n.badge}</p>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            {needs.map((n) => (
+              <p key={n.key} className="truncate text-sm font-semibold text-stone-700">
+                <span className="mr-1.5">{n.emoji}</span>
+                {n.badge}
+              </p>
+            ))}
+          </div>
           <button
             type="button"
             disabled={isCared || pending}

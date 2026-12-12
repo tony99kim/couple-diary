@@ -17,6 +17,11 @@ export const NEEDS = [
 ] as const;
 export type NeedKey = (typeof NEEDS)[number]["key"];
 export const findNeed = (key: string | null | undefined) => NEEDS.find((n) => n.key === key) ?? null;
+/** "comfort,call" → 고른 순서가 아니라 칩 순서대로, 중복 없이 */
+export const parseNeeds = (v: string | null | undefined) => {
+  const keys = new Set((v ?? "").split(","));
+  return NEEDS.filter((n) => keys.has(n.key));
+};
 
 /** 상대 마음 카드에 보내는 반응 */
 export const REACTS = [
