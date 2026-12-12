@@ -21,7 +21,7 @@ export const findNeed = (key: string | null | undefined) => NEEDS.find((n) => n.
 /** 상대 마음 카드에 보내는 반응 */
 export const REACTS = [
   { key: "hug", emoji: "🤗", label: "안아주기", push: "꼭 안아줬어요" },
-  { key: "pat", emoji: "🫶", label: "토닥토닥", push: "토닥토닥 해 줬어요" },
+  { key: "love", emoji: "💕", label: "사랑해", push: "사랑한대요" },
   { key: "fighting", emoji: "💪", label: "화이팅", push: "화이팅을 보냈어요" },
   { key: "kiss", emoji: "😘", label: "뽀뽀", push: "뽀뽀를 보냈어요" },
 ] as const;
