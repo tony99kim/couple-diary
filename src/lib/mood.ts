@@ -1,3 +1,5 @@
+import { todayKST } from "@/lib/time";
+
 /** 마음 기능에 쓰는 목록과 규칙 (서버·브라우저 둘 다 써요) */
 
 export const MOODS = [
@@ -15,6 +17,13 @@ export const NEEDS = [
   { key: "call", emoji: "📞", label: "전화해 줘", badge: "전화해 줘", push: "전화해 달래요" },
   { key: "food", emoji: "🍰", label: "맛있는 거", badge: "맛있는 거 먹고 싶어", push: "맛있는 게 먹고 싶대요" },
 ] as const;
+/** "챙겨줬어" 버튼 말: 혼자 있고 싶다고만 했으면 기다려 주는 말로 */
+export function careWords(needs: readonly { key: string }[]) {
+  const waitOnly = needs.length > 0 && needs.every((n) => n.key === "alone");
+  return waitOnly
+    ? { button: "알겠어, 기다릴게", done: "기다릴게요", push: "기다린대요" }
+    : { button: "챙겨줬어", done: "챙겨줬어요", push: "챙겨줬어요" };
+}
 export type NeedKey = (typeof NEEDS)[number]["key"];
 export const findNeed = (key: string | null | undefined) => NEEDS.find((n) => n.key === key) ?? null;
 /** "comfort,call" → 고른 순서가 아니라 칩 순서대로, 중복 없이 */
@@ -38,6 +47,15 @@ export function isStale(emoji: string | null | undefined, updatedAt: string | nu
   if (!updatedAt) return false;
   const hours = (now - new Date(updatedAt).getTime()) / 3600000;
   return hours >= (emoji && SHORT.has(emoji) ? 3 : 8);
+}
+
+/** 날짜가 바뀌었으면 "어제 마음", 그보다 오래면 "12월 10일 마음" */
+export function pastDayLabel(updatedAt: string | null | undefined, now = new Date()): string | null {
+  if (!updatedAt) return null;
+  const day = todayKST(new Date(updatedAt));
+  if (day >= todayKST(now)) return null;
+  if (day === todayKST(new Date(now.getTime() - 86400000))) return "어제 마음";
+  return `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일 마음`;
 }
 
 /** "이거 필요해"는 6시간 지나면 내려가요 (마음을 새로 쓰면 바로 바뀌어요). */

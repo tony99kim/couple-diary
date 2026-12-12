@@ -75,3 +75,8 @@ export function formatMonth(month: string) {
 export function daysAgoISO(n: number, now = Date.now()): string {
   return new Date(now - n * 86400000).toISOString();
 }
+
+/** 오후 3:05 */
+export function formatTime(iso: string): string {
+  return new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+}

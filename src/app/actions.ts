@@ -8,7 +8,7 @@ import { sendPush } from "@/lib/push";
 import { todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { removePhotos } from "@/lib/photos";
-import { findReact, level, parseNeeds } from "@/lib/mood";
+import { careWords, findReact, isStale, level, needActive, parseNeeds } from "@/lib/mood";
 import { WISH_KINDS, isWishKind, normalizeUrl } from "@/lib/wish";
 
 /** 폼 값 꺼내기. 실수로 아주 긴 글을 붙여넣어도 앱이 무거워지지 않게 길이를 잘라요. */
@@ -180,19 +180,30 @@ export async function saveMood(formData: FormData) {
   const mood_need = needs.map((n) => n.key).join(",") || null;
   const mood_energy = level(formData.get("mood_energy"));
   const mood_love = level(formData.get("mood_love"));
+  // 이모지·한마디·필요한 것이 그대로고 아직 흐려지기 전이면 (게이지만 바꿨으면) 같은 마음이에요:
+  // 알림을 다시 보내지 않고, 마음 시각도 그대로 둬서 상대가 보낸 반응·챙겨줬어가 유지돼요.
+  const prevNeed = needActive(me.mood_updated_at) ? me.mood_need : null;
+  const same =
+    !isStale(me.mood_emoji, me.mood_updated_at) &&
+    !!me.mood_updated_at &&
+    todayKST(new Date(me.mood_updated_at)) === todayKST() &&
+    me.mood_emoji === mood_emoji &&
+    me.mood_text === mood_text &&
+    prevNeed === mood_need;
+  const unchanged = same && me.mood_energy === mood_energy && me.mood_love === mood_love;
   const [{ error }] = await Promise.all([
     supabase
       .from("profiles")
-      .update({ mood_emoji, mood_text, mood_need, mood_energy, mood_love, mood_updated_at: new Date().toISOString() })
+      .update({ mood_emoji, mood_text, mood_need, mood_energy, mood_love, ...(same ? {} : { mood_updated_at: new Date().toISOString() }) })
       .eq("id", user.id),
-    supabase.from("mood_logs").insert({ emoji: mood_emoji, text: mood_text, need: mood_need, energy: mood_energy, love: mood_love }),
+    unchanged ? Promise.resolve() : supabase.from("mood_logs").insert({ emoji: mood_emoji, text: mood_text, need: mood_need, energy: mood_energy, love: mood_love }),
   ]);
   if (error) throw new Error("마음을 저장하지 못했어요.");
   // 필요한 게 있으면 그걸 알림 제목으로 (알림 한 번만 가요)
   const name = displayName(me);
   const moodLine = [mood_emoji, mood_text].filter(Boolean).join(" ");
   notifyPartner(
-    partner?.id,
+    same ? undefined : partner?.id,
     needs.length === 1
       ? `${needs[0].emoji} ${josa(name, "이/가")} ${needs[0].push}`
       : needs.length > 1
@@ -219,6 +230,17 @@ export async function sendMoodPing(kind: "react" | "care" | "poke", value?: stri
   if (kind === "react") {
     const r = findReact(value);
     if (!r) return {};
+    // 상대 마음 하나에 같은 반응은 한 번만 보내요 (알림이 계속 울리지 않게)
+    if (partner.mood_updated_at) {
+      const { count } = await supabase
+        .from("mood_pings")
+        .select("id", { count: "exact", head: true })
+        .eq("kind", "react")
+        .eq("from_id", user.id)
+        .eq("value", r.key)
+        .gte("created_at", partner.mood_updated_at);
+      if (count) return {};
+    }
     const { error } = await supabase.from("mood_pings").insert({ to_id: partner.id, kind, value: r.key });
     if (error) throw new Error("반응을 보내지 못했어요.");
     notifyPartner(partner.id, `${r.emoji} ${josa(name, "이/가")} ${r.push}`, "지금 마음에 반응했어요", "/", "mood-react");
@@ -235,7 +257,7 @@ export async function sendMoodPing(kind: "react" | "care" | "poke", value?: stri
     if (!count) {
       const { error } = await supabase.from("mood_pings").insert({ to_id: partner.id, kind, value: needs[0].key });
       if (error) throw new Error("보내지 못했어요.");
-      notifyPartner(partner.id, `♥ ${josa(name, "이/가")} 챙겨줬어요`, needs.map((n) => `${n.emoji} ${n.badge}`).join(" · "), "/", "mood-care");
+      notifyPartner(partner.id, `♥ ${josa(name, "이/가")} ${careWords(needs).push}`, needs.map((n) => `${n.emoji} ${n.badge}`).join(" · "), "/", "mood-care");
     }
   } else {
     const dayStart = new Date(`${todayKST()}T00:00:00+09:00`).toISOString();

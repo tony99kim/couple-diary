@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Heart, PenLine } from "lucide-react";
 import type { Profile } from "@/lib/data";
 import { timeAgo } from "@/lib/time";
-import { isStale, needActive, parseNeeds } from "@/lib/mood";
+import { isStale, needActive, parseNeeds, pastDayLabel } from "@/lib/mood";
 import { cx } from "@/components/ui";
 
 function Gauge({ icon, value }: { icon: string; value: number | null }) {
@@ -32,7 +32,8 @@ export function MoodCard({
   cared?: boolean; // 이 마음의 "필요해"를 상대가 챙겨줬는지
   received?: string[]; // 이 마음에 받은 반응 이모지
 }) {
-  const stale = isStale(person?.mood_emoji, person?.mood_updated_at);
+  const pastDay = pastDayLabel(person?.mood_updated_at);
+  const stale = !!pastDay || isStale(person?.mood_emoji, person?.mood_updated_at);
   const needs = needActive(person?.mood_updated_at) ? parseNeeds(person?.mood_need) : [];
   const body = (
     <div
@@ -76,7 +77,7 @@ export function MoodCard({
         </span>
       )}
       <span className="text-[11px] text-stone-400">
-        {person?.mood_updated_at ? `${timeAgo(person.mood_updated_at)}${stale ? " · 예전 마음" : ""}` : " "}
+        {person?.mood_updated_at ? pastDay ?? `${timeAgo(person.mood_updated_at)}${stale ? " · 예전 마음" : ""}` : " "}
       </span>
     </div>
   );

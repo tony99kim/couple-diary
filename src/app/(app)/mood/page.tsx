@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import { getPeople, displayName } from "@/lib/data";
-import { monthRange, parseMonth, todayKST } from "@/lib/time";
+import { formatTime, monthRange, parseMonth, todayKST } from "@/lib/time";
 import { saveMood } from "@/app/actions";
-import { MOODS, WEATHER_LEGEND, needActive, weatherOf } from "@/lib/mood";
+import { MOODS, WEATHER_LEGEND, needActive } from "@/lib/mood";
+import { MoodCalendarGrid, type DayLogs } from "@/components/mood-calendar";
 import { MonthNav } from "@/components/month-nav";
 import { GaugePicker, NeedPicker } from "@/components/mood-pickers";
-import { Button, Card, Loading, cx, inputClass } from "@/components/ui";
+import { Button, Card, Loading, inputClass } from "@/components/ui";
 
 const PRESETS = ["보고 싶어", "회의 중이라 답장 늦어", "퇴근하고 싶다", "운동 중", "집 가는 중", "곧 잘 거야"];
 
@@ -75,13 +76,24 @@ async function MoodCalendar({ searchParams }: PageProps<"/mood">) {
   const { user, partner, supabase } = await getPeople();
   const { data } = await supabase
     .from("mood_logs")
-    .select("user_id, emoji, created_at")
+    .select("user_id, emoji, text, need, energy, love, created_at")
     .gte("created_at", startISO)
     .lt("created_at", endISO)
     .order("created_at");
-  // 날짜별 마지막 기분
-  const last = new Map<string, string>();
-  for (const l of data ?? []) if (l.emoji) last.set(`${l.user_id}:${todayKST(new Date(l.created_at))}`, l.emoji);
+  // 날짜별로 그날 남긴 마음 (오래된 순)
+  const byDay: Record<string, DayLogs> = {};
+  for (const l of data ?? []) {
+    const d = todayKST(new Date(l.created_at));
+    const slot = (byDay[d] ??= { mine: [], theirs: [] });
+    (l.user_id === user.id ? slot.mine : slot.theirs).push({
+      time: formatTime(l.created_at),
+      emoji: l.emoji,
+      text: l.text,
+      need: l.need,
+      energy: l.energy,
+      love: l.love,
+    });
+  }
 
   const today = todayKST();
   const lastDay = new Date(Date.parse(`${next}T00:00:00Z`) - 86400000).getUTCDate();
@@ -104,35 +116,8 @@ async function MoodCalendar({ searchParams }: PageProps<"/mood">) {
             </span>
           )}
         </div>
-        <div className="grid grid-cols-7 gap-1 text-center">
-          {["일", "월", "화", "수", "목", "금", "토"].map((w, i) => (
-            <span key={w} className={cx("pb-1 text-[11px] font-semibold", i === 0 ? "text-brand-500" : "text-stone-400")}>
-              {w}
-            </span>
-          ))}
-          {cells.map((d, i) => {
-            if (!d) return <span key={`e${i}`} />;
-            const mine = last.get(`${user.id}:${d}`);
-            const theirs = partner ? last.get(`${partner.id}:${d}`) : undefined;
-            const future = d > today;
-            return (
-              <div
-                key={d}
-                className={cx(
-                  "flex aspect-[4/5] flex-col items-center justify-center gap-0.5 rounded-xl",
-                  d === today ? "bg-brand-50 ring-1 ring-brand-200" : mine || theirs ? "bg-stone-50" : "",
-                  future && "opacity-40",
-                )}
-              >
-                <span className={cx("text-[10px] font-semibold", d === today ? "text-brand-600" : "text-stone-400")}>{Number(d.slice(8))}</span>
-                <span className="flex h-4 items-center gap-px text-[13px] leading-none">
-                  <span title={mine ? `나 ${mine}` : undefined}>{weatherOf(mine)}</span>
-                  {partner && <span title={theirs ? `${partnerName} ${theirs}` : undefined}>{weatherOf(theirs)}</span>}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+        <MoodCalendarGrid cells={cells} byDay={byDay} today={today} partnerName={partnerName} hasPartner={!!partner} />
+        <p className="mt-3 text-center text-[11px] text-stone-400">날짜를 누르면 그날 남긴 마음을 볼 수 있어요</p>
         <div className="mt-4 flex flex-wrap justify-center gap-x-3 gap-y-1.5 text-[11px] text-stone-500">
           {WEATHER_LEGEND.map(([w, l]) => (
             <span key={w} className="whitespace-nowrap">
