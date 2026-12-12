@@ -11,7 +11,6 @@ import { WishInfo } from "@/components/wish-info";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { Card, Loading, cx } from "@/components/ui";
 
-
 export default function WishDetail(props: PageProps<"/wish/[id]">) {
   return (
     <>
