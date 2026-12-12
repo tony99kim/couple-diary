@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { parseNeeds, weatherOf } from "@/lib/mood";
 import { cx } from "@/components/ui";
@@ -73,7 +74,7 @@ export function MoodCalendarGrid({
         })}
       </div>
 
-      {open && day && (
+      {open && day && createPortal(
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] md:items-center"
           onClick={() => setOpen(null)}
@@ -81,10 +82,11 @@ export function MoodCalendarGrid({
           <div
             role="dialog"
             aria-label="그날의 마음"
-            className="max-h-[75vh] w-full max-w-sm overflow-y-auto rounded-[28px] bg-white p-5 shadow-soft"
+            className="flex max-h-[80dvh] w-full max-w-sm flex-col overflow-hidden rounded-[28px] bg-white shadow-soft"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-4 flex items-center justify-between">
+            {/* 제목과 X는 위에 고정, 목록만 스크롤 */}
+            <div className="flex shrink-0 items-center justify-between px-5 pb-3 pt-5">
               <h2 className="text-lg font-bold text-stone-900">
                 {Number(open.slice(5, 7))}월 {Number(open.slice(8))}일의 마음
               </h2>
@@ -92,18 +94,31 @@ export function MoodCalendarGrid({
                 <X className="size-5" />
               </button>
             </div>
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-5">
               <Person name="나" logs={day.mine} />
               {hasPartner && <Person name={partnerName} logs={day.theirs} />}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
 }
 
-function Person({ name, logs }: { name: string; logs: MoodLog[] }) {
+/** 똑같은 마음을 연달아 저장한 건 하나로 묶어요 (처음 시각 + 몇 번) */
+function group(logs: MoodLog[]) {
+  const out: (MoodLog & { count: number })[] = [];
+  for (const l of logs) {
+    const prev = out[out.length - 1];
+    if (prev && prev.emoji === l.emoji && prev.text === l.text && prev.need === l.need && prev.energy === l.energy && prev.love === l.love) prev.count++;
+    else out.push({ ...l, count: 1 });
+  }
+  return out;
+}
+
+function Person({ name, logs: raw }: { name: string; logs: MoodLog[] }) {
+  const logs = group(raw);
   return (
     <section>
       <p className="mb-2 px-1 text-xs font-bold text-stone-500">{name}</p>
@@ -135,7 +150,10 @@ function Person({ name, logs }: { name: string; logs: MoodLog[] }) {
                     </p>
                   )}
                 </div>
-                <span className="shrink-0 text-[11px] text-stone-400">{l.time}</span>
+                <span className="flex shrink-0 flex-col items-end text-[11px] leading-4 text-stone-400">
+                  <span className="whitespace-nowrap">{l.time}</span>
+                  {l.count > 1 && <span className="whitespace-nowrap">{l.count}번</span>}
+                </span>
               </li>
             );
           })}
