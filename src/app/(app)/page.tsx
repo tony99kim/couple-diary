@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BookHeart, ChevronRight, HandHeart, MessageCircleHeart, PenLine } from "lucide-react";
 import { getPeople, displayName, type Profile } from "@/lib/data";
-import { formatDate, timeAgo, todayKST } from "@/lib/time";
+import { daysAgoISO, formatDate, timeAgo, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { AnswerBox } from "@/components/answer-box";
 import { PrayerBox } from "@/components/prayer-box";
@@ -11,6 +11,9 @@ import { HeartButton } from "@/components/heart-button";
 import { TodayStamps, type StampKey } from "@/components/today-stamps";
 import { Badge, Card, Loading, SectionTitle, cx } from "@/components/ui";
 import { InviteCard } from "@/components/invite-card";
+import { MoodActions } from "@/components/mood-actions";
+import { MoodCard } from "@/components/mood-card";
+import { findReact, needActive } from "@/lib/mood";
 
 export default function Home() {
   return (
@@ -20,34 +23,17 @@ export default function Home() {
   );
 }
 
-function MoodCard({ person, label, mine }: { person: Profile | null; label: string; mine?: boolean }) {
-  const body = (
-    <div
-      className={cx(
-        "flex h-full flex-col gap-2 rounded-[24px] p-4 transition active:scale-[0.98]",
-        mine ? "bg-white/90 ring-1 ring-brand-100" : "bg-gradient-to-br from-brand-50 to-white ring-1 ring-brand-100",
-      )}
-    >
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-stone-400">{label}</span>
-        {mine && <PenLine className="size-3.5 text-stone-300" />}
-      </div>
-      <span className="text-4xl leading-none">{person?.mood_emoji ?? (mine ? "🙂" : "🫥")}</span>
-      <p className="line-clamp-2 min-h-10 text-sm font-medium text-stone-700">
-        {person?.mood_text ?? (mine ? "지금 기분을 알려 주세요" : "아직 소식이 없어요")}
-      </p>
-      <span className="text-[11px] text-stone-400">{person?.mood_updated_at ? timeAgo(person.mood_updated_at) : " "}</span>
-    </div>
-  );
-  return mine ? <Link href="/mood">{body}</Link> : body;
-}
-
 async function HomeContent() {
   const { user, me, partner, supabase } = await getPeople();
   const today = todayKST();
   const partnerName = displayName(partner);
 
   const dayStart = new Date(`${today}T00:00:00+09:00`).toISOString();
+  // 마음 반응·챙겨줬어·콕: 오늘과 지금 두 사람 마음이 올라온 뒤 것만 (최대 3일)
+  const pingSince = [dayStart, me.mood_updated_at, partner?.mood_updated_at]
+    .filter((x): x is string => !!x)
+    .reduce((a, b) => (a < b ? a : b));
+  const floor = daysAgoISO(3);
   const [
     { data: prayers },
     { data: diaries },
@@ -55,6 +41,7 @@ async function HomeContent() {
     { data: todayDiaries },
     { data: answered },
     { data: answers },
+    { data: pings },
   ] = await Promise.all([
     supabase.from("prayers").select("id, author_id, content").eq("for_date", today),
     supabase
@@ -67,7 +54,24 @@ async function HomeContent() {
     supabase.from("diaries").select("author_id").eq("is_draft", false).gte("created_at", dayStart),
     supabase.rpc("answered_users", { d: today }),
     supabase.from("answers").select("user_id, content").eq("question_date", today),
+    supabase
+      .from("mood_pings")
+      .select("from_id, kind, value, created_at")
+      .gte("created_at", pingSince > floor ? pingSince : floor)
+      .order("created_at", { ascending: false })
+      .limit(300),
   ]);
+
+  const after_ = (iso: string, since: string | null) => !!since && iso >= since;
+  const pingsBy = (from: string | undefined, kind: string, since: string | null) =>
+    (pings ?? []).filter((p) => p.from_id === from && p.kind === kind && after_(p.created_at, since));
+  const receivedReacts = [
+    ...new Set(pingsBy(partner?.id, "react", me.mood_updated_at).map((p): string | undefined => findReact(p.value)?.emoji).filter((e): e is string => !!e)),
+  ];
+  const mySentReacts = [...new Set(pingsBy(user.id, "react", partner?.mood_updated_at ?? null).map((p) => p.value ?? ""))];
+  const myNeedCared = pingsBy(partner?.id, "care", me.mood_updated_at).length > 0;
+  const iCared = pingsBy(user.id, "care", partner?.mood_updated_at ?? null).length > 0;
+  const partnerNeed = partner && needActive(partner.mood_updated_at) ? partner.mood_need : null;
 
   const prayerIds = (prayers ?? []).map((p) => p.id);
   const { data: prayerReactions } = prayerIds.length
@@ -109,9 +113,21 @@ async function HomeContent() {
       <section>
         <SectionTitle>지금 우리 마음</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
-          <MoodCard person={me} label="나" mine />
-          <MoodCard person={partner} label={partner ? partnerName : "상대방"} />
+          <MoodCard person={me} label="나" mine cared={myNeedCared} received={receivedReacts} />
+          <MoodCard person={partner} label={partner ? partnerName : "상대방"} cared={iCared} />
         </div>
+        {partner && (
+          <div className="mt-3">
+            <MoodActions
+              partnerName={partnerName}
+              need={partnerNeed}
+              cared={iCared}
+              sentReacts={mySentReacts}
+              myPokes={pingsBy(user.id, "poke", dayStart).length}
+              theirPokes={pingsBy(partner.id, "poke", dayStart).length}
+            />
+          </div>
+        )}
       </section>
 
       <TodayStamps

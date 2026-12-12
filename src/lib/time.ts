@@ -70,3 +70,8 @@ export function formatMonth(month: string) {
   const [y, m] = month.split("-");
   return `${y}년 ${Number(m)}월`;
 }
+
+/** n일 전 시각 (ISO) */
+export function daysAgoISO(n: number, now = Date.now()): string {
+  return new Date(now - n * 86400000).toISOString();
+}

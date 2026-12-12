@@ -151,3 +151,10 @@ button,
 select {
   font: inherit;
 }
+
+/* 보고 싶어 콕: 누를 때 살짝 통통 */
+@keyframes poke {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.35) rotate(-8deg); }
+  100% { transform: scale(1); }
+}
