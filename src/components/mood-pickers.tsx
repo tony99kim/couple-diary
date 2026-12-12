@@ -1,23 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { NEEDS } from "@/lib/mood";
+import { NEEDS, parseNeeds } from "@/lib/mood";
 import { cx } from "@/components/ui";
 
-/** "이거 필요해" 칩: 하나만 고르고, 다시 누르면 풀려요 */
+/** "이거 필요해" 칩: 여러 개 고를 수 있고, 다시 누르면 풀려요 */
 export function NeedPicker({ initial }: { initial: string | null }) {
-  const [value, setValue] = useState(initial ?? "");
+  const [value, setValue] = useState<string[]>(parseNeeds(initial).map((n) => n.key));
   return (
     <div className="flex flex-wrap gap-2">
-      <input type="hidden" name="mood_need" value={value} />
+      <input type="hidden" name="mood_need" value={value.join(",")} />
       {NEEDS.map((n) => {
-        const on = value === n.key;
+        const on = value.includes(n.key);
         return (
           <button
             key={n.key}
             type="button"
             aria-pressed={on}
-            onClick={() => setValue(on ? "" : n.key)}
+            onClick={() => setValue((v) => (on ? v.filter((k) => k !== n.key) : [...v, n.key]))}
             className={cx(
               "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-semibold transition active:scale-95",
               on ? "bg-brand-500 text-onbrand" : "bg-brand-50 text-stone-600 ring-1 ring-brand-100",

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Heart, PenLine } from "lucide-react";
 import type { Profile } from "@/lib/data";
 import { timeAgo } from "@/lib/time";
-import { findNeed, isStale, needActive } from "@/lib/mood";
+import { isStale, needActive, parseNeeds } from "@/lib/mood";
 import { cx } from "@/components/ui";
 
 function Gauge({ icon, value }: { icon: string; value: number | null }) {
@@ -33,7 +33,7 @@ export function MoodCard({
   received?: string[]; // 이 마음에 받은 반응 이모지
 }) {
   const stale = isStale(person?.mood_emoji, person?.mood_updated_at);
-  const need = needActive(person?.mood_updated_at) ? findNeed(person?.mood_need) : null;
+  const needs = needActive(person?.mood_updated_at) ? parseNeeds(person?.mood_need) : [];
   const body = (
     <div
       className={cx(
@@ -57,13 +57,18 @@ export function MoodCard({
           </div>
         ) : null}
       </div>
-      {need && (
-        <span className="flex min-w-0 items-center gap-1 self-start rounded-full bg-brand-500 px-2.5 py-1 text-[11px] font-bold text-onbrand">
-          <span className="truncate">
-            {need.emoji} {need.badge}
-          </span>
-          {cared && <Heart className="size-3 shrink-0" fill="currentColor" />}
-        </span>
+      {needs.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1">
+          {needs.map((n) => (
+            <span
+              key={n.key}
+              className="min-w-0 max-w-full truncate whitespace-nowrap rounded-full bg-brand-500 px-2.5 py-1 text-[11px] font-bold text-onbrand"
+            >
+              {n.emoji} {n.badge}
+            </span>
+          ))}
+          {cared && <Heart aria-label="챙겨줬어요" className="size-3.5 shrink-0 text-brand-500" fill="currentColor" />}
+        </div>
       )}
       {received && received.length > 0 && (
         <span className="text-[11px] font-semibold text-brand-500">

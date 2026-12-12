@@ -313,7 +313,7 @@ grant select, insert, update, delete on public.feedback to authenticated;
 
 -- ── 마음 더하기 (2026-12-13) ──────────────────────────
 -- 이거 필요해, 에너지·사랑 게이지
-alter table public.profiles add column if not exists mood_need text check (char_length(mood_need) <= 20);
+alter table public.profiles add column if not exists mood_need text check (char_length(mood_need) <= 100);
 alter table public.profiles add column if not exists mood_energy smallint check (mood_energy between 1 and 5);
 alter table public.profiles add column if not exists mood_love smallint check (mood_love between 1 and 5);
 alter table public.mood_logs add column if not exists need text;
