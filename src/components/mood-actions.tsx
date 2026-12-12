@@ -1,0 +1,120 @@
+"use client";
+
+import { useOptimistic, useState, useTransition } from "react";
+import { Heart } from "lucide-react";
+import { sendMoodPing } from "@/app/actions";
+import { REACTS, findNeed } from "@/lib/mood";
+import { josa } from "@/lib/josa";
+import { cx } from "@/components/ui";
+
+type Props = {
+  partnerName: string;
+  need: string | null; // 상대가 지금 필요하다고 한 것 (만료되면 null)
+  cared: boolean; // 내가 이번 마음에 챙겨줬는지
+  sentReacts: string[]; // 이번 마음에 내가 보낸 반응
+  myPokes: number; // 오늘 내가 콕 찌른 횟수
+  theirPokes: number; // 오늘 상대가 콕 찌른 횟수
+};
+
+export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, theirPokes }: Props) {
+  const [pending, start] = useTransition();
+  const [isCared, setCared] = useOptimistic(cared);
+  const [sent, addSent] = useOptimistic(sentReacts, (s, k: string) => (s.includes(k) ? s : [...s, k]));
+  const [pokes, setPokes] = useState(myPokes);
+  const [bump, setBump] = useState(0);
+  const [error, setError] = useState("");
+  const n = findNeed(need);
+
+  const run = (fn: () => Promise<unknown>) =>
+    start(async () => {
+      setError("");
+      try {
+        await fn();
+      } catch {
+        setError("보내지 못했어요. 잠시 뒤 다시 눌러 주세요.");
+      }
+    });
+
+  return (
+    <section className="flex flex-col gap-3 rounded-[28px] bg-white/90 p-4 shadow-soft ring-1 ring-brand-100/60">
+      <h2 className="px-1 text-[15px] font-bold text-stone-800">{partnerName}에게 마음 전하기</h2>
+
+      {n && (
+        <div className="flex items-center gap-3 rounded-2xl bg-brand-50 px-4 py-3">
+          <span className="text-2xl leading-none">{n.emoji}</span>
+          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-700">{n.badge}</p>
+          <button
+            type="button"
+            disabled={isCared || pending}
+            onClick={() =>
+              run(async () => {
+                setCared(true);
+                await sendMoodPing("care");
+              })
+            }
+            className={cx(
+              "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-bold transition active:scale-95",
+              isCared ? "bg-white/70 text-brand-500" : "bg-brand-500 text-onbrand",
+            )}
+          >
+            <Heart className="size-3.5" fill="currentColor" />
+            {isCared ? "챙겨줬어요" : "챙겨줬어"}
+          </button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-4 gap-2">
+        {REACTS.map((r) => {
+          const on = sent.includes(r.key);
+          return (
+            <button
+              key={r.key}
+              type="button"
+              onClick={() =>
+                run(async () => {
+                  addSent(r.key);
+                  await sendMoodPing("react", r.key);
+                })
+              }
+              className={cx(
+                "flex flex-col items-center gap-1 rounded-2xl py-2.5 transition active:scale-95",
+                on ? "bg-brand-50 ring-2 ring-brand-300" : "bg-stone-50",
+              )}
+            >
+              <span className="text-2xl leading-none">{r.emoji}</span>
+              <span className="whitespace-nowrap text-[11px] font-semibold text-stone-500">{r.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <button
+        type="button"
+        onClick={() => {
+          setPokes((p) => p + 1);
+          setBump((b) => b + 1);
+          run(async () => {
+            const res = await sendMoodPing("poke");
+            if (res.count) setPokes(res.count);
+          });
+        }}
+        className="flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-brand-100 to-brand-50 px-4 py-3 transition active:scale-[0.98]"
+      >
+        <span className="flex items-center gap-2 whitespace-nowrap font-bold text-brand-600">
+          <span key={bump} className={cx("text-2xl leading-none", bump > 0 && "animate-[poke_0.4s_ease-out]")}>
+            🥺
+          </span>
+          보고 싶어 콕
+        </span>
+        <span className="flex flex-col items-end text-[11px] font-semibold leading-4 text-stone-500">
+          <span className="whitespace-nowrap">오늘 내가 {pokes}번</span>
+          <span className="whitespace-nowrap">
+            {josa(partnerName, "은/는")} {theirPokes}번
+          </span>
+        </span>
+      </button>
+
+      {error && <p className="px-1 text-xs font-semibold text-brand-500">{error}</p>}
+    </section>
+  );
+}

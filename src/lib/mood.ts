@@ -1,0 +1,58 @@
+/** 마음 기능에 쓰는 목록과 규칙 (서버·브라우저 둘 다 써요) */
+
+export const MOODS = [
+  ["😊", "좋아"], ["🥰", "설레"], ["😆", "신나"], ["😌", "평온"],
+  ["😴", "졸려"], ["🥱", "피곤"], ["😢", "슬퍼"], ["😤", "화나"],
+  ["🤒", "아파"], ["😵‍💫", "정신없어"], ["🍚", "배고파"], ["🔥", "열일 중"],
+] as const;
+
+/** "이거 필요해" 칩. badge는 카드에, push는 알림 제목에 써요. */
+export const NEEDS = [
+  { key: "comfort", emoji: "🫂", label: "위로", badge: "위로가 필요해", push: "지금 위로가 필요해요" },
+  { key: "cheer", emoji: "📣", label: "응원", badge: "응원이 필요해", push: "지금 응원이 필요해요" },
+  { key: "praise", emoji: "👏", label: "칭찬", badge: "칭찬이 필요해", push: "지금 칭찬이 필요해요" },
+  { key: "alone", emoji: "🌙", label: "혼자 있고 싶어", badge: "혼자 있고 싶어", push: "잠깐 혼자 있고 싶대요" },
+  { key: "call", emoji: "📞", label: "전화해 줘", badge: "전화해 줘", push: "전화해 달래요" },
+  { key: "food", emoji: "🍰", label: "맛있는 거", badge: "맛있는 거 먹고 싶어", push: "맛있는 게 먹고 싶대요" },
+] as const;
+export type NeedKey = (typeof NEEDS)[number]["key"];
+export const findNeed = (key: string | null | undefined) => NEEDS.find((n) => n.key === key) ?? null;
+
+/** 상대 마음 카드에 보내는 반응 */
+export const REACTS = [
+  { key: "hug", emoji: "🤗", label: "안아주기", push: "꼭 안아줬어요" },
+  { key: "pat", emoji: "🫶", label: "토닥토닥", push: "토닥토닥 해 줬어요" },
+  { key: "fighting", emoji: "💪", label: "화이팅", push: "화이팅을 보냈어요" },
+  { key: "kiss", emoji: "😘", label: "뽀뽀", push: "뽀뽀를 보냈어요" },
+] as const;
+export const findReact = (key: string | null | undefined) => REACTS.find((r) => r.key === key) ?? null;
+
+/** 잠깐인 상태(졸려, 배고파…)는 3시간, 나머지는 8시간 지나면 흐리게 보여요. */
+const SHORT = new Set(["😴", "🥱", "🍚", "🔥", "😵‍💫"]);
+export function isStale(emoji: string | null | undefined, updatedAt: string | null | undefined, now = Date.now()) {
+  if (!updatedAt) return false;
+  const hours = (now - new Date(updatedAt).getTime()) / 3600000;
+  return hours >= (emoji && SHORT.has(emoji) ? 3 : 8);
+}
+
+/** "이거 필요해"는 6시간 지나면 내려가요 (마음을 새로 쓰면 바로 바뀌어요). */
+export function needActive(updatedAt: string | null | undefined, now = Date.now()) {
+  return !!updatedAt && now - new Date(updatedAt).getTime() < 6 * 3600000;
+}
+
+/** 마음 → 날씨 */
+const WEATHER: Record<string, string> = {
+  "😊": "☀️", "😆": "☀️", "🥰": "🌈", "😌": "🌤️", "🍚": "🌤️", "🔥": "🌡️",
+  "😴": "🌙", "🥱": "☁️", "😵‍💫": "🌪️", "😢": "🌧️", "😤": "⛈️", "🤒": "🌫️",
+};
+export const weatherOf = (emoji: string | null | undefined) => (emoji ? WEATHER[emoji] ?? "🌥️" : null);
+
+export const WEATHER_LEGEND = [
+  ["☀️", "맑음"], ["🌈", "설렘"], ["🌤️", "평온"], ["☁️", "피곤"], ["🌧️", "슬픔"], ["⛈️", "화남"],
+] as const;
+
+/** 1~5 숫자만 받아요 */
+export const level = (v: unknown) => {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null;
+};

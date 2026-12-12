@@ -9,6 +9,9 @@ export type Profile = {
   mood_emoji: string | null;
   mood_text: string | null;
   mood_updated_at: string | null;
+  mood_need: string | null;
+  mood_energy: number | null;
+  mood_love: number | null;
 };
 
 export function displayName(p: Profile | null | undefined) {
@@ -20,7 +23,7 @@ export const getPeople = cache(async () => {
   const [user, supabase] = await Promise.all([getCurrentUser(), createClient()]);
   const { data } = await supabase
     .from("profiles")
-    .select("id, nickname, mood_emoji, mood_text, mood_updated_at");
+    .select("id, nickname, mood_emoji, mood_text, mood_updated_at, mood_need, mood_energy, mood_love");
   const profiles = (data ?? []) as Profile[];
   const me = profiles.find((p) => p.id === user.id) ?? {
     id: user.id,
@@ -28,6 +31,9 @@ export const getPeople = cache(async () => {
     mood_emoji: null,
     mood_text: null,
     mood_updated_at: null,
+    mood_need: null,
+    mood_energy: null,
+    mood_love: null,
   };
   const partner = profiles.find((p) => p.id !== user.id) ?? null;
   return { user, me, partner, supabase };
