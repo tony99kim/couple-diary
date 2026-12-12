@@ -8,8 +8,13 @@ import { sendPush } from "@/lib/push";
 import { todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { removePhotos } from "@/lib/photos";
+import { WISH_KINDS, isWishKind, normalizeUrl } from "@/lib/wish";
 
-const text = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
+/** 폼 값 꺼내기. 실수로 아주 긴 글을 붙여넣어도 앱이 무거워지지 않게 길이를 잘라요. */
+const text = (fd: FormData, key: string, max = 300) => String(fd.get(key) ?? "").trim().slice(0, max);
+
+/** 글자 수 상한 */
+const MAX = { title: 100, diary: 20000, comment: 2000, prayer: 1000, mood: 100, answer: 2000, memo: 500, review: 1000 } as const;
 
 /** tag가 같은 알림은 쌓이지 않고 최신 것 하나로 바뀌어요. */
 function notifyPartner(partnerId: string | undefined, title: string, body: string, url: string, tag?: string) {
@@ -30,8 +35,8 @@ export type DraftInput = { id?: string | null; title: string; content: string; i
 export async function saveDraft(input: DraftInput): Promise<{ id: string; savedAt: string }> {
   const { user, supabase } = await getPeople();
   const row = {
-    title: input.title.trim() || null,
-    content: input.content,
+    title: input.title.trim().slice(0, MAX.title) || null,
+    content: input.content.slice(0, MAX.diary),
     is_private: input.is_private,
     photos: (input.photos ?? []).slice(0, 6),
     updated_at: new Date().toISOString(),
@@ -66,11 +71,11 @@ export async function saveDraft(input: DraftInput): Promise<{ id: string; savedA
 /** 올리기: 초안이면 공개로 전환, 아니면 새로 만들기 */
 export async function publishDiary(input: DraftInput) {
   const { user, me, partner, supabase } = await getPeople();
-  const content = input.content.trim();
+  const content = input.content.trim().slice(0, MAX.diary);
   if (!content) throw new Error("내용을 적어 주세요.");
   const now = new Date().toISOString();
   const row = {
-    title: input.title.trim() || null,
+    title: input.title.trim().slice(0, MAX.title) || null,
     content,
     is_private: input.is_private,
     photos: (input.photos ?? []).slice(0, 6),
@@ -127,7 +132,7 @@ export async function deleteDiary(formData: FormData) {
 export async function addComment(formData: FormData) {
   const { me, partner, supabase } = await getPeople();
   const diaryId = text(formData, "diary_id");
-  const content = text(formData, "content");
+  const content = text(formData, "content", MAX.comment);
   if (!content) return;
   const { error } = await supabase.from("comments").insert({ diary_id: diaryId, content });
   if (error) throw new Error("댓글을 남기지 못했어요.");
@@ -144,7 +149,7 @@ export async function deleteComment(formData: FormData) {
 // ── 기도 한 줄 ─────────────────────────────────────
 export async function savePrayer(formData: FormData) {
   const { user, me, partner, supabase } = await getPeople();
-  const content = text(formData, "content");
+  const content = text(formData, "content", MAX.prayer);
   if (!content) return;
   const today = todayKST();
   const { data: existing } = await supabase
@@ -168,8 +173,8 @@ export async function savePrayer(formData: FormData) {
 // ── 지금 내 마음 ────────────────────────────────────
 export async function saveMood(formData: FormData) {
   const { user, me, partner, supabase } = await getPeople();
-  const mood_emoji = text(formData, "mood_emoji") || null;
-  const mood_text = text(formData, "mood_text") || null;
+  const mood_emoji = text(formData, "mood_emoji", 16) || null;
+  const mood_text = text(formData, "mood_text", MAX.mood) || null;
   const [{ error }] = await Promise.all([
     supabase.from("profiles").update({ mood_emoji, mood_text, mood_updated_at: new Date().toISOString() }).eq("id", user.id),
     supabase.from("mood_logs").insert({ emoji: mood_emoji, text: mood_text }),
@@ -187,21 +192,17 @@ export async function saveMood(formData: FormData) {
 }
 
 // ── 위시리스트 ─────────────────────────────────────
-const KINDS = ["place", "food", "gift", "like"] as const;
-
 export async function addWish(formData: FormData) {
   const { me, partner, supabase } = await getPeople();
   const kind = text(formData, "kind");
-  const title = text(formData, "title");
-  if (!title || !KINDS.includes(kind as (typeof KINDS)[number])) return;
-  const rawUrl = text(formData, "url");
-  // "instagram.com/..."처럼 https:// 없이 붙여넣어도 링크가 되게
-  const url = rawUrl ? (/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`) : null;
-  const { error } = await supabase.from("wishes").insert({ kind, title, url, memo: text(formData, "memo") || null });
+  const title = text(formData, "title", MAX.title);
+  if (!title || !isWishKind(kind)) return;
+  const url = normalizeUrl(text(formData, "url", 2000));
+  const { error } = await supabase.from("wishes").insert({ kind, title, url, memo: text(formData, "memo", MAX.memo) || null });
   if (error) throw new Error("위시를 추가하지 못했어요.");
 
-  const label = { place: "📍 가고 싶은 곳", food: "🍜 먹고 싶은 것", gift: "🎁 받고 싶은 선물", like: "💗 좋아하는 것" }[kind];
-  notifyPartner(partner?.id, `${label} 추가 (${displayName(me)})`, title, `/wish?kind=${kind}`, `wish-${kind}`);
+  const k = WISH_KINDS[kind];
+  notifyPartner(partner?.id, `${k.emoji} ${k.label} 추가 (${displayName(me)})`, title, `/wish?kind=${kind}`, `wish-${kind}`);
   revalidatePath("/wish");
 }
 
@@ -223,12 +224,12 @@ export async function deleteWish(formData: FormData) {
   if (formData.get("back") === "1") redirect(`/wish?kind=${data?.[0]?.kind ?? "place"}`);
 }
 
-/** 여러 개 한꺼번에 지우기 (내가 쓴 것만 지워져요) */
+/** 여러 개 한꺼번에 지우기 (둘 다 지울 수 있어요) */
 export async function deleteWishes(ids: string[]) {
-  const { user, supabase } = await getPeople();
+  const { supabase } = await getPeople();
   const list = ids.filter((id) => typeof id === "string").slice(0, 200);
   if (list.length === 0) return;
-  const { data, error } = await supabase.from("wishes").delete().in("id", list).eq("author_id", user.id).select("photos");
+  const { data, error } = await supabase.from("wishes").delete().in("id", list).select("photos");
   if (error) throw new Error("지우지 못했어요.");
   await removePhotos(supabase, (data ?? []).flatMap((w) => w.photos ?? []));
   revalidatePath("/wish");
@@ -238,11 +239,10 @@ export async function deleteWishes(ids: string[]) {
 export async function updateWish(formData: FormData) {
   const { supabase } = await getPeople();
   const id = text(formData, "id");
-  const title = text(formData, "title");
+  const title = text(formData, "title", MAX.title);
   if (!id || !title) return;
-  const rawUrl = text(formData, "url");
-  const url = rawUrl ? (/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`) : null;
-  const { error } = await supabase.from("wishes").update({ title, url, memo: text(formData, "memo") || null }).eq("id", id);
+  const url = normalizeUrl(text(formData, "url", 2000));
+  const { error } = await supabase.from("wishes").update({ title, url, memo: text(formData, "memo", MAX.memo) || null }).eq("id", id);
   if (error) throw new Error("고치지 못했어요.");
   revalidatePath("/wish");
   revalidatePath(`/wish/${id}`);
@@ -320,7 +320,7 @@ export async function toggleReaction(type: "diary" | "prayer", targetId: string)
 // ── 오늘의 질문 ────────────────────────────────────
 export async function saveAnswer(formData: FormData) {
   const { user, me, partner, supabase } = await getPeople();
-  const content = text(formData, "content");
+  const content = text(formData, "content", MAX.answer);
   if (!content) return;
   const today = todayKST();
   // 지난 질문에도 답할 수 있어요 (오늘까지만)
@@ -354,7 +354,7 @@ export async function recordVisit(input: { id: string; visited_on: string; revie
       done: true,
       done_at: new Date().toISOString(),
       visited_on: visited,
-      review: input.review.trim() || null,
+      review: input.review.trim().slice(0, MAX.review) || null,
       photos: input.photos.slice(0, 6),
     })
     .eq("id", input.id);

@@ -39,11 +39,11 @@ export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by }: Pr
         >
           <input type="hidden" name="id" value={id} />
           <p className="px-1 text-sm font-semibold text-stone-600">이름</p>
-          <input name="title" required defaultValue={title} className={inputClass} />
+          <input name="title" required maxLength={100} defaultValue={title} className={inputClass} />
           <p className="mt-1 px-1 text-sm font-semibold text-stone-600">링크</p>
-          <input name="url" inputMode="url" autoCapitalize="off" defaultValue={url ?? ""} placeholder="인스타·지도 링크 (선택)" className={inputClass} />
+          <input name="url" maxLength={2000} inputMode="url" autoCapitalize="off" defaultValue={url ?? ""} placeholder="인스타·지도 링크 (선택)" className={inputClass} />
           <p className="mt-1 px-1 text-sm font-semibold text-stone-600">메모</p>
-          <input name="memo" defaultValue={memo ?? ""} placeholder="주소, 메뉴, 기간 등 (선택)" className={inputClass} />
+          <input name="memo" maxLength={500} defaultValue={memo ?? ""} placeholder="주소, 메뉴, 기간 등 (선택)" className={inputClass} />
           {error && <p className="px-1 text-sm text-brand-600">{error}</p>}
           <div className="mt-2 flex gap-2">
             <Button type="button" variant="ghost" className="flex-1" onClick={() => setEditing(false)}>

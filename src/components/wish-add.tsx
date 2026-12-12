@@ -84,9 +84,9 @@ export function WishAdd({ kind, label, emoji, placeholder }: Props) {
             className="flex flex-col gap-2 px-5 pb-5 pt-3"
           >
             <input type="hidden" name="kind" value={kind} />
-            <input ref={title} name="title" required placeholder={placeholder} className={inputClass} />
-            <input name="url" inputMode="url" autoCapitalize="off" placeholder="인스타·지도 링크 붙여넣기 (선택)" className={inputClass} />
-            <input name="memo" placeholder="메모 (선택)" className={inputClass} />
+            <input ref={title} name="title" required maxLength={100} placeholder={placeholder} className={inputClass} />
+            <input name="url" maxLength={2000} inputMode="url" autoCapitalize="off" placeholder="인스타·지도 링크 붙여넣기 (선택)" className={inputClass} />
+            <input name="memo" maxLength={500} placeholder="메모 (선택)" className={inputClass} />
             {error && <p className="px-1 text-sm text-brand-600">{error}</p>}
             <SubmitButton size="lg" className="mt-1" pendingText="추가하는 중…">
               {emoji} 추가

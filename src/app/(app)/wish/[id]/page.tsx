@@ -4,18 +4,13 @@ import { getPeople, displayName } from "@/lib/data";
 import { josa } from "@/lib/josa";
 import { todayKST } from "@/lib/time";
 import { linkLabel } from "@/lib/link-label";
+import { isWishKind, WISH_KINDS } from "@/lib/wish";
 import { deleteWish, toggleWish } from "@/app/actions";
 import { VisitForm } from "@/components/visit-form";
 import { WishInfo } from "@/components/wish-info";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { Card, Loading, cx } from "@/components/ui";
 
-const LABELS: Record<string, string> = {
-  place: "📍 가고 싶은 곳",
-  food: "🍜 먹고 싶은 것",
-  gift: "🎁 받고 싶은 선물",
-  like: "💗 좋아하는 것",
-};
 
 export default function WishDetail(props: PageProps<"/wish/[id]">) {
   return (
@@ -44,7 +39,7 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
       <WishInfo
         id={w.id}
         kind={w.kind}
-        label={LABELS[w.kind] ?? ""}
+        label={isWishKind(w.kind) ? `${WISH_KINDS[w.kind].emoji} ${WISH_KINDS[w.kind].label}` : ""}
         title={w.title}
         url={w.url}
         urlLabel={w.url ? linkLabel(w.url) : null}
@@ -80,13 +75,11 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
         </Card>
       )}
 
-      {mine && (
-        <form action={deleteWish} className="flex justify-center">
-          <input type="hidden" name="id" value={w.id} />
-          <input type="hidden" name="back" value="1" />
-          <ConfirmDelete label="이 항목 삭제" confirmLabel="정말 삭제할까요?" className="px-4 py-2 text-sm text-stone-400" />
-        </form>
-      )}
+      <form action={deleteWish} className="flex justify-center">
+        <input type="hidden" name="id" value={w.id} />
+        <input type="hidden" name="back" value="1" />
+        <ConfirmDelete label="이 항목 삭제" confirmLabel="정말 삭제할까요?" className="px-4 py-2 text-sm text-stone-400" />
+      </form>
     </>
   );
 }
