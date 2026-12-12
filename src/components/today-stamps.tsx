@@ -29,10 +29,10 @@ export function TodayStamps({ rows }: { rows: { name: string; done: Set<StampKey
                     key={it.key}
                     className={cx(
                       "flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-semibold transition",
-                      on ? "bg-brand-500 text-onbrand" : "bg-stone-50 text-stone-300",
+                      on ? "bg-brand-500 text-onbrand" : "bg-stone-100 text-stone-400",
                     )}
                   >
-                    <span className={cx(!on && "grayscale opacity-50")}>{it.emoji}</span>
+                    <span className={cx(!on && "grayscale opacity-60")}>{it.emoji}</span>
                     {it.label}
                   </span>
                 );

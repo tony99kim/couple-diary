@@ -13,27 +13,38 @@
 html[data-theme="dark"] {
     color-scheme: dark;
     --background: #171113;
-    --foreground: #efe6e8;
-    --ink: #f3e9eb;
+    --foreground: #f3eaec;
+    --ink: #f3eaec;
     --onink: #1a1416;
-    --glow-1: #3a1a24;
-    --glow-2: #2a1d18;
-    --color-white: #241b1e;
-    --color-stone-50: #2c2225;
-    --color-stone-100: #352a2d;
-    --color-stone-200: #4a3d41;
-    --color-stone-300: #6e6064;
-    --color-stone-400: #9b8e91;
-    --color-stone-500: #b9adb0;
-    --color-stone-600: #d1c6c9;
-    --color-stone-700: #e2d8db;
-    --color-stone-800: #eee6e8;
-    --color-stone-900: #f8f1f3;
-    --color-brand-50: #3a2129;
-    --color-brand-100: #4b2833;
-    --color-brand-200: #6b3445;
+    --glow-1: #36182a;
+    --glow-2: #261a16;
+    /* 카드와 면 */
+    --color-white: #221a1d;
+    --color-stone-50: #2a2125;
+    --color-stone-100: #342a2e;
+    --color-stone-200: #4a3e42;
+    /* 글자: 카드 위에서 모두 4.5:1 이상 (WCAG AA) */
+    --color-stone-300: #95888c;
+    --color-stone-400: #ab9ea2;
+    --color-stone-500: #bdb1b5;
+    --color-stone-600: #d0c5c8;
+    --color-stone-700: #e1d7da;
+    --color-stone-800: #efe7ea;
+    --color-stone-900: #faf4f6;
+    /* 분홍: 옅은 색은 어두운 분홍 면으로, 버튼 분홍은 흰 글자가 잘 보이게 조금 깊게 */
+    --color-brand-50: #33202a;
+    --color-brand-100: #4a2634;
+    --color-brand-200: #6b3346;
+    --color-brand-300: #b0506e;
+    --color-brand-400: #ff8fab;
+    --color-brand-500: #d0406a;
+    --color-brand-600: #b8325a;
+    --brand-text: #ff8fab;
+    --brand-text-strong: #ffa6bc;
     --color-amber-50: #3a2e1c;
+    --color-amber-100: #57442a;
     --color-amber-600: #f4b860;
+    --color-amber-700: #f6c98a;
     --color-emerald-500: #4ade80;
     --shadow-soft: 0 10px 30px -14px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.3);
   }
@@ -42,35 +53,45 @@ html[data-theme="dark"] {
   html[data-theme="system"] {
     color-scheme: dark;
     --background: #171113;
-    --foreground: #efe6e8;
-    --ink: #f3e9eb;
+    --foreground: #f3eaec;
+    --ink: #f3eaec;
     --onink: #1a1416;
-    --glow-1: #3a1a24;
-    --glow-2: #2a1d18;
-    --color-white: #241b1e;
-    --color-stone-50: #2c2225;
-    --color-stone-100: #352a2d;
-    --color-stone-200: #4a3d41;
-    --color-stone-300: #6e6064;
-    --color-stone-400: #9b8e91;
-    --color-stone-500: #b9adb0;
-    --color-stone-600: #d1c6c9;
-    --color-stone-700: #e2d8db;
-    --color-stone-800: #eee6e8;
-    --color-stone-900: #f8f1f3;
-    --color-brand-50: #3a2129;
-    --color-brand-100: #4b2833;
-    --color-brand-200: #6b3445;
+    --glow-1: #36182a;
+    --glow-2: #261a16;
+    /* 카드와 면 */
+    --color-white: #221a1d;
+    --color-stone-50: #2a2125;
+    --color-stone-100: #342a2e;
+    --color-stone-200: #4a3e42;
+    /* 글자: 카드 위에서 모두 4.5:1 이상 (WCAG AA) */
+    --color-stone-300: #95888c;
+    --color-stone-400: #ab9ea2;
+    --color-stone-500: #bdb1b5;
+    --color-stone-600: #d0c5c8;
+    --color-stone-700: #e1d7da;
+    --color-stone-800: #efe7ea;
+    --color-stone-900: #faf4f6;
+    /* 분홍: 옅은 색은 어두운 분홍 면으로, 버튼 분홍은 흰 글자가 잘 보이게 조금 깊게 */
+    --color-brand-50: #33202a;
+    --color-brand-100: #4a2634;
+    --color-brand-200: #6b3346;
+    --color-brand-300: #b0506e;
+    --color-brand-400: #ff8fab;
+    --color-brand-500: #d0406a;
+    --color-brand-600: #b8325a;
+    --brand-text: #ff8fab;
+    --brand-text-strong: #ffa6bc;
     --color-amber-50: #3a2e1c;
+    --color-amber-100: #57442a;
     --color-amber-600: #f4b860;
+    --color-amber-700: #f6c98a;
     --color-emerald-500: #4ade80;
     --shadow-soft: 0 10px 30px -14px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.3);
   }
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+/* 분홍 색 단계는 inline 이 아니어야 다크 모드에서 바꿔 끼울 수 있어요 */
+@theme {
   --color-brand-50: #fff1f3;
   --color-brand-100: #ffe1e7;
   --color-brand-200: #ffc7d2;
@@ -78,6 +99,11 @@ html[data-theme="dark"] {
   --color-brand-400: #f87896;
   --color-brand-500: #ec5a7e;
   --color-brand-600: #d43f66;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
   --color-cream: #fffaf6;
   --color-onbrand: #ffffff;
   --color-ink: var(--ink);
@@ -85,6 +111,22 @@ html[data-theme="dark"] {
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
     "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --shadow-soft: 0 10px 30px -14px rgb(236 90 126 / 0.28), 0 2px 6px -2px rgb(58 46 44 / 0.06);
+}
+
+/* 다크 모드에서 분홍 "글자"는 더 밝은 분홍으로 (버튼 배경 분홍과 따로) */
+html[data-theme="dark"] :is(.text-brand-500, .text-brand-600) {
+  color: var(--brand-text);
+}
+html[data-theme="dark"] .text-brand-600 {
+  color: var(--brand-text-strong);
+}
+@media (prefers-color-scheme: dark) {
+  html[data-theme="system"] :is(.text-brand-500, .text-brand-600) {
+    color: var(--brand-text);
+  }
+  html[data-theme="system"] .text-brand-600 {
+    color: var(--brand-text-strong);
+  }
 }
 
 html {
