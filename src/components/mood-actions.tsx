@@ -3,7 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { Heart } from "lucide-react";
 import { sendMoodPing } from "@/app/actions";
-import { REACTS, parseNeeds } from "@/lib/mood";
+import { REACTS, careWords, parseNeeds } from "@/lib/mood";
 import { josa } from "@/lib/josa";
 import { cx } from "@/components/ui";
 
@@ -24,6 +24,7 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
   const [bump, setBump] = useState(0);
   const [error, setError] = useState("");
   const needs = parseNeeds(need);
+  const words = careWords(needs);
 
   const run = (fn: () => Promise<unknown>) =>
     start(async () => {
@@ -64,7 +65,7 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
             )}
           >
             <Heart className="size-3.5" fill="currentColor" />
-            {isCared ? "챙겨줬어요" : "챙겨줬어"}
+            {isCared ? words.done : words.button}
           </button>
         </div>
       )}
