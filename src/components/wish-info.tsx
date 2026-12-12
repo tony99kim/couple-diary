@@ -1,0 +1,91 @@
+"use client";
+
+import { useState } from "react";
+import { ExternalLink, MapPin, Pencil } from "lucide-react";
+import { updateWish } from "@/app/actions";
+import { SubmitButton } from "@/components/submit-button";
+import { Button, Card, inputClass } from "@/components/ui";
+
+type Props = {
+  id: string;
+  kind: string;
+  label: string;
+  title: string;
+  url: string | null;
+  urlLabel: string | null;
+  memo: string | null;
+  by: string | null;
+};
+
+/** 위시 자세히 보기: 이름·링크·메모를 보고, "고치기"로 바로 수정해요 */
+export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by }: Props) {
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (editing) {
+    return (
+      <Card>
+        <form
+          action={async (fd) => {
+            try {
+              await updateWish(fd);
+              setError(null);
+              setEditing(false);
+            } catch {
+              setError("고치지 못했어요. 다시 시도해 주세요.");
+            }
+          }}
+          className="flex flex-col gap-2"
+        >
+          <input type="hidden" name="id" value={id} />
+          <p className="px-1 text-sm font-semibold text-stone-600">이름</p>
+          <input name="title" required defaultValue={title} className={inputClass} />
+          <p className="mt-1 px-1 text-sm font-semibold text-stone-600">링크</p>
+          <input name="url" inputMode="url" autoCapitalize="off" defaultValue={url ?? ""} placeholder="인스타·지도 링크 (선택)" className={inputClass} />
+          <p className="mt-1 px-1 text-sm font-semibold text-stone-600">메모</p>
+          <input name="memo" defaultValue={memo ?? ""} placeholder="주소, 메뉴, 기간 등 (선택)" className={inputClass} />
+          {error && <p className="px-1 text-sm text-brand-600">{error}</p>}
+          <div className="mt-2 flex gap-2">
+            <Button type="button" variant="ghost" className="flex-1" onClick={() => setEditing(false)}>
+              취소
+            </Button>
+            <SubmitButton className="flex-1" pendingText="저장 중…">
+              저장
+            </SubmitButton>
+          </div>
+        </form>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-brand-500">{label}</p>
+          <h1 className="break-keep text-[26px] font-extrabold leading-tight tracking-tight text-stone-900">{title}</h1>
+        </div>
+        <Button size="sm" variant="soft" className="mt-1" onClick={() => setEditing(true)}>
+          <Pencil className="size-3.5" /> 고치기
+        </Button>
+      </div>
+      {(memo || url || by) && (
+        <Card className="flex flex-col gap-3">
+          {memo && <p className="whitespace-pre-wrap text-[15px] leading-6 text-stone-700">{memo}</p>}
+          {url && (
+            <a
+              href={url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex max-w-full items-center gap-1.5 self-start truncate rounded-full bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-600"
+            >
+              {kind === "place" ? <MapPin className="size-4 shrink-0" /> : <ExternalLink className="size-4 shrink-0" />}
+              <span className="truncate">{urlLabel}</span>
+            </a>
+          )}
+          {by && <p className="text-xs text-stone-400">{by}</p>}
+        </Card>
+      )}
+    </div>
+  );
+}
