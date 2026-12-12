@@ -1,16 +1,14 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Plus } from "lucide-react";
 import { getPeople, displayName } from "@/lib/data";
 import { josa } from "@/lib/josa";
 import { formatDay } from "@/lib/time";
 import { signPhotos } from "@/lib/photos";
 import { PhotoGrid } from "@/components/photo-grid";
-import { addWish } from "@/app/actions";
 import { WishList } from "@/components/wish-list";
+import { WishAdd } from "@/components/wish-add";
 import { linkLabel } from "@/lib/link-label";
-import { SubmitButton } from "@/components/submit-button";
-import { Card, Empty, Loading, PageHeader, Segments, inputClass } from "@/components/ui";
+import { Card, Empty, Loading, PageHeader, Segments } from "@/components/ui";
 
 const KINDS = {
   place: { label: "가고 싶은 곳", emoji: "📍", placeholder: "예: 성수 ○○카페", shared: true, done: "다녀왔어요" },
@@ -64,20 +62,7 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
     <>
       <WishTabs active={kind} />
 
-      <details className="group rounded-[28px] bg-white/90 shadow-soft ring-1 ring-brand-100/60 open:p-5">
-        <summary className="flex cursor-pointer list-none items-center justify-center gap-2 rounded-[28px] py-4 font-semibold text-brand-600 group-open:mb-3 group-open:justify-start group-open:py-0 group-open:text-stone-700 [&::-webkit-details-marker]:hidden">
-          <Plus className="size-5" /> {meta.label} 추가하기
-        </summary>
-        <form action={addWish} className="flex flex-col gap-2">
-          <input type="hidden" name="kind" value={kind} />
-          <input name="title" required placeholder={meta.placeholder} className={inputClass} />
-          <input name="url" inputMode="url" autoCapitalize="off" placeholder="인스타·지도 링크 붙여넣기 (선택)" className={inputClass} />
-          <input name="memo" placeholder="메모 (선택)" className={inputClass} />
-          <SubmitButton size="lg" className="mt-1" pendingText="추가하는 중…">
-            {meta.emoji} 추가
-          </SubmitButton>
-        </form>
-      </details>
+      <WishAdd key={kind} kind={kind} label={meta.label} emoji={meta.emoji} placeholder={meta.placeholder} />
 
       {wishes.length === 0 && (
         <Empty
