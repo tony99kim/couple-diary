@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { Suspense } from "react";
-import { Bell, Palette, UserRound } from "lucide-react";
+import { Bell, ChevronRight, MessageCircleHeart, Palette, UserRound } from "lucide-react";
 import { ThemePicker } from "@/components/theme-picker";
 import { getPeople, displayName } from "@/lib/data";
 import { saveNickname } from "@/app/actions";
@@ -40,6 +41,18 @@ async function Content() {
         <SectionTitle icon={<Bell className="size-4" />}>알림</SectionTitle>
         <PushToggle />
       </Card>
+      <Link href="/feedback" className="block">
+        <Card className="flex items-center gap-3">
+          <span className="flex size-7 items-center justify-center rounded-full bg-brand-50 text-brand-500">
+            <MessageCircleHeart className="size-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-bold text-stone-800">의견 보내기</p>
+            <p className="text-xs text-stone-400">바라는 점, 불편한 점, 후기를 남겨 주세요</p>
+          </div>
+          <ChevronRight className="size-5 text-stone-300" />
+        </Card>
+      </Link>
       <Card className="flex items-center justify-between gap-3">
         <p className="min-w-0 truncate text-sm text-stone-500">{user.email}</p>
         <LogoutButton />

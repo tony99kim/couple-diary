@@ -363,3 +363,58 @@ export async function recordVisit(input: { id: string; visited_on: string; revie
   revalidatePath("/wish");
   redirect(`/wish?kind=${prev?.kind ?? "place"}`);
 }
+
+// ── 의견 보내기 ──────────────────────────────────────
+const FEEDBACK_KINDS = ["idea", "bug", "review"] as const;
+const FEEDBACK_STATUS = ["new", "doing", "done"] as const;
+
+/** 내가 올린 사진만 붙일 수 있어요 */
+const ownPhotos = (uid: string, photos: unknown) =>
+  (Array.isArray(photos) ? photos : []).filter((p): p is string => typeof p === "string" && p.startsWith(`${uid}/`)).slice(0, 3);
+
+export async function addFeedback(input: { kind: string; content: string; photos: string[] }) {
+  const { user, me, partner, supabase } = await getPeople();
+  const content = String(input.content ?? "").trim().slice(0, 2000);
+  if (!content) throw new Error("내용을 적어 주세요.");
+  const kind = FEEDBACK_KINDS.includes(input.kind as (typeof FEEDBACK_KINDS)[number]) ? input.kind : "idea";
+  const { error } = await supabase.from("feedback").insert({ kind, content, photos: ownPhotos(user.id, input.photos) });
+  if (error) throw new Error("보내지 못했어요.");
+  const label = { idea: "✨ 추가하고 싶은 것", bug: "😣 불편한 점", review: "💬 후기" }[kind];
+  notifyPartner(partner?.id, `💌 ${displayName(me)}의 의견 · ${label}`, content.slice(0, 80), "/feedback", "feedback");
+  revalidatePath("/feedback");
+}
+
+/** 상태 바꾸기 (접수됨 / 고치는 중 / 반영 완료) + 반영 완료 때 한 줄 답장 */
+export async function updateFeedback(formData: FormData) {
+  const { user, me, supabase } = await getPeople();
+  const id = text(formData, "id");
+  const status = text(formData, "status");
+  if (!id || !FEEDBACK_STATUS.includes(status as (typeof FEEDBACK_STATUS)[number])) return;
+  const reply = text(formData, "reply", 500) || null;
+  const { data, error } = await supabase
+    .from("feedback")
+    .update({ status, reply: status === "done" ? reply : null, done_at: status === "done" ? new Date().toISOString() : null })
+    .eq("id", id)
+    .select("author_id, content")
+    .maybeSingle();
+  if (error) throw new Error("바꾸지 못했어요.");
+  // 상대가 보낸 의견을 반영했으면 알려 줘요
+  if (status === "done" && data && data.author_id !== user.id) {
+    after(() =>
+      sendPush([data.author_id], {
+        title: `✅ ${josa(displayName(me), "이/가")} 의견을 반영했어요`,
+        body: reply ?? data.content.slice(0, 80),
+        url: "/feedback",
+        tag: "feedback",
+      }),
+    );
+  }
+  revalidatePath("/feedback");
+}
+
+export async function deleteFeedback(formData: FormData) {
+  const { user, supabase } = await getPeople();
+  const { data } = await supabase.from("feedback").delete().eq("id", text(formData, "id")).eq("author_id", user.id).select("photos");
+  await removePhotos(supabase, (data ?? []).flatMap((f) => f.photos ?? []));
+  revalidatePath("/feedback");
+}

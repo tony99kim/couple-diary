@@ -285,3 +285,28 @@ revoke execute on function public.has_answered(date) from public, anon;
 revoke execute on function public.answered_users(date) from public, anon;
 grant execute on function public.has_answered(date) to authenticated;
 grant execute on function public.answered_users(date) to authenticated;
+
+-- ── 의견 보내기 (2026-12-12) ──────────────────────────
+create table if not exists public.feedback (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  kind text not null check (kind in ('idea', 'bug', 'review')),
+  content text not null check (char_length(content) <= 2000),
+  photos text[] not null default '{}',
+  status text not null default 'new' check (status in ('new', 'doing', 'done')),
+  reply text check (char_length(reply) <= 500),
+  created_at timestamptz not null default now(),
+  done_at timestamptz
+);
+create index if not exists feedback_idx on public.feedback (status, created_at desc);
+alter table public.feedback enable row level security;
+drop policy if exists "feedback read" on public.feedback;
+create policy "feedback read" on public.feedback for select to authenticated using (true);
+drop policy if exists "feedback insert own" on public.feedback;
+create policy "feedback insert own" on public.feedback for insert to authenticated with check (author_id = auth.uid());
+drop policy if exists "feedback update" on public.feedback;
+create policy "feedback update" on public.feedback for update to authenticated using (true) with check (true);
+drop policy if exists "feedback delete own" on public.feedback;
+create policy "feedback delete own" on public.feedback for delete to authenticated using (author_id = auth.uid());
+grant select, insert, update, delete on public.feedback to authenticated;
+-- (사진 보기 권한은 migrations/2026-12-12-feedback.sql 참고)
