@@ -11,7 +11,7 @@ type Props = {
   partnerName: string;
   need: string | null; // 상대가 지금 필요하다고 한 것들 "comfort,call" (만료되면 null)
   cared: boolean; // 내가 이번 마음에 챙겨줬는지
-  sentReacts: string[]; // 이번 마음에 내가 보낸 반응
+  sentReacts: Record<string, number>; // 오늘 내가 보낸 반응 종류별 횟수
   myPokes: number; // 오늘 내가 콕 찌른 횟수
   theirPokes: number; // 오늘 상대가 콕 찌른 횟수
 };
@@ -19,7 +19,8 @@ type Props = {
 export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, theirPokes }: Props) {
   const [pending, start] = useTransition();
   const [isCared, setCared] = useOptimistic(cared);
-  const [sent, addSent] = useOptimistic(sentReacts, (s, k: string) => (s.includes(k) ? s : [...s, k]));
+  const [sent, setSent] = useState(sentReacts);
+  const [reactBump, setReactBump] = useState<{ key: string; n: number }>({ key: "", n: 0 });
   const [pokes, setPokes] = useState(myPokes);
   const [bump, setBump] = useState(0);
   const [error, setError] = useState("");
@@ -72,28 +73,47 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
 
       <div className="grid grid-cols-4 gap-2">
         {REACTS.map((r) => {
-          const on = sent.includes(r.key);
+          const n = sent[r.key] ?? 0;
+          const on = n > 0;
           return (
             <button
               key={r.key}
               type="button"
-              onClick={() =>
+              aria-label={on ? `${r.label} 보내기 (오늘 ${n}번 보냄)` : `${r.label} 보내기`}
+              onClick={() => {
+                setSent((s) => ({ ...s, [r.key]: (s[r.key] ?? 0) + 1 }));
+                setReactBump((b) => ({ key: r.key, n: b.n + 1 }));
                 run(async () => {
-                  addSent(r.key);
-                  await sendMoodPing("react", r.key);
-                })
-              }
+                  const res = await sendMoodPing("react", r.key);
+                  if (res.count) setSent((s) => ({ ...s, [r.key]: res.count! }));
+                });
+              }}
               className={cx(
-                "flex flex-col items-center gap-1 rounded-2xl py-2.5 transition active:scale-95",
-                on ? "bg-brand-50 ring-2 ring-brand-300" : "bg-stone-50",
+                "relative flex flex-col items-center gap-1 rounded-2xl py-2.5 transition active:scale-95",
+                on ? "bg-brand-50 ring-2 ring-brand-300" : "bg-stone-50 ring-1 ring-stone-200",
               )}
             >
-              <span className="text-2xl leading-none">{r.emoji}</span>
-              <span className="whitespace-nowrap text-[11px] font-semibold text-stone-500">{r.label}</span>
+              {on && (
+                <span className="absolute right-1 top-1 min-w-5 rounded-full bg-brand-500 px-1.5 text-[10px] font-bold leading-5 text-onbrand">
+                  {n}
+                </span>
+              )}
+              <span
+                key={reactBump.key === r.key ? reactBump.n : 0}
+                className={cx("text-2xl leading-none", reactBump.key === r.key && reactBump.n > 0 && "animate-[poke_0.4s_ease-out]")}
+              >
+                {r.emoji}
+              </span>
+              <span className={cx("whitespace-nowrap text-[11px] font-semibold", on ? "text-brand-600" : "text-stone-500")}>
+                {r.label}
+              </span>
             </button>
           );
         })}
       </div>
+      <p className="-mt-1 px-1 text-[11px] font-medium text-stone-500">
+        {Object.values(sent).some((x) => x > 0) ? "숫자는 오늘 보낸 횟수예요. 몇 번이든 또 보낼 수 있어요" : "콕처럼 몇 번이든 보낼 수 있어요"}
+      </p>
 
       <button
         type="button"
