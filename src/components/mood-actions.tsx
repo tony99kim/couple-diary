@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
-import { Heart } from "lucide-react";
+import { Check, Heart } from "lucide-react";
 import { sendMoodPing } from "@/app/actions";
 import { REACTS, careWords, parseNeeds } from "@/lib/mood";
 import { josa } from "@/lib/josa";
@@ -77,6 +77,9 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
             <button
               key={r.key}
               type="button"
+              disabled={on}
+              aria-pressed={on}
+              aria-label={on ? `${r.label} 보냈어요` : `${r.label} 보내기`}
               onClick={() =>
                 run(async () => {
                   addSent(r.key);
@@ -84,16 +87,33 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
                 })
               }
               className={cx(
-                "flex flex-col items-center gap-1 rounded-2xl py-2.5 transition active:scale-95",
-                on ? "bg-brand-50 ring-2 ring-brand-300" : "bg-stone-50",
+                "relative flex flex-col items-center gap-1 rounded-2xl py-2.5 transition",
+                on ? "bg-brand-500 shadow-sm" : "bg-stone-50 ring-1 ring-stone-200 active:scale-95",
               )}
             >
+              {on && (
+                <span className="absolute right-1.5 top-1.5 grid size-4 place-items-center rounded-full bg-[#ffffff] text-[#d0406a]">
+                  <Check className="size-3" strokeWidth={3.5} />
+                </span>
+              )}
               <span className="text-2xl leading-none">{r.emoji}</span>
-              <span className="whitespace-nowrap text-[11px] font-semibold text-stone-500">{r.label}</span>
+              <span
+                className={cx(
+                  "whitespace-nowrap text-[11px] font-bold",
+                  on ? "text-onbrand" : "text-stone-500",
+                )}
+              >
+                {on ? "보냈어요" : r.label}
+              </span>
             </button>
           );
         })}
       </div>
+      {sent.length > 0 && (
+        <p className="-mt-1 px-1 text-[11px] font-medium text-stone-500">
+          보낸 반응은 {josa(partnerName, "이/가")} 마음을 새로 남기면 다시 보낼 수 있어요
+        </p>
+      )}
 
       <button
         type="button"
