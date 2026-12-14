@@ -63,12 +63,14 @@ export function MoodCard({
           {needs.map((n) => (
             <span
               key={n.key}
-              className="min-w-0 max-w-full truncate whitespace-nowrap rounded-full bg-brand-500 px-2.5 py-1 text-[11px] font-bold text-onbrand"
+              className="inline-flex min-w-0 max-w-full items-center gap-1 whitespace-nowrap rounded-full bg-brand-500 px-2.5 py-1 text-[11px] font-bold text-onbrand"
             >
-              {n.emoji} {n.badge}
+              <span className="truncate">
+                {n.emoji} {n.badge}
+              </span>
+              {cared && <Heart aria-label="챙겨줬어요" className="size-3 shrink-0" fill="currentColor" />}
             </span>
           ))}
-          {cared && <Heart aria-label="챙겨줬어요" className="size-3.5 shrink-0 text-brand-500" fill="currentColor" />}
         </div>
       )}
       {received && received.length > 0 && (

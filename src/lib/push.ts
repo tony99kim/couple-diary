@@ -2,7 +2,8 @@ import "server-only";
 import * as webpush from "web-push";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type PushPayload = { title: string; body: string; url?: string; tag?: string };
+/** quiet: 같은 tag 알림을 소리·진동 없이 조용히 바꿔요 */
+export type PushPayload = { title: string; body: string; url?: string; tag?: string; quiet?: boolean };
 
 function configured() {
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;

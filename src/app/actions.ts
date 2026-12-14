@@ -18,9 +18,9 @@ const text = (fd: FormData, key: string, max = 300) => String(fd.get(key) ?? "")
 const MAX = { title: 100, diary: 20000, comment: 2000, prayer: 1000, mood: 100, answer: 2000, memo: 500, review: 1000 } as const;
 
 /** tag가 같은 알림은 쌓이지 않고 최신 것 하나로 바뀌어요. */
-function notifyPartner(partnerId: string | undefined, title: string, body: string, url: string, tag?: string) {
+function notifyPartner(partnerId: string | undefined, title: string, body: string, url: string, tag?: string, quiet = false) {
   if (!partnerId) return;
-  after(() => sendPush([partnerId], { title, body, url, tag }));
+  after(() => sendPush([partnerId], { title, body, url, tag, quiet }));
 }
 
 /** 일기에서 빠진 사진을 저장소에서도 지워요 */
@@ -222,6 +222,18 @@ export async function saveMood(formData: FormData) {
 }
 
 /** 상대 마음에 반응 보내기 / 챙겨줬어 / 보고 싶어 콕 */
+/** 반응·콕을 5분 안에 또 보내면 알림은 소리·진동 없이 내용만 바뀌어요 (회사에서 계속 울리지 않게) */
+const QUIET_MS = 5 * 60 * 1000;
+async function sentRecently(supabase: Awaited<ReturnType<typeof getPeople>>["supabase"], from: string, kind: "react" | "poke") {
+  const { count } = await supabase
+    .from("mood_pings")
+    .select("id", { count: "exact", head: true })
+    .eq("kind", kind)
+    .eq("from_id", from)
+    .gte("created_at", new Date(Date.now() - QUIET_MS).toISOString());
+  return !!count;
+}
+
 export async function sendMoodPing(kind: "react" | "care" | "poke", value?: string): Promise<{ count?: number }> {
   const { user, me, partner, supabase } = await getPeople();
   if (!partner) throw new Error("아직 상대가 없어요.");
@@ -231,6 +243,7 @@ export async function sendMoodPing(kind: "react" | "care" | "poke", value?: stri
     const r = findReact(value);
     if (!r) return {};
     // 콕처럼 몇 번이든 보낼 수 있어요. 알림은 하나로 합쳐서, 오늘 보낸 반응 횟수를 모두 보여줘요.
+    const quiet = await sentRecently(supabase, user.id, "react");
     const { error } = await supabase.from("mood_pings").insert({ to_id: partner.id, kind, value: r.key });
     if (error) throw new Error("반응을 보내지 못했어요.");
     const dayStart = new Date(`${todayKST()}T00:00:00+09:00`).toISOString();
@@ -247,7 +260,7 @@ export async function sendMoodPing(kind: "react" | "care" | "poke", value?: stri
     const summary = REACTS.filter((x) => counts.get(x.key))
       .map((x) => `${x.emoji} ${counts.get(x.key)}`)
       .join(" · ");
-    notifyPartner(partner.id, `${r.emoji} ${josa(name, "이/가")} ${r.push}`, `오늘 받은 마음 ${summary || `${r.emoji} 1`}`, "/", "mood-react");
+    notifyPartner(partner.id, `${r.emoji} ${josa(name, "이/가")} ${r.push}`, `오늘 받은 마음 ${summary || `${r.emoji} 1`}`, "/", "mood-react", quiet);
     revalidatePath("/", "layout");
     return { count: n };
   } else if (kind === "care") {
@@ -263,10 +276,11 @@ export async function sendMoodPing(kind: "react" | "care" | "poke", value?: stri
     if (!count) {
       const { error } = await supabase.from("mood_pings").insert({ to_id: partner.id, kind, value: needs[0].key });
       if (error) throw new Error("보내지 못했어요.");
-      notifyPartner(partner.id, `♥ ${josa(name, "이/가")} ${careWords(needs).push}`, needs.map((n) => `${n.emoji} ${n.badge}`).join(" · "), "/", "mood-care");
+      notifyPartner(partner.id, `♥ ${josa(name, "이/가")} ${careWords(needs).push}`, needs.map((n) => `${n.emoji} ${n.care}`).join(" · "), "/", "mood-care");
     }
   } else {
     const dayStart = new Date(`${todayKST()}T00:00:00+09:00`).toISOString();
+    const quiet = await sentRecently(supabase, user.id, "poke");
     const { error } = await supabase.from("mood_pings").insert({ to_id: partner.id, kind: "poke" });
     if (error) throw new Error("보내지 못했어요.");
     const { count } = await supabase
@@ -275,7 +289,7 @@ export async function sendMoodPing(kind: "react" | "care" | "poke", value?: stri
       .eq("kind", "poke")
       .eq("from_id", user.id)
       .gte("created_at", dayStart);
-    notifyPartner(partner.id, `🥺 ${josa(name, "이/가")} 보고 싶대요`, `오늘 ${count ?? 1}번째 콕`, "/", "poke");
+    notifyPartner(partner.id, `🥺 ${josa(name, "이/가")} 보고 싶대요`, `오늘 ${count ?? 1}번째 콕`, "/", "poke", quiet);
     revalidatePath("/", "layout");
     return { count: count ?? 1 };
   }
