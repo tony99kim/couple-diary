@@ -8,14 +8,14 @@ export const MOODS = [
   ["🤒", "아파"], ["😵‍💫", "정신없어"], ["🍚", "배고파"], ["🔥", "열일 중"],
 ] as const;
 
-/** "이거 필요해" 칩. badge는 카드에, push는 알림 제목에 써요. */
+/** "이거 필요해" 칩. badge는 카드에, push는 알림 제목에, care는 챙겨줄 때 상대에게 가는 말이에요. */
 export const NEEDS = [
-  { key: "comfort", emoji: "🫂", label: "위로", badge: "위로가 필요해", push: "지금 위로가 필요해요" },
-  { key: "cheer", emoji: "📣", label: "응원", badge: "응원이 필요해", push: "지금 응원이 필요해요" },
-  { key: "praise", emoji: "👏", label: "칭찬", badge: "칭찬이 필요해", push: "지금 칭찬이 필요해요" },
-  { key: "alone", emoji: "🌙", label: "혼자 있고 싶어", badge: "혼자 있고 싶어", push: "잠깐 혼자 있고 싶대요" },
-  { key: "call", emoji: "📞", label: "전화해 줘", badge: "전화해 줘", push: "전화해 달래요" },
-  { key: "food", emoji: "🍰", label: "맛있는 거", badge: "맛있는 거 먹고 싶어", push: "맛있는 게 먹고 싶대요" },
+  { key: "comfort", emoji: "🫂", label: "위로", badge: "위로가 필요해", push: "지금 위로가 필요해요", care: "괜찮아, 내가 옆에 있을게" },
+  { key: "cheer", emoji: "📣", label: "응원", badge: "응원이 필요해", push: "지금 응원이 필요해요", care: "힘내! 늘 응원하고 있어" },
+  { key: "praise", emoji: "👏", label: "칭찬", badge: "칭찬이 필요해", push: "지금 칭찬이 필요해요", care: "오늘도 정말 잘했어, 최고야" },
+  { key: "alone", emoji: "🌙", label: "혼자 있고 싶어", badge: "혼자 있고 싶어", push: "잠깐 혼자 있고 싶대요", care: "천천히 쉬어, 기다릴게" },
+  { key: "call", emoji: "📞", label: "전화해 줘", badge: "전화해 줘", push: "전화해 달래요", care: "지금 전화할게" },
+  { key: "food", emoji: "🍰", label: "맛있는 거", badge: "맛있는 거 먹고 싶어", push: "맛있는 게 먹고 싶대요", care: "맛있는 거 사 줄게" },
 ] as const;
 /** "챙겨줬어" 버튼 말: 혼자 있고 싶다고만 했으면 기다려 주는 말로 */
 export function careWords(needs: readonly { key: string }[]) {

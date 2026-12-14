@@ -263,7 +263,7 @@ export async function sendMoodPing(kind: "react" | "care" | "poke", value?: stri
     if (!count) {
       const { error } = await supabase.from("mood_pings").insert({ to_id: partner.id, kind, value: needs[0].key });
       if (error) throw new Error("보내지 못했어요.");
-      notifyPartner(partner.id, `♥ ${josa(name, "이/가")} ${careWords(needs).push}`, needs.map((n) => `${n.emoji} ${n.badge}`).join(" · "), "/", "mood-care");
+      notifyPartner(partner.id, `♥ ${josa(name, "이/가")} ${careWords(needs).push}`, needs.map((n) => `${n.emoji} ${n.care}`).join(" · "), "/", "mood-care");
     }
   } else {
     const dayStart = new Date(`${todayKST()}T00:00:00+09:00`).toISOString();
