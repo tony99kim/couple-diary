@@ -8,7 +8,7 @@ import { sendPush } from "@/lib/push";
 import { todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { removePhotos } from "@/lib/photos";
-import { careWords, findReact, isStale, level, needActive, parseNeeds } from "@/lib/mood";
+import { careWords, findReact, isStale, level, needActive, parseNeeds, REACTS } from "@/lib/mood";
 import { WISH_KINDS, isWishKind, normalizeUrl } from "@/lib/wish";
 
 /** 폼 값 꺼내기. 실수로 아주 긴 글을 붙여넣어도 앱이 무거워지지 않게 길이를 잘라요. */
@@ -230,19 +230,24 @@ export async function sendMoodPing(kind: "react" | "care" | "poke", value?: stri
   if (kind === "react") {
     const r = findReact(value);
     if (!r) return {};
-    // 콕처럼 몇 번이든 보낼 수 있어요. 알림에는 오늘 몇 번째인지 붙여요.
+    // 콕처럼 몇 번이든 보낼 수 있어요. 알림은 하나로 합쳐서, 오늘 보낸 반응 횟수를 모두 보여줘요.
     const { error } = await supabase.from("mood_pings").insert({ to_id: partner.id, kind, value: r.key });
     if (error) throw new Error("반응을 보내지 못했어요.");
     const dayStart = new Date(`${todayKST()}T00:00:00+09:00`).toISOString();
-    const { count } = await supabase
+    const { data: today } = await supabase
       .from("mood_pings")
-      .select("id", { count: "exact", head: true })
+      .select("value")
       .eq("kind", "react")
       .eq("from_id", user.id)
-      .eq("value", r.key)
-      .gte("created_at", dayStart);
-    const n = count ?? 1;
-    notifyPartner(partner.id, `${r.emoji} ${josa(name, "이/가")} ${r.push}`, n > 1 ? `오늘 ${n}번째 ${r.label}` : "지금 마음에 반응했어요", "/", `mood-react-${r.key}`);
+      .gte("created_at", dayStart)
+      .limit(1000);
+    const counts = new Map<string, number>();
+    for (const p of today ?? []) if (p.value) counts.set(p.value, (counts.get(p.value) ?? 0) + 1);
+    const n = counts.get(r.key) || 1;
+    const summary = REACTS.filter((x) => counts.get(x.key))
+      .map((x) => `${x.emoji} ${counts.get(x.key)}`)
+      .join(" · ");
+    notifyPartner(partner.id, `${r.emoji} ${josa(name, "이/가")} ${r.push}`, `오늘 받은 마음 ${summary || `${r.emoji} 1`}`, "/", "mood-react");
     revalidatePath("/", "layout");
     return { count: n };
   } else if (kind === "care") {
