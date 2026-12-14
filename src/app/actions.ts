@@ -230,20 +230,21 @@ export async function sendMoodPing(kind: "react" | "care" | "poke", value?: stri
   if (kind === "react") {
     const r = findReact(value);
     if (!r) return {};
-    // 상대 마음 하나에 같은 반응은 한 번만 보내요 (알림이 계속 울리지 않게)
-    if (partner.mood_updated_at) {
-      const { count } = await supabase
-        .from("mood_pings")
-        .select("id", { count: "exact", head: true })
-        .eq("kind", "react")
-        .eq("from_id", user.id)
-        .eq("value", r.key)
-        .gte("created_at", partner.mood_updated_at);
-      if (count) return {};
-    }
+    // 콕처럼 몇 번이든 보낼 수 있어요. 알림에는 오늘 몇 번째인지 붙여요.
     const { error } = await supabase.from("mood_pings").insert({ to_id: partner.id, kind, value: r.key });
     if (error) throw new Error("반응을 보내지 못했어요.");
-    notifyPartner(partner.id, `${r.emoji} ${josa(name, "이/가")} ${r.push}`, "지금 마음에 반응했어요", "/", "mood-react");
+    const dayStart = new Date(`${todayKST()}T00:00:00+09:00`).toISOString();
+    const { count } = await supabase
+      .from("mood_pings")
+      .select("id", { count: "exact", head: true })
+      .eq("kind", "react")
+      .eq("from_id", user.id)
+      .eq("value", r.key)
+      .gte("created_at", dayStart);
+    const n = count ?? 1;
+    notifyPartner(partner.id, `${r.emoji} ${josa(name, "이/가")} ${r.push}`, n > 1 ? `오늘 ${n}번째 ${r.label}` : "지금 마음에 반응했어요", "/", `mood-react-${r.key}`);
+    revalidatePath("/", "layout");
+    return { count: n };
   } else if (kind === "care") {
     const needs = parseNeeds(partner.mood_need);
     if (!needs.length || !partner.mood_updated_at) return {};

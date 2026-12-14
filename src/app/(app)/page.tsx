@@ -68,7 +68,9 @@ async function HomeContent() {
   const receivedReacts = [
     ...new Set(pingsBy(partner?.id, "react", me.mood_updated_at).map((p): string | undefined => findReact(p.value)?.emoji).filter((e): e is string => !!e)),
   ];
-  const mySentReacts = [...new Set(pingsBy(user.id, "react", partner?.mood_updated_at ?? null).map((p) => p.value ?? ""))];
+  // 반응은 콕처럼 몇 번이든 보낼 수 있어요: 오늘 종류별로 보낸 횟수
+  const mySentReacts: Record<string, number> = {};
+  for (const p of pingsBy(user.id, "react", dayStart)) if (p.value) mySentReacts[p.value] = (mySentReacts[p.value] ?? 0) + 1;
   const myNeedCared = pingsBy(partner?.id, "care", me.mood_updated_at).length > 0;
   const iCared = pingsBy(user.id, "care", partner?.mood_updated_at ?? null).length > 0;
   const partnerNeed = partner && needActive(partner.mood_updated_at) ? partner.mood_need : null;
