@@ -118,7 +118,9 @@ self.addEventListener("push", (event) => {
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
       tag: data.tag || undefined,
-      renotify: !!data.tag,
+      // quiet면 같은 알림을 소리·진동 없이 내용만 바꿔요
+      renotify: !!data.tag && !data.quiet,
+      silent: !!data.quiet,
       data: { url: data.url || "/" },
     }),
   );
