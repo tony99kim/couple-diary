@@ -13,6 +13,7 @@ import { Badge, Card, Loading, SectionTitle, cx } from "@/components/ui";
 import { InviteCard } from "@/components/invite-card";
 import { MoodActions } from "@/components/mood-actions";
 import { MoodCard } from "@/components/mood-card";
+import { TogetherCard } from "@/components/together-card";
 import { findReact, needActive } from "@/lib/mood";
 
 export default function Home() {
@@ -42,6 +43,7 @@ async function HomeContent() {
     { data: answered },
     { data: answers },
     { data: pings },
+    { data: together },
   ] = await Promise.all([
     supabase.from("prayers").select("id, author_id, content").eq("for_date", today),
     supabase
@@ -60,6 +62,8 @@ async function HomeContent() {
       .gte("created_at", pingSince > floor ? pingSince : floor)
       .order("created_at", { ascending: false })
       .limit(300),
+    // 사귄 날 (마이그레이션 전이면 에러 → 없는 것으로)
+    supabase.from("profiles").select("together_since").not("together_since", "is", null).limit(1),
   ]);
 
   const after_ = (iso: string, since: string | null) => !!since && iso >= since;
@@ -110,6 +114,8 @@ async function HomeContent() {
       </header>
 
       {!partner && <InviteCard />}
+
+      <TogetherCard since={(together?.[0]?.together_since as string | undefined) ?? null} today={today} />
 
       {/* 지금 우리 마음 */}
       <section>
