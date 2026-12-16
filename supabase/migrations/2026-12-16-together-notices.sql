@@ -6,7 +6,8 @@ alter table public.profiles add column if not exists together_since date;
 -- 한 사람이 정하면 둘 다 같은 날로 바뀌어요 (상대 프로필은 직접 못 고치니 함수로)
 create or replace function public.set_together_since(d date)
 returns void language sql security definer set search_path = public as $$
-  update public.profiles set together_since = d;
+  -- Supabase API는 WHERE 없는 UPDATE를 막아요 (safeupdate)
+  update public.profiles set together_since = d where id is not null;
 $$;
 revoke execute on function public.set_together_since(date) from public, anon;
 grant execute on function public.set_together_since(date) to authenticated;
