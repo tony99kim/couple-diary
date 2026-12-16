@@ -36,8 +36,8 @@ export const content = {
     label: "OUR NEXT CHAPTER",
     title: "앞으로 함께하고 싶은 것들",
     items: [
-      { no: "01", text: "함께 바다 보러 가기" },
-      { no: "02", text: "맛있는 음식 많이 먹기" },
+      { no: "01", text: "함께 여행 가기" },
+      { no: "02", text: "맛있는 음식 더 많이 먹으러 가기" },
       { no: "03", text: "새로운 장소 함께 가보기" },
       { no: "04", text: "서로의 일상에 함께하기" },
       { no: "05", text: "지금처럼 많이 웃고 사랑하기" },
