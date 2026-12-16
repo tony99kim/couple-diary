@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { content } from "./content";
+import PixelFriends from "./pixel-friends";
 import s from "./hundred.module.css";
 
 type Burst = { id: number; hearts: { x: number; y: number; r: number; d: number; size: number }[] };
@@ -55,6 +56,7 @@ export default function Letter() {
   const [opened, setOpened] = useState(false);
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [pressed, setPressed] = useState(false);
+  const [cheer, setCheer] = useState(0);
   useReveal();
 
   const openLetter = () => {
@@ -78,6 +80,7 @@ export default function Letter() {
     });
     setBursts((b) => [...b.slice(-3), { id, hearts }]);
     setPressed(true);
+    setCheer((c) => c + 1);
     if (navigator.vibrate) navigator.vibrate(12);
     window.setTimeout(() => setBursts((b) => b.filter((x) => x.id !== id)), 1600);
   }, []);
@@ -106,6 +109,9 @@ export default function Letter() {
           <button type="button" className={s.openBtn} onClick={openLetter}>
             {intro.button}
           </button>
+        </div>
+        <div className={s.introStage}>
+          <PixelFriends />
         </div>
         <div className={s.scrollCue} aria-hidden="true" />
       </section>
@@ -188,6 +194,10 @@ export default function Letter() {
             </div>
           ))}
           <p className={s.heartHint}>{next.heartHint}</p>
+        </div>
+
+        <div className={s.endStage}>
+          <PixelFriends cheer={cheer} />
         </div>
 
         <p className={s.footer}>{date} · OUR 100 DAYS</p>

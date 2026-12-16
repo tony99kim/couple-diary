@@ -24,6 +24,14 @@ export const content = {
     ],
     from: "— 태엽",
   },
+  // 픽셀 캐릭터가 누르거나 멈췄을 때 하는 말
+  friends: {
+    names: { tae: "태엽", ju: "주연" },
+    lines: {
+      tae: ["100일 축하해!", "오늘도 고마워", "주연아 ♥", "맛있는 거 먹으러 가자"],
+      ju: ["헤헤", "100일이다!", "바다 보러 가자~", "♥"],
+    },
+  },
   next: {
     label: "OUR NEXT CHAPTER",
     title: "앞으로 함께하고 싶은 것들",
