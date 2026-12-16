@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { leaveOrAsk } from "@/lib/leave-guard";
 import { BookHeart, House, MapPinned, Settings } from "lucide-react";
@@ -14,6 +15,17 @@ const tabs = [
 
 export function Nav() {
   return <NavBar pathname={usePathname()} />;
+}
+
+const subscribe = (cb: () => void) => {
+  window.addEventListener("popstate", cb);
+  return () => window.removeEventListener("popstate", cb);
+};
+
+/** 화면 주소를 아직 못 받았을 때(배포 직후·느린 연결) 보이는 하단바. 주소창 경로로 현재 탭을 표시해요. */
+export function NavFallback() {
+  const pathname = useSyncExternalStore(subscribe, () => window.location.pathname, () => "");
+  return <NavBar pathname={pathname} />;
 }
 
 export function NavBar({ pathname }: { pathname: string }) {
