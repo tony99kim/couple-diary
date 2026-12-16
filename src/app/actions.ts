@@ -20,7 +20,30 @@ const MAX = { title: 100, diary: 20000, comment: 2000, prayer: 1000, mood: 100, 
 /** tag가 같은 알림은 쌓이지 않고 최신 것 하나로 바뀌어요. */
 function notifyPartner(partnerId: string | undefined, title: string, body: string, url: string, tag?: string, quiet = false) {
   if (!partnerId) return;
-  after(() => sendPush([partnerId], { title, body, url, tag, quiet }));
+  const people = getPeople();
+  after(() => Promise.all([sendPush([partnerId], { title, body, url, tag, quiet }), recordNotice(people, partnerId, { title, body, url, tag })]));
+}
+
+/** 앱 안 알림함에도 남겨요. 같은 tag의 안 읽은 알림이 있으면 새것으로 바꿔요 (푸시와 같은 방식). */
+async function recordNotice(
+  people: ReturnType<typeof getPeople>,
+  to: string,
+  n: { title: string; body: string; url: string; tag?: string },
+) {
+  try {
+    const { supabase } = await people;
+    const row = { to_id: to, title: n.title.slice(0, 200), body: n.body.slice(0, 300), url: n.url, tag: n.tag ?? null, created_at: new Date().toISOString() };
+    if (n.tag) {
+      const { data: prev } = await supabase.from("notices").select("id").eq("to_id", to).eq("tag", n.tag).is("read_at", null).limit(1).maybeSingle();
+      if (prev) {
+        await supabase.from("notices").update(row).eq("id", prev.id);
+        return;
+      }
+    }
+    await supabase.from("notices").insert(row);
+  } catch {
+    // 알림함이 없어도(마이그레이션 전) 다른 기능은 그대로
+  }
 }
 
 /** 일기에서 빠진 사진을 저장소에서도 지워요 */
@@ -372,6 +395,36 @@ export async function saveNickname(formData: FormData) {
   const { error } = await supabase.from("profiles").update({ nickname: nickname.slice(0, 20) }).eq("id", user.id);
   if (error) throw new Error("이름을 저장하지 못했어요.");
   revalidatePath("/", "layout");
+}
+
+export async function saveTogetherSince(formData: FormData) {
+  const { supabase } = await getPeople();
+  const v = text(formData, "together_since", 10);
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(v) && v <= todayKST() && v >= "1950-01-01" ? v : null;
+  if (v && !d) throw new Error("날짜를 다시 확인해 주세요.");
+  const { error } = await supabase.rpc("set_together_since", { d });
+  if (error) throw new Error("사귄 날을 저장하지 못했어요.");
+  revalidatePath("/", "layout");
+}
+
+// ── 알림함 ─────────────────────────────────────────
+/** 안 읽은 알림 수. path를 주면 그 화면으로 가는 알림은 읽음으로 바꿔요 (홈 제외). */
+export async function noticeCount(path?: string): Promise<number> {
+  const { user, supabase } = await getPeople();
+  if (path && path !== "/" && path.startsWith("/")) {
+    await supabase.from("notices").update({ read_at: new Date().toISOString() }).eq("to_id", user.id).eq("url", path).is("read_at", null);
+  }
+  const { count, error } = await supabase.from("notices").select("id", { count: "exact", head: true }).eq("to_id", user.id).is("read_at", null);
+  return error ? 0 : (count ?? 0);
+}
+
+/** 알림함을 열면 모두 읽음. 30일 지난 알림은 정리해요. */
+export async function readAllNotices() {
+  const { user, supabase } = await getPeople();
+  await Promise.all([
+    supabase.from("notices").update({ read_at: new Date().toISOString() }).eq("to_id", user.id).is("read_at", null),
+    supabase.from("notices").delete().eq("to_id", user.id).lt("created_at", new Date(Date.now() - 30 * 86400000).toISOString()),
+  ]);
 }
 
 export async function savePushSubscription(sub: {

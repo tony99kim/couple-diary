@@ -1,0 +1,58 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Bell } from "lucide-react";
+import { noticeCount } from "@/app/actions";
+import { leaveOrAsk } from "@/lib/leave-guard";
+
+/** 우측 상단 알림 종: 안 읽은 알림 수를 보여주고, 누르면 알림함으로 가요. */
+export function NoticeBell() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    const refresh = (path?: string) =>
+      noticeCount(path)
+        .then((n) => alive && setCount(n))
+        .catch(() => {});
+    refresh(pathname);
+    const onVisible = () => document.visibilityState === "visible" && refresh();
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = setInterval(() => document.visibilityState === "visible" && refresh(), 60_000);
+    return () => {
+      alive = false;
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(timer);
+    };
+  }, [pathname]);
+
+  const open = pathname === "/notices";
+  return (
+    <Link
+      href="/notices"
+      aria-label={count ? `알림 ${count}개` : "알림"}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        leaveOrAsk(() => {
+          setCount(0);
+          router.push("/notices");
+        });
+      }}
+      className={`absolute right-5 top-[max(1.5rem,env(safe-area-inset-top))] z-10 flex size-10 items-center justify-center rounded-full shadow-soft ring-1 ring-brand-100 backdrop-blur transition active:scale-[0.95] md:right-8 md:top-10 ${
+        open ? "bg-brand-500 text-onbrand" : "bg-white/80 text-stone-500"
+      }`}
+    >
+      <Bell className="size-5" strokeWidth={2.2} />
+      {count > 0 && !open && (
+        <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-500 px-1 text-[11px] font-bold leading-none text-onbrand ring-2 ring-[var(--background)]">
+          {count > 9 ? "9+" : count}
+        </span>
+      )}
+    </Link>
+  );
+}

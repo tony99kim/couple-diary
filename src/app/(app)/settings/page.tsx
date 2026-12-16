@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Bell, ChevronRight, MessageCircleHeart, Palette, UserRound } from "lucide-react";
+import { Bell, CalendarHeart, ChevronRight, MessageCircleHeart, Palette, UserRound } from "lucide-react";
 import { ThemePicker } from "@/components/theme-picker";
 import { getPeople, displayName } from "@/lib/data";
-import { saveNickname } from "@/app/actions";
+import { saveNickname, saveTogetherSince } from "@/app/actions";
+import { todayKST } from "@/lib/time";
 import { LogoutButton } from "@/components/logout-button";
 import { PushToggle } from "@/components/push-toggle";
 import { InviteCard } from "@/components/invite-card";
@@ -21,7 +22,9 @@ export default function Settings() {
 }
 
 async function Content() {
-  const { me, partner, user } = await getPeople();
+  const { me, partner, user, supabase } = await getPeople();
+  const { data: together } = await supabase.from("profiles").select("together_since").not("together_since", "is", null).limit(1);
+  const since = (together?.[0]?.together_since as string | undefined) ?? "";
   return (
     <>
       {!partner && <InviteCard />}
@@ -32,6 +35,15 @@ async function Content() {
           <Button>저장</Button>
         </form>
         <p className="mt-2 px-1 text-xs text-stone-400">{partner ? `${displayName(partner)}의 화면에 이 이름으로 보여요.` : "상대방 화면에 이 이름으로 보여요."}</p>
+      </Card>
+      <Card>
+        <div id="together" className="scroll-mt-6" />
+        <SectionTitle icon={<CalendarHeart className="size-4" />}>사귄 날</SectionTitle>
+        <form action={saveTogetherSince} className="flex items-center gap-2">
+          <input type="date" name="together_since" defaultValue={since} max={todayKST()} min="1950-01-01" className={inputClass} />
+          <Button>저장</Button>
+        </form>
+        <p className="mt-2 px-1 text-xs text-stone-400">둘 중 한 명만 넣으면 돼요. 사귄 날 당일이 1일이에요.</p>
       </Card>
       <Card>
         <SectionTitle icon={<Palette className="size-4" />}>화면 모드</SectionTitle>
