@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Nav, NavBar } from "@/components/nav";
+import { Nav, NavFallback } from "@/components/nav";
 import { OfflineBanner } from "@/components/offline-banner";
 import { BackBar } from "@/components/back-bar";
 import { NoticeBell } from "@/components/notice-bell";
@@ -16,7 +16,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         {children}
       </main>
-      <Suspense fallback={<NavBar pathname="" />}>
+      <Suspense fallback={<NavFallback />}>
         <Nav />
       </Suspense>
       <OfflineBanner />
