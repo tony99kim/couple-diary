@@ -10,6 +10,7 @@ import { josa } from "@/lib/josa";
 import { removePhotos } from "@/lib/photos";
 import { careWords, findReact, isStale, level, needActive, parseNeeds, REACTS } from "@/lib/mood";
 import { WISH_KINDS, isWishKind, normalizeUrl } from "@/lib/wish";
+import { daysTogether } from "@/lib/together";
 
 /** 폼 값 꺼내기. 실수로 아주 긴 글을 붙여넣어도 앱이 무거워지지 않게 길이를 잘라요. */
 const text = (fd: FormData, key: string, max = 300) => String(fd.get(key) ?? "").trim().slice(0, max);
@@ -397,14 +398,19 @@ export async function saveNickname(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
-export async function saveTogetherSince(formData: FormData) {
+export type SaveState = { ok: boolean; msg: string; at: number } | null;
+
+export async function saveTogetherSince(_prev: SaveState, formData: FormData): Promise<SaveState> {
   const { supabase } = await getPeople();
   const v = text(formData, "together_since", 10);
-  const d = /^\d{4}-\d{2}-\d{2}$/.test(v) && v <= todayKST() && v >= "1950-01-01" ? v : null;
-  if (v && !d) throw new Error("날짜를 다시 확인해 주세요.");
+  const today = todayKST();
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(v) && v <= today && v >= "1950-01-01" ? v : null;
+  if (v && !d) return { ok: false, msg: "날짜를 다시 확인해 주세요. 오늘 이후 날짜는 안 돼요.", at: Date.now() };
   const { error } = await supabase.rpc("set_together_since", { d });
-  if (error) throw new Error("사귄 날을 저장하지 못했어요.");
+  if (error) return { ok: false, msg: "저장하지 못했어요. 잠시 뒤 다시 해 주세요.", at: Date.now() };
   revalidatePath("/", "layout");
+  if (!d) return { ok: true, msg: "사귄 날을 지웠어요.", at: Date.now() };
+  return { ok: true, msg: `저장했어요! 오늘이 함께한 지 ${daysTogether(d, today).toLocaleString("ko-KR")}일째예요 💕`, at: Date.now() };
 }
 
 // ── 알림함 ─────────────────────────────────────────
