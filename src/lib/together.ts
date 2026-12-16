@@ -43,6 +43,26 @@ export function upcomingMilestones(since: string, today: string, count = 2): Mil
   return out.sort((a, b) => a.dLeft - b.dLeft).slice(0, count);
 }
 
+/** D-day 계산기처럼: 100일 단위와 n주년을 날짜순으로. 지난 것 past개 + 다가올 것 next개. */
+export function milestoneList(since: string, today: string, past = 2, next = 6): Milestone[] {
+  const t = dayNum(today);
+  const s = dayNum(since);
+  const all: Milestone[] = [];
+  const limitDays = t - s + 1 + 365 * 3; // 앞으로 3년 안쪽이면 충분
+  for (let k = 100; k <= limitDays; k += 100) {
+    const date = fromNum(s + k - 1);
+    all.push({ label: `${k.toLocaleString("ko-KR")}일`, date, dLeft: dayNum(date) - t });
+  }
+  for (let yrs = 1; dayNum(anniversary(since, yrs)) - s < limitDays; yrs++) {
+    const date = anniversary(since, yrs);
+    all.push({ label: `${yrs}주년`, date, dLeft: dayNum(date) - t });
+  }
+  all.sort((a, b) => a.dLeft - b.dLeft);
+  const before = all.filter((m) => m.dLeft < 0).slice(-past);
+  const after = all.filter((m) => m.dLeft >= 0).slice(0, next);
+  return [...before, ...after];
+}
+
 /** 1월 3일 (토) */
 export function shortDay(day: string): string {
   return new Intl.DateTimeFormat("ko-KR", { timeZone: "UTC", month: "long", day: "numeric", weekday: "short" }).format(
