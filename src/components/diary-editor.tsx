@@ -32,7 +32,7 @@ function clearBackup(...ids: (string | null)[]) {
 
 type Props = {
   partnerName: string;
-  initial?: { id: string; title: string | null; content: string; is_private: boolean; is_draft: boolean; photos?: string[] | null };
+  initial?: { id: string; title: string | null; content: string; is_private: boolean; is_draft: boolean; photos?: string[] | null; updated_at?: string | null };
 };
 
 export function DiaryEditor({ partnerName, initial }: Props) {
@@ -57,12 +57,15 @@ export function DiaryEditor({ partnerName, initial }: Props) {
     latest.current = { title, content, isPrivate, id, photos };
   }, [title, content, isPrivate, id, photos]);
 
-  // 처음 열 때: 이 기기에 서버보다 새로운 내용이 남아 있으면 불러와요
+  // 처음 열 때: 이 기기에 서버보다 새로운 내용(저장이 안 됐던 것)이 남아 있으면 불러와요
   useEffect(() => {
     const b = readBackup(initial?.id ?? null);
     if (!b) return;
     const same = b.title === (initial?.title ?? "") && b.content === (initial?.content ?? "") && b.photos.join() === (initial?.photos ?? []).join();
-    if (same || (!b.content.trim() && !b.title.trim() && !b.photos.length)) {
+    // 이 기기 보관본보다 서버 글이 더 나중에 고쳐졌으면 (다른 기기에서 고쳤으면) 보관본은 예전 거라 버려요
+    const serverAt = initial?.updated_at ? Date.parse(initial.updated_at) : NaN;
+    const older = !Number.isNaN(serverAt) && b.at <= serverAt;
+    if (same || older || (!b.content.trim() && !b.title.trim() && !b.photos.length)) {
       clearBackup(initial?.id ?? null);
       return;
     }

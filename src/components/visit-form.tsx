@@ -23,6 +23,8 @@ export function VisitForm({ id, kind, today, initial }: Props) {
   const [date, setDate] = useState(initial.visited_on ?? today);
   const [review, setReview] = useState(initial.review ?? "");
   const [photos, setPhotos] = useState<string[]>(initial.photos);
+  // 화면을 열었을 때 값. 저장할 때 같이 보내서, 그 사이 상대가 바꾼 사진·후기를 지우지 않게 해요.
+  const [base] = useState(() => ({ visited_on: initial.visited_on, review: initial.review, photos: initial.photos }));
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -89,7 +91,7 @@ export function VisitForm({ id, kind, today, initial }: Props) {
       {error && <p className="px-2 text-sm text-brand-600">{error}</p>}
 
       {visited ? (
-        <Button size="lg" disabled={pending} onClick={() => run(() => recordVisit({ id, visited_on: date, review, photos }))}>
+        <Button size="lg" disabled={pending} onClick={() => run(() => recordVisit({ id, visited_on: date, review, photos, base }))}>
           {pending ? "저장 중…" : `${words.yes} 저장하기`}
         </Button>
       ) : (

@@ -21,6 +21,12 @@ type Props = {
 export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by }: Props) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // "고치기"를 누른 순간의 값. 고친 칸만 저장해서, 그 사이 상대가 고친 다른 칸을 되돌리지 않아요.
+  const [base, setBase] = useState({ title, url: url ?? "", memo: memo ?? "" });
+  const startEdit = () => {
+    setBase({ title, url: url ?? "", memo: memo ?? "" });
+    setEditing(true);
+  };
 
   if (editing) {
     return (
@@ -38,12 +44,15 @@ export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by }: Pr
           className="flex flex-col gap-2"
         >
           <input type="hidden" name="id" value={id} />
+          <input type="hidden" name="base_title" value={base.title} />
+          <input type="hidden" name="base_url" value={base.url} />
+          <input type="hidden" name="base_memo" value={base.memo} />
           <p className="px-1 text-sm font-semibold text-stone-600">이름</p>
-          <input name="title" required maxLength={100} defaultValue={title} className={inputClass} />
+          <input name="title" required maxLength={100} defaultValue={base.title} className={inputClass} />
           <p className="mt-1 px-1 text-sm font-semibold text-stone-600">링크</p>
-          <input name="url" maxLength={2000} inputMode="url" autoCapitalize="off" defaultValue={url ?? ""} placeholder="인스타·지도 링크 (선택)" className={inputClass} />
+          <input name="url" maxLength={2000} inputMode="url" autoCapitalize="off" defaultValue={base.url} placeholder="인스타·지도 링크 (선택)" className={inputClass} />
           <p className="mt-1 px-1 text-sm font-semibold text-stone-600">메모</p>
-          <input name="memo" maxLength={500} defaultValue={memo ?? ""} placeholder="주소, 메뉴, 기간 등 (선택)" className={inputClass} />
+          <input name="memo" maxLength={500} defaultValue={base.memo} placeholder="주소, 메뉴, 기간 등 (선택)" className={inputClass} />
           {error && <p className="px-1 text-sm text-brand-600">{error}</p>}
           <div className="mt-2 flex gap-2">
             <Button type="button" variant="ghost" className="flex-1" onClick={() => setEditing(false)}>
@@ -65,7 +74,7 @@ export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by }: Pr
           <p className="text-sm font-medium text-brand-500">{label}</p>
           <h1 className="break-keep text-[26px] font-extrabold leading-tight tracking-tight text-stone-900">{title}</h1>
         </div>
-        <Button size="sm" variant="soft" className="mt-1" onClick={() => setEditing(true)}>
+        <Button size="sm" variant="soft" className="mt-1" onClick={startEdit}>
           <Pencil className="size-3.5" /> 고치기
         </Button>
       </div>

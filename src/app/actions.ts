@@ -345,11 +345,14 @@ export async function addWish(formData: FormData) {
 
 export async function toggleWish(formData: FormData) {
   const { supabase } = await getPeople();
-  const done = formData.get("done") === "true";
+  // 화면이 예전 상태여도 누른 버튼대로 바뀌게, "바꿀 값"을 받아요 (예전 화면은 "지금 값"을 보내요)
+  const to = formData.get("to");
+  const done = typeof to === "string" ? to === "true" : formData.get("done") !== "true";
   await supabase
     .from("wishes")
-    .update({ done: !done, done_at: !done ? new Date().toISOString() : null })
-    .eq("id", text(formData, "id"));
+    .update({ done, done_at: done ? new Date().toISOString() : null })
+    .eq("id", text(formData, "id"))
+    .neq("done", done);
   revalidatePath("/wish", "layout");
 }
 
@@ -378,9 +381,19 @@ export async function updateWish(formData: FormData) {
   const id = text(formData, "id");
   const title = text(formData, "title", MAX.title);
   if (!id || !title) return;
-  const url = normalizeUrl(text(formData, "url", 2000));
-  const { error } = await supabase.from("wishes").update({ title, url, memo: text(formData, "memo", MAX.memo) || null }).eq("id", id);
-  if (error) throw new Error("고치지 못했어요.");
+  // 고친 칸만 저장해요. 그동안 상대가 다른 칸을 고쳤으면 그건 그대로 남아요.
+  const changed = (key: string, max: number) => {
+    const base = formData.get(`base_${key}`);
+    return typeof base !== "string" || text(formData, key, max) !== base.trim().slice(0, max);
+  };
+  const patch: { title?: string; url?: string | null; memo?: string | null } = {};
+  if (changed("title", MAX.title)) patch.title = title;
+  if (changed("url", 2000)) patch.url = normalizeUrl(text(formData, "url", 2000));
+  if (changed("memo", MAX.memo)) patch.memo = text(formData, "memo", MAX.memo) || null;
+  if (Object.keys(patch).length) {
+    const { error } = await supabase.from("wishes").update(patch).eq("id", id);
+    if (error) throw new Error("고치지 못했어요.");
+  }
   revalidatePath("/wish");
   revalidatePath(`/wish/${id}`);
 }
@@ -516,22 +529,42 @@ export async function saveAnswer(formData: FormData) {
 }
 
 // ── 데이트 기록 (위시 → 다녀왔어요) ─────────────────────
-export async function recordVisit(input: { id: string; visited_on: string; review: string; photos: string[] }) {
+export type VisitBase = { visited_on: string | null; review: string | null; photos: string[] };
+
+export async function recordVisit(input: { id: string; visited_on: string; review: string; photos: string[]; base?: VisitBase }) {
   const { supabase } = await getPeople();
-  const { data: prev } = await supabase.from("wishes").select("photos, kind").eq("id", input.id).maybeSingle();
+  const { data: prev } = await supabase.from("wishes").select("photos, kind, visited_on, review").eq("id", input.id).maybeSingle();
   const visited = /^\d{4}-\d{2}-\d{2}$/.test(input.visited_on) && !Number.isNaN(Date.parse(input.visited_on)) ? input.visited_on : todayKST();
+  const review = input.review.trim().slice(0, MAX.review) || null;
+  const mine = input.photos.filter((p) => typeof p === "string");
+  const now: string[] = prev?.photos ?? [];
+  // 화면을 연 뒤에 상대가 사진·후기를 바꿨을 수 있어요. 내가 바꾼 것만 반영하고 상대가 바꾼 건 그대로 둬요.
+  // (예전엔 예전 화면으로 저장하면 상대가 올린 사진이 빠지고 저장소에서도 지워졌어요)
+  let photos = mine.slice(0, 6);
+  let finalReview = review;
+  let finalDate = visited;
+  if (input.base) {
+    const base = new Set(input.base.photos);
+    const mineSet = new Set(mine);
+    const removedByMe = new Set(input.base.photos.filter((p) => !mineSet.has(p)));
+    const addedByMe = mine.filter((p) => !base.has(p));
+    photos = [...now.filter((p) => !removedByMe.has(p)), ...addedByMe.filter((p) => !now.includes(p))].slice(0, 6);
+    if (review === (input.base.review?.trim() || null)) finalReview = prev?.review ?? null;
+    if (prev?.visited_on && input.base.visited_on && visited === input.base.visited_on) finalDate = prev.visited_on;
+  }
   const { error } = await supabase
     .from("wishes")
     .update({
       done: true,
       done_at: new Date().toISOString(),
-      visited_on: visited,
-      review: input.review.trim().slice(0, MAX.review) || null,
-      photos: input.photos.slice(0, 6),
+      visited_on: finalDate,
+      review: finalReview,
+      photos,
     })
     .eq("id", input.id);
   if (error) throw new Error("저장하지 못했어요.");
-  await cleanupRemovedPhotos(supabase, prev?.photos, input.photos.slice(0, 6));
+  // 빠진 사진만 저장소에서 지워요. 내가 새로 올렸다가 6장이 넘어 못 들어간 사진도 정리해요.
+  await cleanupRemovedPhotos(supabase, [...now, ...mine], photos);
   revalidatePath("/wish");
   redirect(`/wish?kind=${prev?.kind ?? "place"}`);
 }

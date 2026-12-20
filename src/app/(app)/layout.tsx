@@ -3,6 +3,7 @@ import { Nav, NavFallback } from "@/components/nav";
 import { OfflineBanner } from "@/components/offline-banner";
 import { BackBar } from "@/components/back-bar";
 import { NoticeBell } from "@/components/notice-bell";
+import { LiveRefresh } from "@/components/live-refresh";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -20,6 +21,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <Nav />
       </Suspense>
       <OfflineBanner />
+      <LiveRefresh />
     </>
   );
 }
