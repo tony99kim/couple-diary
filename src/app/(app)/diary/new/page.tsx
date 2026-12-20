@@ -22,7 +22,7 @@ async function Editor({ searchParams }: PageProps<"/diary/new">) {
   if (typeof draft === "string") {
     const { data } = await supabase
       .from("diaries")
-      .select("id, title, content, is_private, is_draft, photos")
+      .select("id, title, content, is_private, is_draft, photos, updated_at")
       .eq("id", draft)
       .eq("author_id", user.id)
       .maybeSingle();

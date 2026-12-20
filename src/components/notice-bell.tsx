@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import { noticeCount } from "@/app/actions";
+import { createClient } from "@/lib/supabase/client";
 import { leaveOrAsk } from "@/lib/leave-guard";
 
 /** 우측 상단 알림 종: 안 읽은 알림 수를 보여주고, 누르면 알림함으로 가요. */
@@ -22,11 +23,23 @@ export function NoticeBell() {
     refresh(pathname);
     const onVisible = () => document.visibilityState === "visible" && refresh();
     document.addEventListener("visibilitychange", onVisible);
-    const timer = setInterval(() => document.visibilityState === "visible" && refresh(), 60_000);
+    // 새 알림이 오면 바로 숫자를 바꿔요 (Supabase 실시간). 실시간이 끊겼을 때를 위해 5분마다 한 번 더 확인해요.
+    const supabase = createClient();
+    let debounce: ReturnType<typeof setTimeout> | undefined;
+    const channel = supabase
+      .channel(`notices-${Math.random().toString(36).slice(2)}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "notices" }, () => {
+        clearTimeout(debounce);
+        debounce = setTimeout(() => document.visibilityState === "visible" && refresh(), 300);
+      })
+      .subscribe();
+    const timer = setInterval(() => document.visibilityState === "visible" && refresh(), 5 * 60_000);
     return () => {
       alive = false;
       document.removeEventListener("visibilitychange", onVisible);
       clearInterval(timer);
+      clearTimeout(debounce);
+      supabase.removeChannel(channel);
     };
   }, [pathname]);
 

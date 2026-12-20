@@ -61,7 +61,7 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
           <p className="flex-1 text-sm font-semibold text-stone-600">{w.done ? "🎁 받았어요" : "아직 못 받았어요"}</p>
           <form action={toggleWish}>
             <input type="hidden" name="id" value={w.id} />
-            <input type="hidden" name="done" value={String(w.done)} />
+            <input type="hidden" name="to" value={String(!w.done)} />
             <button
               className={cx(
                 "whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition active:scale-[0.97]",
