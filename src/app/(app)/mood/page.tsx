@@ -2,11 +2,12 @@ import { Suspense } from "react";
 import { getPeople, displayName } from "@/lib/data";
 import { formatTime, monthRange, parseMonth, todayKST } from "@/lib/time";
 import { saveMood } from "@/app/actions";
-import { MOODS, WEATHER_LEGEND, needActive } from "@/lib/mood";
+import { MOODS, WEATHER_LEGEND, moodVersion, needActive } from "@/lib/mood";
 import { MoodCalendarGrid, type DayLogs } from "@/components/mood-calendar";
 import { MonthNav } from "@/components/month-nav";
 import { GaugePicker, NeedPicker } from "@/components/mood-pickers";
-import { Button, Card, Loading, inputClass } from "@/components/ui";
+import { Card, Loading, inputClass } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 
 const PRESETS = ["보고 싶어", "회의 중이라 답장 늦어", "퇴근하고 싶다", "운동 중", "집 가는 중", "곧 잘 거야"];
 
@@ -14,7 +15,7 @@ export default function MoodPage(props: PageProps<"/mood">) {
   return (
     <>
       <Suspense fallback={<Loading />}>
-        <MoodForm />
+        <MoodForm {...props} />
       </Suspense>
       <Suspense fallback={<Loading />}>
         <MoodCalendar {...props} />
@@ -23,13 +24,22 @@ export default function MoodPage(props: PageProps<"/mood">) {
   );
 }
 
-async function MoodForm() {
-  const { me, partner } = await getPeople();
+async function MoodForm({ searchParams }: PageProps<"/mood">) {
+  const [{ me, partner }, { changed }] = await Promise.all([getPeople(), searchParams]);
+  // 저장된 마음이 바뀌면 key가 바뀌어서 폼을 새로 그려요.
+  // (예전에 열어 둔 화면에 남아 있던 한마디가 새 한마디를 덮어쓰지 않게)
+  const version = moodVersion(me);
   return (
-    <form action={saveMood} className="flex flex-col gap-5">
+    <form key={version} action={saveMood} className="flex flex-col gap-5">
       <input type="hidden" name="back" value="1" />
+      <input type="hidden" name="base" value={version} />
       <h1 className="text-[26px] font-extrabold tracking-tight text-stone-900">지금 내 마음은?</h1>
       <p className="-mt-3 text-sm text-stone-500">{displayName(partner)}의 홈 화면에 바로 보여요.</p>
+      {changed === "1" && (
+        <p role="alert" className="-mt-1 rounded-2xl bg-brand-50 px-4 py-3 text-sm font-medium text-brand-600">
+          다른 곳에서 마음이 먼저 바뀌어서 저장하지 않았어요. 지금 마음을 확인하고 다시 공유해 주세요.
+        </p>
+      )}
       <Card>
         <div className="grid grid-cols-4 gap-2">
           {MOODS.map(([emoji, label]) => (
@@ -64,7 +74,9 @@ async function MoodForm() {
           <GaugePicker name="mood_love" label="사랑" icon="💗" initial={me.mood_love} />
         </div>
       </Card>
-      <Button size="lg">마음 공유하기</Button>
+      <SubmitButton size="lg" pendingText="공유하는 중…">
+        마음 공유하기
+      </SubmitButton>
     </form>
   );
 }

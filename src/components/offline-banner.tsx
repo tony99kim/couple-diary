@@ -25,12 +25,12 @@ export function OfflineBanner() {
   const [offline, setOffline] = useState(false);
   const router = useRouter();
 
-  // 앱을 내렸다가 30초 넘게 지나서 다시 열면, 또는 인터넷이 다시 연결되면 새 내용을 불러와요
+  // 앱을 내렸다가 5초 넘게 지나서 다시 열면 (상대 마음·한마디가 바로 최신으로 보이게), 또는 인터넷이 다시 연결되면 새 내용을 불러와요
   useEffect(() => {
     let hiddenAt = 0;
     const onVisibility = () => {
       if (document.visibilityState === "hidden") hiddenAt = Date.now();
-      else if (hiddenAt && Date.now() - hiddenAt > 30_000 && navigator.onLine) router.refresh();
+      else if (hiddenAt && Date.now() - hiddenAt > 5_000 && navigator.onLine) router.refresh();
     };
     const onOnline = () => router.refresh();
     document.addEventListener("visibilitychange", onVisibility);

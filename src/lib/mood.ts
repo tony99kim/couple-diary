@@ -79,3 +79,15 @@ export const level = (v: unknown) => {
   const n = Number(v);
   return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null;
 };
+
+/** 저장된 마음 전체를 한 줄로: 화면을 연 뒤 마음이 바뀌었는지 비교할 때 써요 */
+export function moodVersion(p: {
+  mood_emoji: string | null;
+  mood_text: string | null;
+  mood_need: string | null;
+  mood_energy: number | null;
+  mood_love: number | null;
+  mood_updated_at: string | null;
+}) {
+  return JSON.stringify([p.mood_updated_at, p.mood_emoji, p.mood_text, p.mood_need, p.mood_energy, p.mood_love]);
+}

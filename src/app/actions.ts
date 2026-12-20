@@ -8,7 +8,7 @@ import { sendPush } from "@/lib/push";
 import { todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { removePhotos } from "@/lib/photos";
-import { careWords, findReact, isStale, level, needActive, parseNeeds, REACTS } from "@/lib/mood";
+import { careWords, findReact, isStale, level, moodVersion, needActive, parseNeeds, REACTS } from "@/lib/mood";
 import { WISH_KINDS, isWishKind, normalizeUrl } from "@/lib/wish";
 import { daysTogether } from "@/lib/together";
 
@@ -204,6 +204,13 @@ export async function saveMood(formData: FormData) {
   const mood_need = needs.map((n) => n.key).join(",") || null;
   const mood_energy = level(formData.get("mood_energy"));
   const mood_love = level(formData.get("mood_love"));
+  // 화면을 연 뒤에 마음이 (다른 기기·탭에서) 바뀌었으면 덮어쓰지 않아요.
+  // 오래 열어 둔 화면에 남은 예전 한마디가 새 한마디를 지우는 걸 막아요.
+  const base = formData.get("base");
+  if (typeof base === "string" && base !== moodVersion(me)) {
+    revalidatePath("/", "layout");
+    redirect("/mood?changed=1");
+  }
   // 이모지·한마디·필요한 것이 그대로고 아직 흐려지기 전이면 (게이지만 바꿨으면) 같은 마음이에요:
   // 알림을 다시 보내지 않고, 마음 시각도 그대로 둬서 상대가 보낸 반응·챙겨줬어가 유지돼요.
   const prevNeed = needActive(me.mood_updated_at) ? me.mood_need : null;
