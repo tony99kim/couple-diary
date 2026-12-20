@@ -13,6 +13,7 @@ import { Badge, Card, Loading, SectionTitle, cx } from "@/components/ui";
 import { InviteCard } from "@/components/invite-card";
 import { MoodActions } from "@/components/mood-actions";
 import { MoodCard } from "@/components/mood-card";
+import { MoodLive } from "@/components/mood-live";
 import { TogetherCard } from "@/components/together-card";
 import { findReact, needActive } from "@/lib/mood";
 
@@ -120,6 +121,7 @@ async function HomeContent() {
       {/* 지금 우리 마음 */}
       <section>
         <SectionTitle>지금 우리 마음</SectionTitle>
+        <MoodLive />
         <div className="grid grid-cols-2 gap-3">
           <MoodCard person={me} label="나" mine cared={myNeedCared} received={receivedReacts} />
           <MoodCard person={partner} label={partner ? partnerName : "상대방"} cared={iCared} />

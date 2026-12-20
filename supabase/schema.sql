@@ -381,3 +381,14 @@ create policy "notices update" on public.notices for update to authenticated
 drop policy if exists "notices delete own" on public.notices;
 create policy "notices delete own" on public.notices for delete to authenticated using (to_id = auth.uid());
 grant select, insert, update, delete on public.notices to authenticated;
+
+-- 마음 실시간 반영 (2026-12-20)
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'profiles'
+  ) then
+    alter publication supabase_realtime add table public.profiles;
+  end if;
+end $$;
