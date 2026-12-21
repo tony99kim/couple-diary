@@ -1,6 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Heart } from "lucide-react";
 import { sendMoodPing } from "@/app/actions";
 import { REACTS, careWords, parseNeeds } from "@/lib/mood";
@@ -17,6 +18,7 @@ type Props = {
 };
 
 export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, theirPokes }: Props) {
+  const router = useRouter();
   const [pending, start] = useTransition();
   const [isCared, setCared] = useOptimistic(cared);
   const [sent, setSent] = useState(sentReacts);
@@ -64,7 +66,11 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
             onClick={() =>
               run(async () => {
                 setCared(true);
-                await sendMoodPing("care");
+                const res = await sendMoodPing("care");
+                if (res.gone) {
+                  setError(`${josa(partnerName, "이/가")} 그사이 마음을 바꿨어요. 지금 마음을 확인해 주세요.`);
+                  router.refresh();
+                }
               })
             }
             className={cx(

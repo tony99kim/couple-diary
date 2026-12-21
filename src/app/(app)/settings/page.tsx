@@ -9,7 +9,9 @@ import { todayKST } from "@/lib/time";
 import { LogoutButton } from "@/components/logout-button";
 import { PushToggle } from "@/components/push-toggle";
 import { InviteCard } from "@/components/invite-card";
-import { Button, Card, Loading, PageHeader, SectionTitle, inputClass } from "@/components/ui";
+import { SafeForm } from "@/components/safe-form";
+import { SubmitButton } from "@/components/submit-button";
+import { Card, Loading, PageHeader, SectionTitle, inputClass } from "@/components/ui";
 
 export default function Settings() {
   return (
@@ -31,10 +33,12 @@ async function Content() {
       {!partner && <InviteCard />}
       <Card>
         <SectionTitle icon={<UserRound className="size-4" />}>내 이름</SectionTitle>
-        <form action={saveNickname} className="flex items-center gap-2">
-          <input name="nickname" defaultValue={me.nickname ?? ""} required className={inputClass} />
-          <Button>저장</Button>
-        </form>
+        <SafeForm action={saveNickname} className="flex flex-col gap-1.5" errorText="저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.">
+          <div className="flex items-center gap-2">
+            <input name="nickname" defaultValue={me.nickname ?? ""} required className={inputClass} />
+            <SubmitButton pendingText="저장 중…">저장</SubmitButton>
+          </div>
+        </SafeForm>
         <p className="mt-2 px-1 text-xs text-stone-400">{partner ? `${displayName(partner)}의 화면에 이 이름으로 보여요.` : "상대방 화면에 이 이름으로 보여요."}</p>
       </Card>
       <Card>

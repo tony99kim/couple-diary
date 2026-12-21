@@ -282,7 +282,7 @@ async function sentRecently(supabase: Awaited<ReturnType<typeof getPeople>>["sup
   return !!count;
 }
 
-export async function sendMoodPing(kind: "react" | "care" | "poke", value?: string): Promise<{ count?: number }> {
+export async function sendMoodPing(kind: "react" | "care" | "poke", value?: string): Promise<{ count?: number; gone?: boolean }> {
   const { user, me, partner, supabase } = await getPeople();
   if (!partner) throw new Error("아직 상대가 없어요.");
   const name = displayName(me);
@@ -313,7 +313,8 @@ export async function sendMoodPing(kind: "react" | "care" | "poke", value?: stri
     return { count: n };
   } else if (kind === "care") {
     const needs = parseNeeds(partner.mood_need);
-    if (!needs.length || !partner.mood_updated_at) return {};
+    // 예전 화면에서 눌렀는데 그사이 상대가 "필요해"를 풀었으면 알려 줘요
+    if (!needs.length || !partner.mood_updated_at || !needActive(partner.mood_updated_at)) return { gone: true };
     // 이번 마음에 이미 눌렀으면 또 보내지 않아요
     const { count } = await supabase
       .from("mood_pings")
@@ -610,6 +611,27 @@ export async function recordVisit(input: {
   await cleanupRemovedPhotos(supabase, [...now, ...mine], photos);
   revalidatePath("/wish");
   redirect(`/wish?kind=${prev?.kind ?? "place"}`);
+}
+
+/**
+ * 사진을 올려 놓고 저장하지 않고 나가면, 그 사진이 저장소에 주인 없이 남아요.
+ * 내가 올린 사진 중 어디에도(위시·일기·의견) 쓰이지 않은 것만 지워요.
+ */
+export async function discardUploads(paths: string[]) {
+  const { user, supabase } = await getPeople();
+  const mine = (Array.isArray(paths) ? paths : [])
+    .filter((p): p is string => typeof p === "string" && p.startsWith(`${user.id}/`) && !p.includes(".."))
+    .slice(0, 12);
+  if (!mine.length) return;
+  const [w, d, f] = await Promise.all([
+    supabase.from("wishes").select("photos").overlaps("photos", mine),
+    supabase.from("diaries").select("photos").overlaps("photos", mine),
+    supabase.from("feedback").select("photos").overlaps("photos", mine),
+  ]);
+  // 확인하지 못하면 지우지 않아요
+  if (w.error || d.error || f.error) return;
+  const used = new Set([...(w.data ?? []), ...(d.data ?? []), ...(f.data ?? [])].flatMap((r) => (r.photos as string[] | null) ?? []));
+  await removePhotos(supabase, mine.filter((p) => !used.has(p)));
 }
 
 // ── 의견 보내기 ──────────────────────────────────────

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { updateFeedback } from "@/app/actions";
 import { SubmitButton } from "@/components/submit-button";
 import { cx, inputClass } from "@/components/ui";
+import { SafeForm } from "@/components/safe-form";
 
 /** 상태 바꾸기: 고치는 중 / 반영 완료(+한 줄 답장) / 다시 열기 */
 export function FeedbackStatus({ id, status }: { id: string; status: "new" | "doing" | "done" }) {
@@ -11,7 +12,12 @@ export function FeedbackStatus({ id, status }: { id: string; status: "new" | "do
 
   if (replying) {
     return (
-      <form action={updateFeedback} className="mt-3 flex flex-col gap-2">
+      <SafeForm
+        action={async (fd) => {
+          await updateFeedback(fd);
+          setReplying(false);
+        }}
+        className="mt-3 flex flex-col gap-2" errorText="저장하지 못했어요. 쓴 답장은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.">
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="status" value="done" />
         <input name="reply" maxLength={500} autoFocus placeholder="이렇게 고쳤어! (선택)" className={inputClass} />
@@ -23,7 +29,7 @@ export function FeedbackStatus({ id, status }: { id: string; status: "new" | "do
             ✅ 반영 완료
           </SubmitButton>
         </div>
-      </form>
+      </SafeForm>
     );
   }
 
@@ -31,22 +37,22 @@ export function FeedbackStatus({ id, status }: { id: string; status: "new" | "do
   return (
     <div className="mt-3 flex flex-wrap gap-1.5">
       {status === "new" && (
-        <form action={updateFeedback}>
+        <SafeForm action={updateFeedback} errorText="바꾸지 못했어요. 다시 눌러 주세요.">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="status" value="doing" />
           <button className={cx(pill, "bg-amber-50 text-amber-600")}>🔧 고치는 중</button>
-        </form>
+        </SafeForm>
       )}
       {status !== "done" ? (
         <button type="button" onClick={() => setReplying(true)} className={cx(pill, "bg-brand-500 text-onbrand")}>
           ✅ 반영 완료
         </button>
       ) : (
-        <form action={updateFeedback}>
+        <SafeForm action={updateFeedback} errorText="바꾸지 못했어요. 다시 눌러 주세요.">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="status" value="new" />
           <button className={cx(pill, "bg-stone-100 text-stone-500")}>다시 열기</button>
-        </form>
+        </SafeForm>
       )}
     </div>
   );
