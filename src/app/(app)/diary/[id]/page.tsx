@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Lock, Send, Users } from "lucide-react";
+import { Lock, Users } from "lucide-react";
 import { getPeople, displayName } from "@/lib/data";
 import { formatDate, timeAgo } from "@/lib/time";
-import { addComment, deleteComment, deleteDiary } from "@/app/actions";
+import { deleteDiary } from "@/app/actions";
+import { CommentForm, MyCommentActions } from "@/components/comment-box";
 import { DiaryEditor } from "@/components/diary-editor";
 import { PhotoGrid } from "@/components/photo-grid";
 import { HeartButton } from "@/components/heart-button";
 import { signPhotos } from "@/lib/photos";
 import { ConfirmDelete } from "@/components/confirm-delete";
-import { SubmitButton } from "@/components/submit-button";
-import { Badge, Card, Loading, cx, inputClass } from "@/components/ui";
+import { Badge, Card, Loading, cx } from "@/components/ui";
 
 export default function DiaryPage(props: PageProps<"/diary/[id]">) {
   return (
@@ -45,7 +45,7 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
   }
 
   const [{ data: comments }, { data: reactions }, photoUrls] = await Promise.all([
-    supabase.from("comments").select("id, content, author_id, created_at").eq("diary_id", id).order("created_at"),
+    supabase.from("comments").select("id, content, author_id, created_at, edited_at").eq("diary_id", id).order("created_at"),
     supabase.from("reactions").select("user_id").eq("target_type", "diary").eq("target_id", id),
     signPhotos(supabase, diary.photos ?? []),
   ]);
@@ -109,6 +109,7 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
                 <li key={c.id} className={cx("flex flex-col", cm ? "items-end" : "items-start")}>
                   <span className="mb-1 px-2 text-[11px] text-stone-400">
                     {nameOf(c.author_id)} · {timeAgo(c.created_at)}
+                    {c.edited_at && " · 수정됨"}
                   </span>
                   <div
                     className={cx(
@@ -118,24 +119,12 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
                   >
                     {c.content}
                   </div>
-                  {cm && (
-                    <form action={deleteComment}>
-                      <input type="hidden" name="id" value={c.id} />
-                      <input type="hidden" name="diary_id" value={id} />
-                      <ConfirmDelete className="px-2 pt-1 text-[11px] text-stone-300" />
-                    </form>
-                  )}
+                  {cm && <MyCommentActions id={c.id} diaryId={id} content={c.content} />}
                 </li>
               );
             })}
           </ul>
-          <form action={addComment} className="flex items-center gap-2">
-            <input type="hidden" name="diary_id" value={id} />
-            <input name="content" required placeholder="따뜻한 한마디" className={inputClass} />
-            <SubmitButton aria-label="댓글 등록" className="size-12 px-0">
-              <Send className="size-5" />
-            </SubmitButton>
-          </form>
+          <CommentForm diaryId={id} />
         </Card>
       )}
     </>
