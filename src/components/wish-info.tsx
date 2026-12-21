@@ -4,7 +4,8 @@ import { useState } from "react";
 import { ExternalLink, MapPin, Pencil } from "lucide-react";
 import { updateWish } from "@/app/actions";
 import { SubmitButton } from "@/components/submit-button";
-import { Button, Card, inputClass } from "@/components/ui";
+import { Button, Card, cx, inputClass } from "@/components/ui";
+import { PRICES, type PriceTier } from "@/lib/wish";
 
 type Props = {
   id: string;
@@ -15,16 +16,22 @@ type Props = {
   urlLabel: string | null;
   memo: string | null;
   by: string | null;
+  area: string | null;
+  price: PriceTier | null;
 };
 
 /** 위시 자세히 보기: 이름·링크·메모를 보고, "고치기"로 바로 수정해요 */
-export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by }: Props) {
+export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by, area, price }: Props) {
+  const located = kind === "place" || kind === "food";
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // "고치기"를 누른 순간의 값. 고친 칸만 저장해서, 그 사이 상대가 고친 다른 칸을 되돌리지 않아요.
-  const [base, setBase] = useState({ title, url: url ?? "", memo: memo ?? "" });
+  const now = { title, url: url ?? "", memo: memo ?? "", area: area ?? "", price: price ? String(price) : "" };
+  const [base, setBase] = useState(now);
+  const [priceSel, setPriceSel] = useState(now.price);
   const startEdit = () => {
-    setBase({ title, url: url ?? "", memo: memo ?? "" });
+    setBase(now);
+    setPriceSel(now.price);
     setEditing(true);
   };
 
@@ -57,6 +64,35 @@ export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by }: Pr
           <input name="url" maxLength={2000} inputMode="url" autoCapitalize="off" defaultValue={base.url} placeholder="인스타·지도 링크 (선택)" className={inputClass} />
           <p className="mt-1 px-1 text-sm font-semibold text-stone-600">메모</p>
           <input name="memo" maxLength={500} defaultValue={base.memo} placeholder="주소, 메뉴, 기간 등 (선택)" className={inputClass} />
+          {located && (
+            <>
+              <input type="hidden" name="base_area" value={base.area} />
+              <p className="mt-1 px-1 text-sm font-semibold text-stone-600">동네</p>
+              <input name="area" maxLength={20} defaultValue={base.area} placeholder="예: 성수, 연남동 (선택)" className={inputClass} />
+            </>
+          )}
+          {kind === "gift" && (
+            <>
+              <input type="hidden" name="base_price" value={base.price} />
+              <input type="hidden" name="price" value={priceSel} />
+              <p className="mt-1 px-1 text-sm font-semibold text-stone-600">가격대</p>
+              <div className="flex flex-wrap gap-1.5">
+                {Object.entries(PRICES).map(([k, v]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setPriceSel(priceSel === k ? "" : k)}
+                    className={cx(
+                      "whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition",
+                      priceSel === k ? "bg-brand-500 text-onbrand" : "bg-brand-50 text-stone-500",
+                    )}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           {error && <p className="px-1 text-sm text-brand-600">{error}</p>}
           <div className="mt-2 flex gap-2">
             <Button type="button" variant="ghost" className="flex-1" onClick={() => setEditing(false)}>
@@ -82,8 +118,14 @@ export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by }: Pr
           <Pencil className="size-3.5" /> 고치기
         </Button>
       </div>
-      {(memo || url || by) && (
+      {(memo || url || by || area || price) && (
         <Card className="flex flex-col gap-3">
+          {(area || price) && (
+            <div className="flex flex-wrap gap-1.5">
+              {area && <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-500">📍 {area}</span>}
+              {price && <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-600">💸 {PRICES[price]}</span>}
+            </div>
+          )}
           {memo && <p className="whitespace-pre-wrap text-[15px] leading-6 text-stone-700">{memo}</p>}
           {url && (
             <a
