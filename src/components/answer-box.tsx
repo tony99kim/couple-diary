@@ -21,6 +21,9 @@ export function AnswerBox({
   tone?: "white" | "stone";
 }) {
   const [editing, setEditing] = useState(false);
+  // 저장에 실패하면 쓰던 답을 그대로 남겨 둬요
+  const [kept, setKept] = useState<string | null>(null);
+  const [error, setError] = useState(false);
 
   if (content && !editing) {
     return (
@@ -43,8 +46,15 @@ export function AnswerBox({
   return (
     <form
       action={async (fd) => {
-        await saveAnswer(fd);
-        setEditing(false);
+        try {
+          await saveAnswer(fd);
+          setKept(null);
+          setError(false);
+          setEditing(false);
+        } catch {
+          setKept(String(fd.get("content") ?? ""));
+          setError(true);
+        }
       }}
       className="flex flex-col gap-2"
     >
@@ -54,11 +64,12 @@ export function AnswerBox({
         name="content"
         required
         rows={2}
-        defaultValue={content ?? ""}
+        defaultValue={kept ?? content ?? ""}
         autoFocus={editing}
         placeholder="내 답을 적어 주세요"
         className={cx(inputClass, "resize-none")}
       />
+      {error && <p role="alert" className="px-1 text-xs font-semibold text-brand-500">저장하지 못했어요. 쓰던 답은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.</p>}
       <div className="flex justify-end gap-2">
         {editing && (
           <button type="button" onClick={() => setEditing(false)} className="rounded-full px-4 text-sm font-semibold text-stone-400">

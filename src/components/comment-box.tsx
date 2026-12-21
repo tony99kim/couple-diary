@@ -37,24 +37,39 @@ function GrowArea({ className, onInput, ...props }: ComponentProps<"textarea">) 
   );
 }
 
+const FAIL = "보내지 못했어요. 쓰던 글은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.";
+
 /** 새 댓글 쓰기 */
 export function CommentForm({ diaryId }: { diaryId: string }) {
   const ref = useRef<HTMLFormElement>(null);
+  // 보내기에 실패하면 쓰던 글을 다시 채워 둬요 (폼이 비워져도 이 값으로 돌아와요)
+  const [kept, setKept] = useState("");
+  const [error, setError] = useState(false);
   return (
     <form
       ref={ref}
       action={async (fd) => {
-        await addComment(fd);
-        const area = ref.current?.querySelector("textarea");
-        if (area) area.style.height = "auto";
+        try {
+          await addComment(fd);
+          setKept("");
+          setError(false);
+          const area = ref.current?.querySelector("textarea");
+          if (area) area.style.height = "auto";
+        } catch {
+          setKept(String(fd.get("content") ?? ""));
+          setError(true);
+        }
       }}
-      className="flex items-end gap-2"
+      className="flex flex-col gap-1.5"
     >
-      <input type="hidden" name="diary_id" value={diaryId} />
-      <GrowArea name="content" required maxLength={2000} placeholder="따뜻한 한마디" />
-      <SubmitButton aria-label="댓글 등록" className="size-12 px-0">
-        <Send className="size-5" />
-      </SubmitButton>
+      <div className="flex items-end gap-2">
+        <input type="hidden" name="diary_id" value={diaryId} />
+        <GrowArea name="content" required maxLength={2000} defaultValue={kept} placeholder="따뜻한 한마디" />
+        <SubmitButton aria-label="댓글 등록" className="size-12 px-0">
+          <Send className="size-5" />
+        </SubmitButton>
+      </div>
+      {error && <p role="alert" className="px-1 text-xs font-semibold text-brand-500">{FAIL}</p>}
     </form>
   );
 }
@@ -62,21 +77,42 @@ export function CommentForm({ diaryId }: { diaryId: string }) {
 /** 내 댓글: 고치기 · 삭제 */
 export function MyCommentActions({ id, diaryId, content }: { id: string; diaryId: string; content: string }) {
   const [editing, setEditing] = useState(false);
+  const [kept, setKept] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   if (editing) {
     return (
       <form
         action={async (fd) => {
-          await updateComment(fd);
-          setEditing(false);
+          try {
+            const res = await updateComment(fd);
+            if (res?.gone) {
+              setKept(String(fd.get("content") ?? ""));
+              setError("이미 지워진 댓글이라 고칠 수 없어요.");
+              return;
+            }
+            setKept(null);
+            setError(null);
+            setEditing(false);
+          } catch {
+            setKept(String(fd.get("content") ?? ""));
+            setError(FAIL);
+          }
         }}
         className="mt-1 flex w-full max-w-[85%] flex-col items-end gap-2"
       >
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="diary_id" value={diaryId} />
-        <GrowArea name="content" required maxLength={2000} defaultValue={content} autoFocus aria-label="댓글 고치기" />
+        <GrowArea name="content" required maxLength={2000} defaultValue={kept ?? content} autoFocus aria-label="댓글 고치기" />
+        {error && <p role="alert" className="text-xs font-semibold text-brand-500">{error}</p>}
         <div className="flex gap-2">
-          <button type="button" onClick={() => setEditing(false)} className="rounded-full px-3.5 py-2 text-sm font-semibold text-stone-500 active:bg-stone-100">
+          <button
+            type="button"
+            onClick={() => {
+              setKept(null);
+              setError(null);
+              setEditing(false);
+            }} className="rounded-full px-3.5 py-2 text-sm font-semibold text-stone-500 active:bg-stone-100">
             취소
           </button>
           <SubmitButton size="sm" pendingText="저장 중…">

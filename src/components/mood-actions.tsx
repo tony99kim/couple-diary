@@ -22,6 +22,13 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
   const [sent, setSent] = useState(sentReacts);
   const [reactBump, setReactBump] = useState<{ key: string; n: number }>({ key: "", n: 0 });
   const [pokes, setPokes] = useState(myPokes);
+  // 화면이 새로 불러와지면(다른 기기에서 보냈거나 날이 바뀌었을 때) 서버 숫자로 맞춰요
+  const [seen, setSeen] = useState({ sentReacts, myPokes });
+  if (seen.sentReacts !== sentReacts || seen.myPokes !== myPokes) {
+    setSeen({ sentReacts, myPokes });
+    setSent(sentReacts);
+    setPokes(myPokes);
+  }
   const [bump, setBump] = useState(0);
   const [error, setError] = useState("");
   const needs = parseNeeds(need);

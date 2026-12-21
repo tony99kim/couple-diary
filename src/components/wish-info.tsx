@@ -34,7 +34,11 @@ export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by }: Pr
         <form
           action={async (fd) => {
             try {
-              await updateWish(fd);
+              const res = await updateWish(fd);
+              if (res?.gone) {
+                setError("그사이 이 위시가 지워져서 고칠 수 없어요.");
+                return;
+              }
               setError(null);
               setEditing(false);
             } catch {

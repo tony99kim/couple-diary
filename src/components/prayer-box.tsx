@@ -9,6 +9,9 @@ import { SubmitButton } from "@/components/submit-button";
 /** 오늘의 기도: 보내고 나면 보낸 문장으로 보여 주고, "고치기"를 눌러야 다시 입력칸이 나와요. */
 export function PrayerBox({ content, placeholder }: { content: string | null; placeholder: string }) {
   const [editing, setEditing] = useState(false);
+  // 보내기에 실패하면 쓰던 글을 그대로 남겨 둬요
+  const [kept, setKept] = useState<string | null>(null);
+  const [error, setError] = useState(false);
 
   if (content && !editing) {
     return (
@@ -28,15 +31,25 @@ export function PrayerBox({ content, placeholder }: { content: string | null; pl
   return (
     <form
       action={async (fd) => {
-        await savePrayer(fd);
-        setEditing(false);
+        try {
+          await savePrayer(fd);
+          setKept(null);
+          setError(false);
+          setEditing(false);
+        } catch {
+          setKept(String(fd.get("content") ?? ""));
+          setError(true);
+        }
       }}
-      className="flex items-center gap-2"
+      className="flex flex-col gap-1.5"
     >
-      <input name="content" defaultValue={content ?? ""} placeholder={placeholder} className={inputClass} required autoFocus={editing} />
-      <SubmitButton size="md" className="px-4" pendingText="보내는 중">
-        {content ? "수정" : "보내기"}
-      </SubmitButton>
+      <div className="flex items-center gap-2">
+        <input name="content" defaultValue={kept ?? content ?? ""} placeholder={placeholder} className={inputClass} required autoFocus={editing} />
+        <SubmitButton size="md" className="px-4" pendingText="보내는 중">
+          {content ? "수정" : "보내기"}
+        </SubmitButton>
+      </div>
+      {error && <p role="alert" className="px-1 text-xs font-semibold text-brand-500">보내지 못했어요. 쓰던 글은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.</p>}
     </form>
   );
 }
