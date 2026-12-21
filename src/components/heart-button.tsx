@@ -19,8 +19,9 @@ export function HeartButton({ type, id, mine, theirs, partnerName, size = "md" }
   const [, start] = useTransition();
   const toggle = () =>
     start(async () => {
-      setLiked(!liked);
-      await toggleReaction(type, id);
+      const want = !liked;
+      setLiked(want);
+      await toggleReaction(type, id, want);
     });
   return (
     <span className="inline-flex items-center gap-1.5">

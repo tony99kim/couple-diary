@@ -166,17 +166,20 @@ export async function addComment(formData: FormData) {
 }
 
 /** 내 댓글 고치기. 상대에게 알림은 다시 보내지 않아요. */
-export async function updateComment(formData: FormData) {
+export async function updateComment(formData: FormData): Promise<{ gone?: boolean }> {
   const { user, supabase } = await getPeople();
   const content = text(formData, "content", MAX.comment);
-  if (!content) return;
-  const { error } = await supabase
+  if (!content) return {};
+  const { data, error } = await supabase
     .from("comments")
     .update({ content, edited_at: new Date().toISOString() })
     .eq("id", text(formData, "id"))
-    .eq("author_id", user.id);
+    .eq("author_id", user.id)
+    .select("id");
   if (error) throw new Error("댓글을 고치지 못했어요.");
   revalidatePath(`/diary/${text(formData, "diary_id")}`);
+  // 다른 기기에서 먼저 지웠으면 "저장됨"처럼 보이지 않게 알려 줘요
+  return data?.length ? {} : { gone: true };
 }
 
 export async function deleteComment(formData: FormData) {
@@ -390,11 +393,11 @@ export async function deleteWishes(ids: string[]) {
 }
 
 /** 이름·링크·메모 고치기 */
-export async function updateWish(formData: FormData) {
+export async function updateWish(formData: FormData): Promise<{ gone?: boolean }> {
   const { supabase } = await getPeople();
   const id = text(formData, "id");
   const title = text(formData, "title", MAX.title);
-  if (!id || !title) return;
+  if (!id || !title) return {};
   // 고친 칸만 저장해요. 그동안 상대가 다른 칸을 고쳤으면 그건 그대로 남아요.
   const changed = (key: string, max: number) => {
     const base = formData.get(`base_${key}`);
@@ -404,12 +407,14 @@ export async function updateWish(formData: FormData) {
   if (changed("title", MAX.title)) patch.title = title;
   if (changed("url", 2000)) patch.url = normalizeUrl(text(formData, "url", 2000));
   if (changed("memo", MAX.memo)) patch.memo = text(formData, "memo", MAX.memo) || null;
-  if (Object.keys(patch).length) {
-    const { error } = await supabase.from("wishes").update(patch).eq("id", id);
-    if (error) throw new Error("고치지 못했어요.");
-  }
+  // 상대가 그사이 위시를 지웠으면 고친 게 어디에도 저장되지 않으니 알려 줘요
+  const { data, error } = Object.keys(patch).length
+    ? await supabase.from("wishes").update(patch).eq("id", id).select("id")
+    : await supabase.from("wishes").select("id").eq("id", id);
+  if (error) throw new Error("고치지 못했어요.");
   revalidatePath("/wish");
   revalidatePath(`/wish/${id}`);
+  return data?.length ? {} : { gone: true };
 }
 
 /** 다녀온 기록을 "아직 안 가봤어요"로 되돌리기 (사진·후기는 남겨 둬요) */
@@ -492,7 +497,8 @@ export async function sendTestPush() {
 }
 
 // ── 하트 반응 ─────────────────────────────────────
-export async function toggleReaction(type: "diary" | "prayer", targetId: string) {
+/** want: 누른 뒤 바라는 상태 (true = 하트 켜기). 예전 화면에서 눌러도 반대로 바뀌지 않게 해요. */
+export async function toggleReaction(type: "diary" | "prayer", targetId: string, want?: boolean) {
   const { user, me, partner, supabase } = await getPeople();
   const { data: existing } = await supabase
     .from("reactions")
@@ -501,9 +507,10 @@ export async function toggleReaction(type: "diary" | "prayer", targetId: string)
     .eq("target_id", targetId)
     .eq("user_id", user.id)
     .maybeSingle();
-  if (existing) {
+  const on = want ?? !existing;
+  if (existing && !on) {
     await supabase.from("reactions").delete().eq("id", existing.id);
-  } else {
+  } else if (!existing && on) {
     await supabase.from("reactions").insert({ target_type: type, target_id: targetId });
     notifyPartner(
       partner?.id,
@@ -545,9 +552,24 @@ export async function saveAnswer(formData: FormData) {
 // ── 데이트 기록 (위시 → 다녀왔어요) ─────────────────────
 export type VisitBase = { visited_on: string | null; review: string | null; photos: string[] };
 
-export async function recordVisit(input: { id: string; visited_on: string; review: string; photos: string[]; base?: VisitBase }) {
-  const { supabase } = await getPeople();
+export async function recordVisit(input: {
+  id: string;
+  visited_on: string;
+  review: string;
+  photos: string[];
+  base?: VisitBase;
+}): Promise<{ gone?: boolean }> {
+  const { user, supabase } = await getPeople();
   const { data: prev } = await supabase.from("wishes").select("photos, kind, visited_on, review").eq("id", input.id).maybeSingle();
+  if (!prev) {
+    // 그사이 상대가 이 위시를 지웠어요. 방금 올린 내 사진이 저장소에 주인 없이 남지 않게 정리해요.
+    const base = new Set(input.base?.photos ?? []);
+    await removePhotos(
+      supabase,
+      input.photos.filter((p) => typeof p === "string" && p.startsWith(`${user.id}/`) && !base.has(p)),
+    );
+    return { gone: true };
+  }
   const visited = /^\d{4}-\d{2}-\d{2}$/.test(input.visited_on) && !Number.isNaN(Date.parse(input.visited_on)) ? input.visited_on : todayKST();
   const review = input.review.trim().slice(0, MAX.review) || null;
   const mine = input.photos.filter((p) => typeof p === "string");
@@ -566,7 +588,7 @@ export async function recordVisit(input: { id: string; visited_on: string; revie
     if (review === (input.base.review?.trim() || null)) finalReview = prev?.review ?? null;
     if (prev?.visited_on && input.base.visited_on && visited === input.base.visited_on) finalDate = prev.visited_on;
   }
-  const { error } = await supabase
+  const { data: saved, error } = await supabase
     .from("wishes")
     .update({
       done: true,
@@ -575,8 +597,15 @@ export async function recordVisit(input: { id: string; visited_on: string; revie
       review: finalReview,
       photos,
     })
-    .eq("id", input.id);
+    .eq("id", input.id)
+    .select("id");
   if (error) throw new Error("저장하지 못했어요.");
+  if (!saved?.length) {
+    // 읽은 직후 지워졌어요: 내가 새로 올린 사진만 정리
+    const had = new Set(now);
+    await removePhotos(supabase, mine.filter((p) => p.startsWith(`${user.id}/`) && !had.has(p)));
+    return { gone: true };
+  }
   // 빠진 사진만 저장소에서 지워요. 내가 새로 올렸다가 6장이 넘어 못 들어간 사진도 정리해요.
   await cleanupRemovedPhotos(supabase, [...now, ...mine], photos);
   revalidatePath("/wish");

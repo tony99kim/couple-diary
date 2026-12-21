@@ -28,11 +28,12 @@ export function VisitForm({ id, kind, today, initial }: Props) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const run = (fn: () => Promise<void>) =>
+  const run = (fn: () => Promise<{ gone?: boolean } | void>) =>
     start(async () => {
       try {
         setError(null);
-        await fn();
+        const res = await fn();
+        if (res && res.gone) setError("그사이 이 위시가 지워져서 저장하지 못했어요.");
       } catch (e) {
         unstable_rethrow(e);
         setError("저장하지 못했어요. 다시 시도해 주세요.");
