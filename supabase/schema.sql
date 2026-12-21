@@ -97,6 +97,7 @@ create table if not exists public.wishes (
   done_at timestamptz,
   created_at timestamptz not null default now()
 );
+-- 위시 개선 칸(동네·♥·가격대·별점·또 가고 싶어요)과 몰래 찜 표는 migrations/2026-12-22-wish-plus.sql
 create index if not exists wishes_kind_idx on public.wishes (kind, done, created_at desc);
 
 -- ── 푸시 알림 구독 ─────────────────────────────────────

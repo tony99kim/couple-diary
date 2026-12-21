@@ -9,7 +9,7 @@ import { todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { removePhotos } from "@/lib/photos";
 import { careWords, findReact, isStale, level, moodVersion, needActive, parseNeeds, REACTS } from "@/lib/mood";
-import { WISH_KINDS, isWishKind, normalizeUrl } from "@/lib/wish";
+import { AREA_MAX, WISH_KINDS, isPrice, isWishKind, normalizeUrl } from "@/lib/wish";
 import { daysTogether } from "@/lib/together";
 
 /** 폼 값 꺼내기. 실수로 아주 긴 글을 붙여넣어도 앱이 무거워지지 않게 길이를 잘라요. */
@@ -353,7 +353,15 @@ export async function addWish(formData: FormData) {
   const title = text(formData, "title", MAX.title);
   if (!title || !isWishKind(kind)) return;
   const url = normalizeUrl(text(formData, "url", 2000));
-  const { error } = await supabase.from("wishes").insert({ kind, title, url, memo: text(formData, "memo", MAX.memo) || null });
+  const price = Number(formData.get("price"));
+  const { error } = await supabase.from("wishes").insert({
+    kind,
+    title,
+    url,
+    memo: text(formData, "memo", MAX.memo) || null,
+    area: kind === "place" || kind === "food" ? text(formData, "area", AREA_MAX) || null : null,
+    price: kind === "gift" && isPrice(price) ? price : null,
+  });
   if (error) throw new Error("위시를 추가하지 못했어요.");
 
   const k = WISH_KINDS[kind];
@@ -404,10 +412,16 @@ export async function updateWish(formData: FormData): Promise<{ gone?: boolean }
     const base = formData.get(`base_${key}`);
     return typeof base !== "string" || text(formData, key, max) !== base.trim().slice(0, max);
   };
-  const patch: { title?: string; url?: string | null; memo?: string | null } = {};
+  const patch: { title?: string; url?: string | null; memo?: string | null; area?: string | null; price?: number | null } = {};
   if (changed("title", MAX.title)) patch.title = title;
   if (changed("url", 2000)) patch.url = normalizeUrl(text(formData, "url", 2000));
   if (changed("memo", MAX.memo)) patch.memo = text(formData, "memo", MAX.memo) || null;
+  // 동네·가격대는 그 칸이 있는 종류에서만 보내요
+  if (formData.has("area") && changed("area", AREA_MAX)) patch.area = text(formData, "area", AREA_MAX) || null;
+  if (formData.has("price") && changed("price", 2)) {
+    const price = Number(formData.get("price"));
+    patch.price = isPrice(price) ? price : null;
+  }
   // 상대가 그사이 위시를 지웠으면 고친 게 어디에도 저장되지 않으니 알려 줘요
   const { data, error } = Object.keys(patch).length
     ? await supabase.from("wishes").update(patch).eq("id", id).select("id")
@@ -426,6 +440,122 @@ export async function unvisitWish(formData: FormData) {
   if (error) throw new Error("되돌리지 못했어요.");
   revalidatePath("/wish");
   revalidatePath(`/wish/${id}`);
+}
+
+/** "나도 가고 싶어 ♥": 상대가 넣은 곳·음식에만 눌러요. want는 바꿀 값이라 예전 화면에서 눌러도 누른 대로 돼요. */
+export async function likeWish(id: string, want: boolean): Promise<{ gone?: boolean }> {
+  const { user, me, partner, supabase } = await getPeople();
+  if (typeof id !== "string" || !id) return {};
+  let q = supabase
+    .from("wishes")
+    .update({ liked_at: want ? new Date().toISOString() : null })
+    .eq("id", id)
+    .neq("author_id", user.id)
+    .in("kind", ["place", "food"]);
+  q = want ? q.is("liked_at", null) : q.not("liked_at", "is", null);
+  const { data, error } = await q.select("title, kind");
+  if (error) throw new Error("저장하지 못했어요.");
+  if (want && data?.length) {
+    const w = data[0];
+    const k = isWishKind(w.kind) ? WISH_KINDS[w.kind] : WISH_KINDS.place;
+    notifyPartner(partner?.id, `♥ ${displayName(me)}도 ${w.kind === "food" ? "먹고 싶대요" : "가고 싶대요"}`, `${k.emoji} ${w.title}`, `/wish/${id}`, `wish-like-${id}`);
+  }
+  if (!data?.length) {
+    const { data: still } = await supabase.from("wishes").select("id").eq("id", id);
+    if (!still?.length) return { gone: true };
+  }
+  revalidatePath("/wish");
+  revalidatePath(`/wish/${id}`);
+  return {};
+}
+
+/** 상대의 받고 싶은 선물을 "내가 준비할게"로 몰래 찜해요. 찜한 사람에게만 보여요 (알림도 안 가요). */
+export async function reserveGift(id: string, want: boolean): Promise<{ gone?: boolean }> {
+  const { user, supabase } = await getPeople();
+  if (typeof id !== "string" || !id) return {};
+  const { data: w } = await supabase.from("wishes").select("author_id, kind").eq("id", id).maybeSingle();
+  if (!w) return { gone: true };
+  if (w.kind !== "gift" || w.author_id === user.id) return {};
+  const { error } = want
+    ? await supabase.from("gift_reservations").upsert({ wish_id: id, user_id: user.id }, { onConflict: "wish_id,user_id", ignoreDuplicates: true })
+    : await supabase.from("gift_reservations").delete().eq("wish_id", id).eq("user_id", user.id);
+  if (error) throw new Error("저장하지 못했어요.");
+  revalidatePath("/wish");
+  revalidatePath(`/wish/${id}`);
+  return {};
+}
+
+/**
+ * 지도·인스타 링크에서 가게 이름을 찾아요 (이름 칸이 비어 있을 때 채워 주기용).
+ * 아무 주소나 서버가 열지 않게 아는 사이트만, 4초 안에, 앞부분만 읽어요. 못 찾으면 빈 값이에요.
+ */
+export async function linkTitle(raw: string): Promise<string> {
+  await getPeople();
+  const allowed = /(^|\.)(naver\.me|naver\.com|kko\.to|kakao\.com|instagram\.com|youtube\.com|youtu\.be)$/i;
+  let url: URL;
+  try {
+    url = new URL(String(raw ?? "").trim().slice(0, 2000));
+  } catch {
+    return "";
+  }
+  const deadline = AbortSignal.timeout(4000);
+  const get = async (u: URL) =>
+    fetch(u, { redirect: "manual", signal: deadline, headers: { "user-agent": "Mozilla/5.0 (Linux; Android 14) Mobile", "accept-language": "ko" } });
+  try {
+    let res: Response | null = null;
+    for (let i = 0; i < 5; i++) {
+      if (!/^https?:$/.test(url.protocol) || !allowed.test(url.hostname)) return "";
+      // 네이버 지도 장소 주소는 화면이 비어 있어서, 같은 장소의 모바일 페이지에서 이름을 읽어요
+      const place = url.hostname.endsWith("map.naver.com") && url.pathname.match(/place\/(\d+)/);
+      if (place) url = new URL(`https://m.place.naver.com/place/${place[1]}/home`);
+      res = await get(url);
+      const next = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
+      if (!next) break;
+      url = new URL(next, url);
+      res = null;
+    }
+    if (!res?.ok) return "";
+    const html = (await readSome(res, 300_000)).replace(/\s+/g, " ");
+    const pick = (re: RegExp) => html.match(re)?.[1]?.trim() ?? "";
+    let title =
+      pick(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i) ||
+      pick(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i) ||
+      pick(/<title[^>]*>([^<]+)<\/title>/i);
+    title = decodeEntities(title)
+      .replace(/\s*[:|\-–]\s*(네이버( 지도| 플레이스)?|카카오맵|Kakao ?Map|YouTube)\s*$/i, "")
+      .replace(/ on Instagram.*$/i, "")
+      .trim();
+    if (/^(네이버 ?지도|카카오맵|instagram|login|로그인)/i.test(title)) return "";
+    return title.slice(0, 100);
+  } catch {
+    return "";
+  }
+}
+
+async function readSome(res: Response, max: number) {
+  const reader = res.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (size < max) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    size += value.length;
+  }
+  reader.cancel().catch(() => {});
+  return new TextDecoder().decode(Buffer.concat(chunks));
+}
+
+function decodeEntities(s: string) {
+  return s
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
 }
 
 // ── 설정 ──────────────────────────────────────────
@@ -551,17 +681,19 @@ export async function saveAnswer(formData: FormData) {
 }
 
 // ── 데이트 기록 (위시 → 다녀왔어요) ─────────────────────
-export type VisitBase = { visited_on: string | null; review: string | null; photos: string[] };
+export type VisitBase = { visited_on: string | null; review: string | null; photos: string[]; rating?: number | null; again?: boolean };
 
 export async function recordVisit(input: {
   id: string;
   visited_on: string;
   review: string;
   photos: string[];
+  rating?: number | null;
+  again?: boolean;
   base?: VisitBase;
 }): Promise<{ gone?: boolean }> {
   const { user, supabase } = await getPeople();
-  const { data: prev } = await supabase.from("wishes").select("photos, kind, visited_on, review").eq("id", input.id).maybeSingle();
+  const { data: prev } = await supabase.from("wishes").select("photos, kind, visited_on, review, rating, again").eq("id", input.id).maybeSingle();
   if (!prev) {
     // 그사이 상대가 이 위시를 지웠어요. 방금 올린 내 사진이 저장소에 주인 없이 남지 않게 정리해요.
     const base = new Set(input.base?.photos ?? []);
@@ -589,6 +721,11 @@ export async function recordVisit(input: {
     if (review === (input.base.review?.trim() || null)) finalReview = prev?.review ?? null;
     if (prev?.visited_on && input.base.visited_on && visited === input.base.visited_on) finalDate = prev.visited_on;
   }
+  // 별점·또 가고 싶어요도 내가 바꾼 것만 반영해요
+  const rating = typeof input.rating === "number" && Number.isInteger(input.rating) && input.rating >= 1 && input.rating <= 5 ? input.rating : null;
+  const again = input.again === true;
+  const finalRating = input.base && rating === (input.base.rating ?? null) ? (prev.rating ?? null) : rating;
+  const finalAgain = input.base && again === (input.base.again ?? false) ? (prev.again ?? false) : again;
   const { data: saved, error } = await supabase
     .from("wishes")
     .update({
@@ -597,6 +734,8 @@ export async function recordVisit(input: {
       visited_on: finalDate,
       review: finalReview,
       photos,
+      rating: finalRating,
+      again: finalAgain,
     })
     .eq("id", input.id)
     .select("id");

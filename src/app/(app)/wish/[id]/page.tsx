@@ -4,7 +4,8 @@ import { getPeople, displayName } from "@/lib/data";
 import { josa } from "@/lib/josa";
 import { todayKST } from "@/lib/time";
 import { linkLabel } from "@/lib/link-label";
-import { isWishKind, WISH_KINDS } from "@/lib/wish";
+import { isPrice, isWishKind, WISH_KINDS } from "@/lib/wish";
+import { LikeCard, ReserveCard } from "@/components/wish-toggles";
 import { deleteWish, toggleWish } from "@/app/actions";
 import { VisitForm } from "@/components/visit-form";
 import { WishInfo } from "@/components/wish-info";
@@ -26,10 +27,14 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
   const { user, partner, supabase } = await getPeople();
   const { data: w } = await supabase
     .from("wishes")
-    .select("id, kind, author_id, title, url, memo, done, visited_on, review, photos")
+    .select("id, kind, author_id, title, url, memo, done, visited_on, review, photos, area, liked_at, price, rating, again")
     .eq("id", id)
     .maybeSingle();
   if (!w) notFound();
+  const { data: reservation } =
+    w.kind === "gift" && w.author_id !== user.id
+      ? await supabase.from("gift_reservations").select("wish_id").eq("wish_id", w.id).maybeSingle()
+      : { data: null };
   const mine = w.author_id === user.id;
   const by = partner ? `${mine ? "내가" : josa(displayName(partner), "이/가")} 추가했어요` : null;
 
@@ -44,7 +49,27 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
         urlLabel={w.url ? linkLabel(w.url) : null}
         memo={w.memo}
         by={by}
+        area={w.area}
+        price={isPrice(w.price) ? w.price : null}
       />
+
+      {(w.kind === "place" || w.kind === "food") && !w.done && (mine ? w.liked_at : partner) && (
+        mine ? (
+          <Card className="text-sm font-semibold text-brand-600">♥ {josa(displayName(partner), "이/가")} {w.kind === "food" ? "먹고" : "가고"} 싶대요</Card>
+        ) : (
+          <LikeCard
+            key={String(!!w.liked_at)}
+            id={w.id}
+            liked={!!w.liked_at}
+            food={w.kind === "food"}
+            byText={`${josa(displayName(partner), "이/가")} 넣은 ${w.kind === "food" ? "음식" : "곳"}이에요`}
+          />
+        )
+      )}
+
+      {w.kind === "gift" && !mine && partner && !w.done && (
+        <ReserveCard key={String(!!reservation)} id={w.id} reserved={!!reservation} partnerName={displayName(partner)} />
+      )}
 
       {(w.kind === "place" || w.kind === "food") && (
         <VisitForm
@@ -52,7 +77,7 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
           id={w.id}
           kind={w.kind}
           today={todayKST()}
-          initial={{ done: w.done, visited_on: w.visited_on, review: w.review, photos: w.photos ?? [] }}
+          initial={{ done: w.done, visited_on: w.visited_on, review: w.review, photos: w.photos ?? [], rating: w.rating, again: w.again ?? false }}
         />
       )}
 

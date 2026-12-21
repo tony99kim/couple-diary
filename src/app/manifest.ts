@@ -7,6 +7,12 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "둘만의 교환일기",
     start_url: "/",
     display: "standalone",
+    // 안드로이드: 인스타·지도 앱의 "공유" 목록에 이 앱이 떠서 바로 위시에 담을 수 있어요
+    share_target: {
+      action: "/wish/share",
+      method: "GET",
+      params: { title: "title", text: "text", url: "url" },
+    },
     background_color: "#fff6f3",
     theme_color: "#fff6f3",
     icons: [

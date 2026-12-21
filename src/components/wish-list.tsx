@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronRight, ExternalLink, MapPin, Trash2 } from "lucide-react";
-import { deleteWishes } from "@/app/actions";
-import { cx } from "@/components/ui";
+import { Check, ChevronRight, Dices, ExternalLink, Heart, MapPin, Search, Trash2, X } from "lucide-react";
+import { deleteWishes, likeWish } from "@/app/actions";
+import { Stars } from "@/components/stars";
+import { cx, inputClass } from "@/components/ui";
 
 export type WishItem = {
   id: string;
@@ -15,15 +16,70 @@ export type WishItem = {
   done: boolean;
   by: string | null;
   visited: string | null;
+  mine: boolean;
+  area: string | null;
+  /** 둘 다 원해요 (추가 안 한 사람이 ♥를 눌렀어요) */
+  liked: boolean;
+  price: string | null;
+  rating: number | null;
+  /** 내가 몰래 찜한 선물 (나에게만 보여요) */
+  reserved: boolean;
 };
 
 type Group = { title: string; items: WishItem[]; hideEmpty?: boolean };
 
+const randomIndex = (n: number) => Math.floor(Math.random() * n);
+
+/** "또 가고 싶어요" 묶음에 있는 항목인지 */
+const g_again = (w: WishItem, groups: Group[]) => groups.some((g) => g.title.startsWith("🔁") && g.items.includes(w));
+
 /**
  * 위시 목록: 왼쪽 네모로 골라서 한꺼번에 지우고, 칸을 누르면 자세히 보기로 가요.
  */
-export function WishList({ groups, kind }: { groups: Group[]; kind: string }) {
+export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind: string; partnerName: string | null }) {
   const router = useRouter();
+  const located = kind === "place" || kind === "food";
+  const [query, setQuery] = useState("");
+  const [area, setArea] = useState<string | null>(null);
+  const [pick, setPick] = useState<WishItem | null>(null);
+  // ♥를 누르자마자 보이게 (서버 값이 오면 그걸로 바뀌어요)
+  const [likeOverride, setLikeOverride] = useState<Record<string, boolean>>({});
+  const [, startLike] = useTransition();
+
+  const all = groups.flatMap((g) => g.items);
+  const areas = useMemo(() => {
+    const seen = new Map<string, number>();
+    for (const g of groups) for (const w of g.items) if (w.area) seen.set(w.area, (seen.get(w.area) ?? 0) + 1);
+    return [...seen.entries()].sort((a, b) => b[1] - a[1]).map(([a]) => a);
+  }, [groups]);
+  const activeArea = area && areas.includes(area) ? area : null;
+  const q = query.trim().toLowerCase();
+  const shown = (w: WishItem) =>
+    (!activeArea || w.area === activeArea) &&
+    (!q || [w.title, w.memo, w.area].some((t) => t?.toLowerCase().includes(q)));
+  const visibleGroups = groups.map((g) => ({ ...g, items: g.items.filter(shown) }));
+  const filtering = !!q || !!activeArea;
+
+  const isLiked = (w: WishItem) => likeOverride[w.id] ?? w.liked;
+  const toggleLike = (w: WishItem) => {
+    const want = !isLiked(w);
+    setLikeOverride((o) => ({ ...o, [w.id]: want }));
+    startLike(async () => {
+      try {
+        await likeWish(w.id, want);
+      } catch {
+        setLikeOverride((o) => ({ ...o, [w.id]: !want }));
+        setError("저장하지 못했어요. 다시 시도해 주세요.");
+      }
+    });
+  };
+
+  // 뽑기 후보: 아직 안 가본 곳 + 또 가고 싶은 곳 (동네·검색 거른 대로)
+  const candidates = visibleGroups.flatMap((g) => g.items).filter((w) => !w.done || g_again(w, groups));
+  const draw = () => {
+    const pool = candidates.length > 1 && pick ? candidates.filter((w) => w.id !== pick.id) : candidates;
+    setPick(pool[randomIndex(pool.length)] ?? null);
+  };
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [armed, setArmed] = useState(false);
   const [pending, start] = useTransition();
@@ -45,7 +101,7 @@ export function WishList({ groups, kind }: { groups: Group[]; kind: string }) {
     });
   };
 
-  const allIds = groups.flatMap((g) => g.items.map((w) => w.id));
+  const allIds = visibleGroups.flatMap((g) => g.items.map((w) => w.id));
   const allOn = allIds.length > 0 && allIds.every((id) => selected.has(id));
 
   const remove = () => {
@@ -64,8 +120,85 @@ export function WishList({ groups, kind }: { groups: Group[]; kind: string }) {
 
   return (
     <>
-      {groups.map((g, i) =>
-        g.items.length === 0 && g.hideEmpty ? null : (
+      {(all.length > 5 || areas.length > 0 || located) && (
+        <div className="flex flex-col gap-2.5">
+          {all.length > 5 && (
+            <label className="relative block">
+              <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-stone-400" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="이름·메모·동네로 찾기"
+                className={cx(inputClass, "pl-10")}
+              />
+            </label>
+          )}
+          {areas.length > 0 && (
+            <div className="-mx-5 overflow-x-auto px-5 [scrollbar-width:none]">
+              <div className="flex w-max gap-1.5">
+                {[null, ...areas].map((a) => (
+                  <button
+                    key={a ?? "all"}
+                    type="button"
+                    onClick={() => setArea(a)}
+                    className={cx(
+                      "whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition",
+                      activeArea === a ? "bg-brand-500 text-onbrand" : "bg-white/80 text-stone-500 ring-1 ring-brand-100",
+                    )}
+                  >
+                    {a ? `📍 ${a}` : "모든 동네"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {located && candidates.length > 0 && !pick && (
+            <button
+              type="button"
+              onClick={draw}
+              className="flex items-center justify-center gap-2 rounded-[28px] bg-gradient-to-r from-brand-50 to-amber-50 py-3.5 text-sm font-bold text-brand-600 ring-1 ring-brand-100 active:scale-[0.99]"
+            >
+              <Dices className="size-5" /> {kind === "food" ? "오늘 뭐 먹지?" : "오늘 어디 가지?"}
+              {activeArea && <span className="font-semibold text-stone-400">({activeArea})</span>}
+            </button>
+          )}
+          {pick && (
+            <div className="relative flex flex-col items-center gap-2 rounded-[28px] bg-white/95 px-5 pb-5 pt-6 text-center shadow-soft ring-2 ring-brand-200">
+              <button
+                type="button"
+                aria-label="닫기"
+                onClick={() => setPick(null)}
+                className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-full bg-stone-100 text-stone-500"
+              >
+                <X className="size-4" strokeWidth={2.5} />
+              </button>
+              <p className="text-sm font-semibold text-brand-500">🎲 오늘은 여기 어때요?</p>
+              <p className="break-keep text-xl font-extrabold text-stone-900">{pick.title}</p>
+              {(pick.area || pick.memo) && <p className="text-sm text-stone-500">{[pick.area && `📍 ${pick.area}`, pick.memo].filter(Boolean).join(" · ")}</p>}
+              <div className="mt-2 flex w-full gap-2">
+                <button type="button" onClick={draw} className="flex-1 whitespace-nowrap rounded-full bg-brand-50 py-2.5 text-sm font-semibold text-brand-600 active:scale-[0.97]">
+                  다시 뽑기
+                </button>
+                <button
+                  type="button"
+                  onClick={() => router.push(`/wish/${pick.id}`)}
+                  className="flex-1 whitespace-nowrap rounded-full bg-brand-500 py-2.5 text-sm font-bold text-onbrand active:scale-[0.97]"
+                >
+                  자세히 보기
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {filtering && visibleGroups.every((g) => g.items.length === 0) && (
+        <p className="px-1 py-6 text-center text-sm text-stone-400">찾는 항목이 없어요</p>
+      )}
+
+      {visibleGroups.map((g, i) =>
+        (filtering || g.hideEmpty) && g.items.length === 0 ? null : (
           <section key={i} className="flex flex-col gap-2.5">
             {g.title && <h2 className="px-1 text-sm font-bold text-stone-500">{g.title}</h2>}
             {g.items.length === 0 && <p className="px-1 text-sm text-stone-400">아직 없어요</p>}
@@ -118,11 +251,40 @@ export function WishList({ groups, kind }: { groups: Group[]; kind: string }) {
                         <span className="truncate">{w.urlLabel}</span>
                       </a>
                     )}
+                    {(w.area || isLiked(w) || w.price || w.rating || w.reserved) && (
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        {w.area && <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-semibold text-stone-500">📍 {w.area}</span>}
+                        {isLiked(w) && (
+                          <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-semibold text-brand-600">
+                            ♥ 둘 다 {kind === "food" ? "먹고" : "가고"} 싶어요
+                          </span>
+                        )}
+                        {w.price && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-600">💸 {w.price}</span>}
+                        {w.reserved && <span className="rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-onink">🤫 내가 준비 중</span>}
+                        {w.rating ? <Stars value={w.rating} className="text-xs" /> : null}
+                      </div>
+                    )}
                     {(w.by || w.visited) && (
                       <p className="mt-1.5 text-[11px] text-stone-400">{[w.visited, w.by].filter(Boolean).join(" · ")}</p>
                     )}
                   </div>
-                  <ChevronRight className="mt-0.5 size-5 shrink-0 text-stone-300" aria-hidden />
+                  {located && !w.mine && !w.done && partnerName ? (
+                    <button
+                      type="button"
+                      aria-pressed={isLiked(w)}
+                      aria-label={isLiked(w) ? "나도 가고 싶어 취소" : "나도 가고 싶어"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleLike(w);
+                      }}
+                      className="-m-2 flex flex-col items-center gap-0.5 p-2 active:scale-90"
+                    >
+                      <Heart className={cx("size-6 transition", isLiked(w) ? "fill-brand-500 text-brand-500" : "text-brand-200")} />
+                      <span className="whitespace-nowrap text-[10px] font-semibold text-stone-400">나도</span>
+                    </button>
+                  ) : (
+                    <ChevronRight className="mt-0.5 size-5 shrink-0 text-stone-300" aria-hidden />
+                  )}
                 </div>
               );
             })}

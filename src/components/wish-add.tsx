@@ -1,23 +1,38 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { Plus, X } from "lucide-react";
-import { addWish } from "@/app/actions";
+import { ClipboardPaste, Plus, X } from "lucide-react";
+import { addWish, linkTitle } from "@/app/actions";
 import { SubmitButton } from "@/components/submit-button";
+import { PRICES, WISH_KINDS, parseShared, type WishKind } from "@/lib/wish";
 import { cx, inputClass } from "@/components/ui";
 
-type Props = { kind: string; label: string; emoji: string; placeholder: string };
+type Props = {
+  kind: WishKind;
+  /** 다른 앱에서 공유받은 이름·링크 (공유 화면에서 써요) */
+  initial?: { title: string; url: string };
+  /** 처음부터 펼쳐 두기 */
+  defaultOpen?: boolean;
+  onAdded?: () => void;
+};
 
 /**
  * 위시 추가 창: 누르면 스르륵 펼쳐지고, 오른쪽 위 X나 제목 줄로 접어요.
  * 추가하면 칸을 비우고 저절로 접혀요.
+ * 링크를 붙여넣으면 이름이 비어 있을 때 가게 이름을 찾아 채워 줘요.
  */
-export function WishAdd({ kind, label, emoji, placeholder }: Props) {
-  const [open, setOpen] = useState(false);
+export function WishAdd({ kind, initial, defaultOpen = false, onAdded }: Props) {
+  const { label, emoji, placeholder } = WISH_KINDS[kind];
+  const [open, setOpen] = useState(defaultOpen);
   const [error, setError] = useState<string | null>(null);
+  const [finding, setFinding] = useState(false);
+  const [price, setPrice] = useState<number | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const title = useRef<HTMLInputElement>(null);
+  const url = useRef<HTMLInputElement>(null);
+  const lookup = useRef(0);
+  const located = kind === "place" || kind === "food";
 
   const show = () => {
     // 펼친 뒤 같은 탭(누름) 안에서 바로 focus해야 휴대폰 키보드가 올라와요
@@ -32,6 +47,44 @@ export function WishAdd({ kind, label, emoji, placeholder }: Props) {
     setError(null);
     (document.activeElement as HTMLElement | null)?.blur();
   };
+
+  /** 붙여넣은 글에서 링크·이름을 채우고, 이름이 없으면 링크에서 찾아봐요 */
+  const fill = (raw: string) => {
+    const got = parseShared(raw);
+    if (!got.url) return false;
+    if (got.url && url.current) url.current.value = got.url;
+    if (title.current && !title.current.value.trim() && got.title) title.current.value = got.title;
+    if (got.url && title.current && !title.current.value.trim()) findTitle(got.url);
+    return true;
+  };
+
+  const findTitle = (link: string) => {
+    const n = ++lookup.current;
+    setFinding(true);
+    linkTitle(link)
+      .then((t) => {
+        if (n !== lookup.current) return;
+        if (t && title.current && !title.current.value.trim()) title.current.value = t;
+      })
+      .catch(() => {})
+      .finally(() => n === lookup.current && setFinding(false));
+  };
+
+  const paste = async () => {
+    setError(null);
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!fill(text)) setError("복사한 링크가 없어요.");
+    } catch {
+      setError("붙여넣기를 허용해 주세요. 링크 칸을 길게 눌러 붙여넣어도 돼요.");
+    }
+  };
+
+  // 공유받은 링크인데 이름을 못 받았으면 찾아봐요
+  useEffect(() => {
+    if (initial?.url && !initial.title) findTitle(initial.url);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <section className="rounded-[28px] bg-white/90 shadow-soft ring-1 ring-brand-100/60 transition-[padding] duration-300">
@@ -76,7 +129,9 @@ export function WishAdd({ kind, label, emoji, placeholder }: Props) {
               try {
                 await addWish(fd);
                 form.current?.reset();
+                setPrice(null);
                 hide();
+                onAdded?.();
               } catch {
                 setError("추가하지 못했어요. 다시 시도해 주세요.");
               }
@@ -84,8 +139,65 @@ export function WishAdd({ kind, label, emoji, placeholder }: Props) {
             className="flex flex-col gap-2 px-5 pb-5 pt-3"
           >
             <input type="hidden" name="kind" value={kind} />
-            <input ref={title} name="title" required maxLength={100} placeholder={placeholder} className={inputClass} />
-            <input name="url" maxLength={2000} inputMode="url" autoCapitalize="off" placeholder="인스타·지도 링크 붙여넣기 (선택)" className={inputClass} />
+            <input
+              ref={title}
+              name="title"
+              required
+              maxLength={100}
+              defaultValue={initial?.title}
+              placeholder={finding ? "링크에서 이름 찾는 중…" : placeholder}
+              onInput={() => {
+                // 직접 쓰기 시작하면 찾던 이름으로 덮지 않아요
+                lookup.current++;
+                setFinding(false);
+              }}
+              className={inputClass}
+            />
+            <div className="flex gap-2">
+              <input
+                ref={url}
+                name="url"
+                maxLength={2000}
+                inputMode="url"
+                autoCapitalize="off"
+                defaultValue={initial?.url}
+                placeholder="인스타·지도 링크 (선택)"
+                onPaste={(e) => {
+                  if (fill(e.clipboardData.getData("text"))) e.preventDefault();
+                }}
+                onBlur={(e) => {
+                  const v = e.target.value.trim();
+                  if (v && title.current && !title.current.value.trim()) findTitle(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+                }}
+                className={inputClass}
+              />
+              <button
+                type="button"
+                onClick={paste}
+                className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-2xl bg-brand-50 px-3.5 text-sm font-semibold text-brand-600 active:scale-[0.97]"
+              >
+                <ClipboardPaste className="size-4" /> 붙여넣기
+              </button>
+            </div>
+            {located && <input name="area" maxLength={20} placeholder="동네 (선택) 예: 성수, 연남동" className={inputClass} />}
+            {kind === "gift" && (
+              <div className="flex flex-wrap gap-1.5">
+                <input type="hidden" name="price" value={price ?? ""} />
+                {Object.entries(PRICES).map(([k, v]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setPrice(price === Number(k) ? null : Number(k))}
+                    className={cx(
+                      "whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition",
+                      price === Number(k) ? "bg-brand-500 text-onbrand" : "bg-brand-50 text-stone-500",
+                    )}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+            )}
             <input name="memo" maxLength={500} placeholder="메모 (선택)" className={inputClass} />
             {error && <p className="px-1 text-sm text-brand-600">{error}</p>}
             <SubmitButton size="lg" className="mt-1" pendingText="추가하는 중…">
