@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { recordVisit, unvisitWish } from "@/app/actions";
 import { PhotoPicker } from "@/components/photo-picker";
+import { useUnsavedUploads } from "@/lib/unsaved-uploads";
 import { Button, Card, cx, inputClass } from "@/components/ui";
 
 type Props = {
@@ -23,6 +24,7 @@ export function VisitForm({ id, kind, today, initial }: Props) {
   const [date, setDate] = useState(initial.visited_on ?? today);
   const [review, setReview] = useState(initial.review ?? "");
   const [photos, setPhotos] = useState<string[]>(initial.photos);
+  const uploads = useUnsavedUploads(initial.photos);
   // 화면을 열었을 때 값. 저장할 때 같이 보내서, 그 사이 상대가 바꾼 사진·후기를 지우지 않게 해요.
   const [base] = useState(() => ({ visited_on: initial.visited_on, review: initial.review, photos: initial.photos }));
   const [pending, start] = useTransition();
@@ -74,7 +76,13 @@ export function VisitForm({ id, kind, today, initial }: Props) {
           </Card>
           <Card>
             <p className="mb-2 text-sm font-semibold text-stone-600">사진 (선택)</p>
-            <PhotoPicker value={photos} onChange={setPhotos} />
+            <PhotoPicker
+              value={photos}
+              onChange={(next) => {
+                uploads.track(next);
+                setPhotos(next);
+              }}
+            />
           </Card>
           <Card>
             <p className="mb-2 text-sm font-semibold text-stone-600">한 줄 후기 (선택)</p>
@@ -92,7 +100,20 @@ export function VisitForm({ id, kind, today, initial }: Props) {
       {error && <p className="px-2 text-sm text-brand-600">{error}</p>}
 
       {visited ? (
-        <Button size="lg" disabled={pending} onClick={() => run(() => recordVisit({ id, visited_on: date, review, photos, base }))}>
+        <Button size="lg" disabled={pending} onClick={() =>
+            run(async () => {
+              uploads.start();
+              try {
+                const res = await recordVisit({ id, visited_on: date, review, photos, base });
+                // 지워진 위시였으면 서버가 사진을 이미 정리했어요
+                uploads.done(true);
+                return res;
+              } catch (e) {
+                uploads.done(false);
+                throw e;
+              }
+            })
+          }>
           {pending ? "저장 중…" : `${words.yes} 저장하기`}
         </Button>
       ) : (

@@ -8,6 +8,7 @@ import { MonthNav } from "@/components/month-nav";
 import { GaugePicker, NeedPicker } from "@/components/mood-pickers";
 import { Card, Loading, inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { SafeForm } from "@/components/safe-form";
 
 const PRESETS = ["보고 싶어", "회의 중이라 답장 늦어", "퇴근하고 싶다", "운동 중", "집 가는 중", "곧 잘 거야"];
 
@@ -30,7 +31,7 @@ async function MoodForm({ searchParams }: PageProps<"/mood">) {
   // (예전에 열어 둔 화면에 남아 있던 한마디가 새 한마디를 덮어쓰지 않게)
   const version = moodVersion(me);
   return (
-    <form key={version} action={saveMood} className="flex flex-col gap-5">
+    <SafeForm key={version} action={saveMood} className="flex flex-col gap-5">
       <input type="hidden" name="back" value="1" />
       <input type="hidden" name="base" value={version} />
       <h1 className="text-[26px] font-extrabold tracking-tight text-stone-900">지금 내 마음은?</h1>
@@ -77,7 +78,7 @@ async function MoodForm({ searchParams }: PageProps<"/mood">) {
       <SubmitButton size="lg" pendingText="공유하는 중…">
         마음 공유하기
       </SubmitButton>
-    </form>
+    </SafeForm>
   );
 }
 

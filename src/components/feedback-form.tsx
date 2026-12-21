@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { addFeedback } from "@/app/actions";
 import { PhotoPicker } from "@/components/photo-picker";
+import { useUnsavedUploads } from "@/lib/unsaved-uploads";
 import { Button, Card, cx, inputClass } from "@/components/ui";
 import { FEEDBACK_KIND_LABELS } from "@/lib/feedback";
 
@@ -12,17 +13,21 @@ export function FeedbackForm({ partnerName }: { partnerName: string }) {
   const [kind, setKind] = useState<keyof typeof FEEDBACK_KIND_LABELS>("idea");
   const [content, setContent] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
+  const uploads = useUnsavedUploads([]);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const send = () =>
     start(async () => {
+      uploads.start();
       try {
         await addFeedback({ kind, content, photos });
+        uploads.done(true);
         setContent("");
         setPhotos([]);
         setMsg({ ok: true, text: `보냈어요! ${partnerName}에게 알림이 갔어요 💌` });
       } catch {
+        uploads.done(false);
         setMsg({ ok: false, text: "보내지 못했어요. 다시 시도해 주세요." });
       }
     });
@@ -59,7 +64,14 @@ export function FeedbackForm({ partnerName }: { partnerName: string }) {
       />
       <div>
         <p className="mb-2 px-1 text-xs font-semibold text-stone-500">화면 캡처 (선택, 3장까지)</p>
-        <PhotoPicker value={photos} onChange={setPhotos} max={3} />
+        <PhotoPicker
+          value={photos}
+          onChange={(next) => {
+            uploads.track(next);
+            setPhotos(next);
+          }}
+          max={3}
+        />
       </div>
       {msg && <p className={cx("px-1 text-sm", msg.ok ? "text-stone-500" : "text-brand-600")}>{msg.text}</p>}
       <Button size="lg" disabled={pending || !content.trim()} onClick={send}>
