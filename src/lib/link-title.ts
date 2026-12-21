@@ -25,8 +25,9 @@ export async function findLinkTitle(raw: string, trace?: Trace): Promise<string>
         return "";
       }
       // 네이버 지도 장소 주소는 화면이 비어 있어서, 같은 장소의 모바일 페이지에서 이름을 읽어요
-      const place = url.hostname.endsWith("map.naver.com") && url.pathname.match(/place\/(\d+)/);
-      if (place) url = new URL(`https://m.place.naver.com/place/${place[1]}/home`);
+      // (공유 링크는 map.naver.com/?pinId=123, 웹 주소는 map.naver.com/p/entry/place/123)
+      const place = url.hostname.endsWith("map.naver.com") && (url.pathname.match(/place\/(\d+)/)?.[1] ?? url.searchParams.get("pinId"));
+      if (place && /^\d+$/.test(place)) url = new URL(`https://m.place.naver.com/place/${place}/home`);
       res = await fetch(url, { redirect: "manual", signal: deadline, headers: { "user-agent": UA, "accept-language": "ko-KR,ko;q=0.9" } });
       trace?.push({ url: url.href, status: res.status });
       const next = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
