@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronRight, Dices, ExternalLink, Heart, MapPin, Search, Trash2, X } from "lucide-react";
+import { Check, ChevronRight, ExternalLink, Heart, MapPin, Search, Trash2 } from "lucide-react";
 import { deleteWishes, likeWish } from "@/app/actions";
 import { Stars } from "@/components/stars";
 import { cx, inputClass } from "@/components/ui";
@@ -28,11 +28,6 @@ export type WishItem = {
 
 type Group = { title: string; items: WishItem[]; hideEmpty?: boolean };
 
-const randomIndex = (n: number) => Math.floor(Math.random() * n);
-
-/** "또 가고 싶어요" 묶음에 있는 항목인지 */
-const g_again = (w: WishItem, groups: Group[]) => groups.some((g) => g.title.startsWith("🔁") && g.items.includes(w));
-
 /**
  * 위시 목록: 왼쪽 네모로 골라서 한꺼번에 지우고, 칸을 누르면 자세히 보기로 가요.
  */
@@ -41,7 +36,6 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
   const located = kind === "place" || kind === "food";
   const [query, setQuery] = useState("");
   const [area, setArea] = useState<string | null>(null);
-  const [pick, setPick] = useState<WishItem | null>(null);
   // ♥를 누르자마자 보이게 (서버 값이 오면 그걸로 바뀌어요)
   const [likeOverride, setLikeOverride] = useState<Record<string, boolean>>({});
   const [, startLike] = useTransition();
@@ -74,12 +68,6 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
     });
   };
 
-  // 뽑기 후보: 아직 안 가본 곳 + 또 가고 싶은 곳 (동네·검색 거른 대로)
-  const candidates = visibleGroups.flatMap((g) => g.items).filter((w) => !w.done || g_again(w, groups));
-  const draw = () => {
-    const pool = candidates.length > 1 && pick ? candidates.filter((w) => w.id !== pick.id) : candidates;
-    setPick(pool[randomIndex(pool.length)] ?? null);
-  };
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [armed, setArmed] = useState(false);
   const [pending, start] = useTransition();
@@ -120,7 +108,7 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
 
   return (
     <>
-      {(all.length > 5 || areas.length > 0 || located) && (
+      {(all.length > 5 || areas.length > 0) && (
         <div className="flex flex-col gap-2.5">
           {all.length > 5 && (
             <label className="relative block">
@@ -150,43 +138,6 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
                     {a ? `📍 ${a}` : "모든 동네"}
                   </button>
                 ))}
-              </div>
-            </div>
-          )}
-          {located && candidates.length > 0 && !pick && (
-            <button
-              type="button"
-              onClick={draw}
-              className="flex items-center justify-center gap-2 rounded-[28px] bg-gradient-to-r from-brand-50 to-amber-50 py-3.5 text-sm font-bold text-brand-600 ring-1 ring-brand-100 active:scale-[0.99]"
-            >
-              <Dices className="size-5" /> {kind === "food" ? "오늘 뭐 먹지?" : "오늘 어디 가지?"}
-              {activeArea && <span className="font-semibold text-stone-400">({activeArea})</span>}
-            </button>
-          )}
-          {pick && (
-            <div className="relative flex flex-col items-center gap-2 rounded-[28px] bg-white/95 px-5 pb-5 pt-6 text-center shadow-soft ring-2 ring-brand-200">
-              <button
-                type="button"
-                aria-label="닫기"
-                onClick={() => setPick(null)}
-                className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-full bg-stone-100 text-stone-500"
-              >
-                <X className="size-4" strokeWidth={2.5} />
-              </button>
-              <p className="text-sm font-semibold text-brand-500">🎲 오늘은 여기 어때요?</p>
-              <p className="break-keep text-xl font-extrabold text-stone-900">{pick.title}</p>
-              {(pick.area || pick.memo) && <p className="text-sm text-stone-500">{[pick.area && `📍 ${pick.area}`, pick.memo].filter(Boolean).join(" · ")}</p>}
-              <div className="mt-2 flex w-full gap-2">
-                <button type="button" onClick={draw} className="flex-1 whitespace-nowrap rounded-full bg-brand-50 py-2.5 text-sm font-semibold text-brand-600 active:scale-[0.97]">
-                  다시 뽑기
-                </button>
-                <button
-                  type="button"
-                  onClick={() => router.push(`/wish/${pick.id}`)}
-                  className="flex-1 whitespace-nowrap rounded-full bg-brand-500 py-2.5 text-sm font-bold text-onbrand active:scale-[0.97]"
-                >
-                  자세히 보기
-                </button>
               </div>
             </div>
           )}
