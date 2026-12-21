@@ -69,8 +69,10 @@ create table if not exists public.comments (
   diary_id uuid not null references public.diaries (id) on delete cascade,
   author_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
   content text not null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  edited_at timestamptz
 );
+alter table public.comments add column if not exists edited_at timestamptz;
 create index if not exists comments_diary_idx on public.comments (diary_id, created_at);
 
 -- ── 오늘의 기도 한 줄 (한국 날짜 기준 하루 한 개) ──────────
@@ -144,6 +146,9 @@ create policy "comments insert" on public.comments for insert to authenticated
 drop policy if exists "comments delete own" on public.comments;
 create policy "comments delete own" on public.comments for delete to authenticated
   using (author_id = auth.uid());
+drop policy if exists "comments update own" on public.comments;
+create policy "comments update own" on public.comments for update to authenticated
+  using (author_id = auth.uid()) with check (author_id = auth.uid());
 
 -- 기도: 둘 다 읽고, 자기 것만 쓰기
 drop policy if exists "prayers read" on public.prayers;

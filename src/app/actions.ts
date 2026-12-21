@@ -165,6 +165,20 @@ export async function addComment(formData: FormData) {
   revalidatePath(`/diary/${diaryId}`);
 }
 
+/** 내 댓글 고치기. 상대에게 알림은 다시 보내지 않아요. */
+export async function updateComment(formData: FormData) {
+  const { user, supabase } = await getPeople();
+  const content = text(formData, "content", MAX.comment);
+  if (!content) return;
+  const { error } = await supabase
+    .from("comments")
+    .update({ content, edited_at: new Date().toISOString() })
+    .eq("id", text(formData, "id"))
+    .eq("author_id", user.id);
+  if (error) throw new Error("댓글을 고치지 못했어요.");
+  revalidatePath(`/diary/${text(formData, "diary_id")}`);
+}
+
 export async function deleteComment(formData: FormData) {
   const { supabase } = await getPeople();
   await supabase.from("comments").delete().eq("id", text(formData, "id"));
