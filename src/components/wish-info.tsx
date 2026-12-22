@@ -18,20 +18,24 @@ type Props = {
   by: string | null;
   area: string | null;
   price: PriceTier | null;
+  trip: boolean;
 };
 
 /** 위시 자세히 보기: 이름·링크·메모를 보고, "고치기"로 바로 수정해요 */
-export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by, area, price }: Props) {
+export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by, area, price, trip }: Props) {
   const located = kind === "place" || kind === "food";
+  const tripLabel = kind === "place" ? (trip ? " · ✈️ 여행" : " · 💕 데이트") : "";
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // "고치기"를 누른 순간의 값. 고친 칸만 저장해서, 그 사이 상대가 고친 다른 칸을 되돌리지 않아요.
-  const now = { title, url: url ?? "", memo: memo ?? "", area: area ?? "", price: price ? String(price) : "" };
+  const now = { title, url: url ?? "", memo: memo ?? "", area: area ?? "", price: price ? String(price) : "", trip: String(trip) };
   const [base, setBase] = useState(now);
   const [priceSel, setPriceSel] = useState(now.price);
+  const [tripSel, setTripSel] = useState(now.trip);
   const startEdit = () => {
     setBase(now);
     setPriceSel(now.price);
+    setTripSel(now.trip);
     setEditing(true);
   };
 
@@ -64,6 +68,28 @@ export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by, area
           <input name="url" maxLength={2000} inputMode="url" autoCapitalize="off" defaultValue={base.url} placeholder="인스타·지도 링크 (선택)" className={inputClass} />
           <p className="mt-1 px-1 text-sm font-semibold text-stone-600">메모</p>
           <input name="memo" maxLength={500} defaultValue={base.memo} placeholder="주소, 메뉴, 기간 등 (선택)" className={inputClass} />
+          {kind === "place" && (
+            <>
+              <input type="hidden" name="base_trip" value={base.trip} />
+              <input type="hidden" name="trip" value={tripSel} />
+              <p className="mt-1 px-1 text-sm font-semibold text-stone-600">종류</p>
+              <div className="grid grid-cols-2 gap-1 rounded-full bg-brand-50/70 p-1">
+                {["false", "true"].map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setTripSel(v)}
+                    className={cx(
+                      "whitespace-nowrap rounded-full py-2 text-sm font-semibold transition",
+                      tripSel === v ? "bg-white text-brand-600 shadow-soft" : "text-stone-500",
+                    )}
+                  >
+                    {v === "true" ? "✈️ 여행" : "💕 데이트"}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           {located && (
             <>
               <input type="hidden" name="base_area" value={base.area} />
@@ -111,7 +137,10 @@ export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by, area
     <div className="flex flex-col gap-4">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-brand-500">{label}</p>
+          <p className="text-sm font-medium text-brand-500">
+            {label}
+            {tripLabel}
+          </p>
           <h1 className="break-keep text-[26px] font-extrabold leading-tight tracking-tight text-stone-900">{title}</h1>
         </div>
         <Button size="sm" variant="soft" className="mt-1" onClick={startEdit}>

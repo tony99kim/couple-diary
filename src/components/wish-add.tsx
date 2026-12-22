@@ -28,6 +28,7 @@ export function WishAdd({ kind, initial, defaultOpen = false, onAdded }: Props) 
   const [error, setError] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
   const [price, setPrice] = useState<number | null>(null);
+  const [trip, setTrip] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const title = useRef<HTMLInputElement>(null);
   const url = useRef<HTMLInputElement>(null);
@@ -136,6 +137,7 @@ export function WishAdd({ kind, initial, defaultOpen = false, onAdded }: Props) 
                 await addWish(fd);
                 form.current?.reset();
                 setPrice(null);
+                setTrip(false);
                 hide();
                 onAdded?.();
               } catch {
@@ -189,6 +191,24 @@ export function WishAdd({ kind, initial, defaultOpen = false, onAdded }: Props) 
                 <ClipboardPaste className="size-4" /> 붙여넣기
               </button>
             </div>
+            {kind === "place" && (
+              <div className="grid grid-cols-2 gap-1 rounded-full bg-brand-50/70 p-1">
+                <input type="hidden" name="trip" value={String(trip)} />
+                {[false, true].map((v) => (
+                  <button
+                    key={String(v)}
+                    type="button"
+                    onClick={() => setTrip(v)}
+                    className={cx(
+                      "whitespace-nowrap rounded-full py-2 text-sm font-semibold transition",
+                      trip === v ? "bg-white text-brand-600 shadow-soft" : "text-stone-500",
+                    )}
+                  >
+                    {v ? "✈️ 여행" : "💕 데이트"}
+                  </button>
+                ))}
+              </div>
+            )}
             {located && <input name="area" maxLength={20} placeholder="동네 (선택) 예: 성수, 연남동" className={inputClass} />}
             {kind === "gift" && (
               <div className="flex flex-wrap gap-1.5">

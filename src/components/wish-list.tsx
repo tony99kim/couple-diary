@@ -24,6 +24,8 @@ export type WishItem = {
   rating: number | null;
   /** 내가 몰래 찜한 선물 (나에게만 보여요) */
   reserved: boolean;
+  /** 가고 싶은 곳: 여행이면 true, 데이트면 false */
+  trip: boolean;
 };
 
 type Group = { title: string; items: WishItem[]; hideEmpty?: boolean };
@@ -36,6 +38,7 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
   const located = kind === "place" || kind === "food";
   const [query, setQuery] = useState("");
   const [area, setArea] = useState<string | null>(null);
+  const [scope, setScope] = useState<"all" | "date" | "trip">("all");
   // ♥를 누르자마자 보이게 (서버 값이 오면 그걸로 바뀌어요)
   const [likeOverride, setLikeOverride] = useState<Record<string, boolean>>({});
   const [, startLike] = useTransition();
@@ -49,10 +52,11 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
   const activeArea = area && areas.includes(area) ? area : null;
   const q = query.trim().toLowerCase();
   const shown = (w: WishItem) =>
+    (kind !== "place" || scope === "all" || (scope === "trip") === w.trip) &&
     (!activeArea || w.area === activeArea) &&
     (!q || [w.title, w.memo, w.area].some((t) => t?.toLowerCase().includes(q)));
   const visibleGroups = groups.map((g) => ({ ...g, items: g.items.filter(shown) }));
-  const filtering = !!q || !!activeArea;
+  const filtering = !!q || !!activeArea || (kind === "place" && scope !== "all");
 
   const isLiked = (w: WishItem) => likeOverride[w.id] ?? w.liked;
   const toggleLike = (w: WishItem) => {
@@ -108,8 +112,34 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
 
   return (
     <>
-      {(all.length > 5 || areas.length > 0) && (
+      {(all.length > 5 || areas.length > 0 || kind === "place") && (
         <div className="flex flex-col gap-2.5">
+          {kind === "place" && (
+            <div className="grid grid-cols-3 gap-1 rounded-full bg-brand-50/70 p-1">
+              {(
+                [
+                  ["all", "전체"],
+                  ["date", "💕 데이트"],
+                  ["trip", "✈️ 여행"],
+                ] as const
+              ).map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setScope(v)}
+                  className={cx(
+                    "whitespace-nowrap rounded-full py-2 text-sm font-semibold transition",
+                    scope === v ? "bg-white text-brand-600 shadow-soft" : "text-stone-500",
+                  )}
+                >
+                  {label}
+                  <span className="ml-1 text-xs font-medium text-stone-400">
+                    {v === "all" ? all.length : all.filter((w) => w.trip === (v === "trip")).length}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
           {all.length > 5 && (
             <label className="relative block">
               <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-stone-400" />

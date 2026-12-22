@@ -362,6 +362,7 @@ export async function addWish(formData: FormData) {
     memo: text(formData, "memo", MAX.memo) || null,
     area: kind === "place" || kind === "food" ? text(formData, "area", AREA_MAX) || null : null,
     price: kind === "gift" && isPrice(price) ? price : null,
+    trip: kind === "place" && formData.get("trip") === "true",
   });
   if (error) throw new Error("위시를 추가하지 못했어요.");
 
@@ -413,12 +414,13 @@ export async function updateWish(formData: FormData): Promise<{ gone?: boolean }
     const base = formData.get(`base_${key}`);
     return typeof base !== "string" || text(formData, key, max) !== base.trim().slice(0, max);
   };
-  const patch: { title?: string; url?: string | null; memo?: string | null; area?: string | null; price?: number | null } = {};
+  const patch: { title?: string; url?: string | null; memo?: string | null; area?: string | null; price?: number | null; trip?: boolean } = {};
   if (changed("title", MAX.title)) patch.title = title;
   if (changed("url", 2000)) patch.url = normalizeUrl(text(formData, "url", 2000));
   if (changed("memo", MAX.memo)) patch.memo = text(formData, "memo", MAX.memo) || null;
   // 동네·가격대는 그 칸이 있는 종류에서만 보내요
   if (formData.has("area") && changed("area", AREA_MAX)) patch.area = text(formData, "area", AREA_MAX) || null;
+  if (formData.has("trip") && changed("trip", 5)) patch.trip = formData.get("trip") === "true";
   if (formData.has("price") && changed("price", 2)) {
     const price = Number(formData.get("price"));
     patch.price = isPrice(price) ? price : null;
