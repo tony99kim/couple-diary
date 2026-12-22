@@ -20,7 +20,7 @@ type Props = {
 /**
  * 위시 추가 창: 누르면 스르륵 펼쳐지고, 오른쪽 위 X나 제목 줄로 접어요.
  * 추가하면 칸을 비우고 저절로 접혀요.
- * 링크를 붙여넣으면 이름이 비어 있을 때 가게 이름을 찾아 채워 줘요.
+ * 네이버 지도 링크를 넣으면 이름이 비어 있을 때 가게 이름을 찾아 채워 줘요.
  */
 export function WishAdd({ kind, initial, defaultOpen = false, onAdded }: Props) {
   const { label, emoji, placeholder } = WISH_KINDS[kind];
@@ -28,10 +28,12 @@ export function WishAdd({ kind, initial, defaultOpen = false, onAdded }: Props) 
   const [error, setError] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
   const [price, setPrice] = useState<number | null>(null);
+  const [trip, setTrip] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const title = useRef<HTMLInputElement>(null);
   const url = useRef<HTMLInputElement>(null);
   const lookup = useRef(0);
+  const lastLink = useRef("");
   const located = kind === "place" || kind === "food";
 
   const show = () => {
@@ -54,11 +56,16 @@ export function WishAdd({ kind, initial, defaultOpen = false, onAdded }: Props) 
     if (!got.url) return false;
     if (got.url && url.current) url.current.value = got.url;
     if (title.current && !title.current.value.trim() && got.title) title.current.value = got.title;
-    if (got.url && title.current && !title.current.value.trim()) findTitle(got.url);
+    if (got.url && title.current && !title.current.value.trim()) {
+      lastLink.current = got.url;
+      findTitle(got.url);
+    }
     return true;
   };
 
   const findTitle = (link: string) => {
+    // 이름 찾기는 네이버 지도 링크만 돼요 (인스타는 이름을 알려 주지 않아요)
+    if (!/^https?:\/\/([\w-]+\.)*(naver\.me|naver\.com)\//i.test(link)) return;
     const n = ++lookup.current;
     setFinding(true);
     linkTitle(link)
@@ -130,6 +137,7 @@ export function WishAdd({ kind, initial, defaultOpen = false, onAdded }: Props) 
                 await addWish(fd);
                 form.current?.reset();
                 setPrice(null);
+                setTrip(false);
                 hide();
                 onAdded?.();
               } catch {
@@ -165,9 +173,13 @@ export function WishAdd({ kind, initial, defaultOpen = false, onAdded }: Props) 
                 onPaste={(e) => {
                   if (fill(e.clipboardData.getData("text"))) e.preventDefault();
                 }}
-                onBlur={(e) => {
+                onChange={(e) => {
+                  // 휴대폰 키보드의 클립보드로 넣으면 붙여넣기 이벤트가 안 와서, 바뀔 때도 확인해요
                   const v = e.target.value.trim();
-                  if (v && title.current && !title.current.value.trim()) findTitle(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+                  if (/^https?:\/\/\S+$/i.test(v) && title.current && !title.current.value.trim() && v !== lastLink.current) {
+                    lastLink.current = v;
+                    findTitle(v);
+                  }
                 }}
                 className={inputClass}
               />
@@ -179,6 +191,24 @@ export function WishAdd({ kind, initial, defaultOpen = false, onAdded }: Props) 
                 <ClipboardPaste className="size-4" /> 붙여넣기
               </button>
             </div>
+            {kind === "place" && (
+              <div className="grid grid-cols-2 gap-1 rounded-full bg-brand-50/70 p-1">
+                <input type="hidden" name="trip" value={String(trip)} />
+                {[false, true].map((v) => (
+                  <button
+                    key={String(v)}
+                    type="button"
+                    onClick={() => setTrip(v)}
+                    className={cx(
+                      "whitespace-nowrap rounded-full py-2 text-sm font-semibold transition",
+                      trip === v ? "bg-white text-brand-600 shadow-soft" : "text-stone-500",
+                    )}
+                  >
+                    {v ? "✈️ 여행" : "💕 데이트"}
+                  </button>
+                ))}
+              </div>
+            )}
             {located && <input name="area" maxLength={20} placeholder="동네 (선택) 예: 성수, 연남동" className={inputClass} />}
             {kind === "gift" && (
               <div className="flex flex-wrap gap-1.5">

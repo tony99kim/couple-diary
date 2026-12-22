@@ -40,6 +40,7 @@ type Wish = {
   price: number | null;
   rating: number | null;
   again: boolean;
+  trip: boolean;
 };
 
 async function Wishes({ searchParams }: PageProps<"/wish">) {
@@ -53,7 +54,7 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
   const [{ data }, { data: reserved }] = await Promise.all([
     supabase
       .from("wishes")
-      .select("id, author_id, title, url, memo, done, visited_on, area, liked_at, price, rating, again")
+      .select("id, author_id, title, url, memo, done, visited_on, area, liked_at, price, rating, again, trip")
       .eq("kind", kind)
       .order("done")
       .order("created_at", { ascending: false }),
@@ -110,6 +111,7 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
               price: kind === "gift" && isPrice(w.price) ? PRICES[w.price] : null,
               rating: w.done ? w.rating : null,
               reserved: mineReserved.has(w.id),
+              trip: w.trip,
             })),
           }))}
         />

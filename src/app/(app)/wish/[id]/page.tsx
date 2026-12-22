@@ -27,7 +27,7 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
   const { user, partner, supabase } = await getPeople();
   const { data: w } = await supabase
     .from("wishes")
-    .select("id, kind, author_id, title, url, memo, done, visited_on, review, photos, area, liked_at, price, rating, again")
+    .select("id, kind, author_id, title, url, memo, done, visited_on, review, photos, area, liked_at, price, rating, again, trip")
     .eq("id", id)
     .maybeSingle();
   if (!w) notFound();
@@ -51,6 +51,7 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
         by={by}
         area={w.area}
         price={isPrice(w.price) ? w.price : null}
+        trip={!!w.trip}
       />
 
       {(w.kind === "place" || w.kind === "food") && !w.done && (mine ? w.liked_at : partner) && (

@@ -11,6 +11,7 @@ import { removePhotos } from "@/lib/photos";
 import { careWords, findReact, isStale, level, moodVersion, needActive, parseNeeds, REACTS } from "@/lib/mood";
 import { AREA_MAX, WISH_KINDS, isPrice, isWishKind, normalizeUrl } from "@/lib/wish";
 import { daysTogether } from "@/lib/together";
+import { findLinkTitle } from "@/lib/link-title";
 
 /** 폼 값 꺼내기. 실수로 아주 긴 글을 붙여넣어도 앱이 무거워지지 않게 길이를 잘라요. */
 const text = (fd: FormData, key: string, max = 300) => String(fd.get(key) ?? "").trim().slice(0, max);
@@ -361,6 +362,7 @@ export async function addWish(formData: FormData) {
     memo: text(formData, "memo", MAX.memo) || null,
     area: kind === "place" || kind === "food" ? text(formData, "area", AREA_MAX) || null : null,
     price: kind === "gift" && isPrice(price) ? price : null,
+    trip: kind === "place" && formData.get("trip") === "true",
   });
   if (error) throw new Error("위시를 추가하지 못했어요.");
 
@@ -412,12 +414,13 @@ export async function updateWish(formData: FormData): Promise<{ gone?: boolean }
     const base = formData.get(`base_${key}`);
     return typeof base !== "string" || text(formData, key, max) !== base.trim().slice(0, max);
   };
-  const patch: { title?: string; url?: string | null; memo?: string | null; area?: string | null; price?: number | null } = {};
+  const patch: { title?: string; url?: string | null; memo?: string | null; area?: string | null; price?: number | null; trip?: boolean } = {};
   if (changed("title", MAX.title)) patch.title = title;
   if (changed("url", 2000)) patch.url = normalizeUrl(text(formData, "url", 2000));
   if (changed("memo", MAX.memo)) patch.memo = text(formData, "memo", MAX.memo) || null;
   // 동네·가격대는 그 칸이 있는 종류에서만 보내요
   if (formData.has("area") && changed("area", AREA_MAX)) patch.area = text(formData, "area", AREA_MAX) || null;
+  if (formData.has("trip") && changed("trip", 5)) patch.trip = formData.get("trip") === "true";
   if (formData.has("price") && changed("price", 2)) {
     const price = Number(formData.get("price"));
     patch.price = isPrice(price) ? price : null;
@@ -485,77 +488,10 @@ export async function reserveGift(id: string, want: boolean): Promise<{ gone?: b
   return {};
 }
 
-/**
- * 지도·인스타 링크에서 가게 이름을 찾아요 (이름 칸이 비어 있을 때 채워 주기용).
- * 아무 주소나 서버가 열지 않게 아는 사이트만, 4초 안에, 앞부분만 읽어요. 못 찾으면 빈 값이에요.
- */
+/** 네이버 지도 링크에서 가게 이름 찾기 (이름 칸이 비어 있을 때 채워 주기용) */
 export async function linkTitle(raw: string): Promise<string> {
   await getPeople();
-  const allowed = /(^|\.)(naver\.me|naver\.com|kko\.to|kakao\.com|instagram\.com|youtube\.com|youtu\.be)$/i;
-  let url: URL;
-  try {
-    url = new URL(String(raw ?? "").trim().slice(0, 2000));
-  } catch {
-    return "";
-  }
-  const deadline = AbortSignal.timeout(4000);
-  const get = async (u: URL) =>
-    fetch(u, { redirect: "manual", signal: deadline, headers: { "user-agent": "Mozilla/5.0 (Linux; Android 14) Mobile", "accept-language": "ko" } });
-  try {
-    let res: Response | null = null;
-    for (let i = 0; i < 5; i++) {
-      if (!/^https?:$/.test(url.protocol) || !allowed.test(url.hostname)) return "";
-      // 네이버 지도 장소 주소는 화면이 비어 있어서, 같은 장소의 모바일 페이지에서 이름을 읽어요
-      const place = url.hostname.endsWith("map.naver.com") && url.pathname.match(/place\/(\d+)/);
-      if (place) url = new URL(`https://m.place.naver.com/place/${place[1]}/home`);
-      res = await get(url);
-      const next = res.status >= 300 && res.status < 400 ? res.headers.get("location") : null;
-      if (!next) break;
-      url = new URL(next, url);
-      res = null;
-    }
-    if (!res?.ok) return "";
-    const html = (await readSome(res, 300_000)).replace(/\s+/g, " ");
-    const pick = (re: RegExp) => html.match(re)?.[1]?.trim() ?? "";
-    let title =
-      pick(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i) ||
-      pick(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i) ||
-      pick(/<title[^>]*>([^<]+)<\/title>/i);
-    title = decodeEntities(title)
-      .replace(/\s*[:|\-–]\s*(네이버( 지도| 플레이스)?|카카오맵|Kakao ?Map|YouTube)\s*$/i, "")
-      .replace(/ on Instagram.*$/i, "")
-      .trim();
-    if (/^(네이버 ?지도|카카오맵|instagram|login|로그인)/i.test(title)) return "";
-    return title.slice(0, 100);
-  } catch {
-    return "";
-  }
-}
-
-async function readSome(res: Response, max: number) {
-  const reader = res.body?.getReader();
-  if (!reader) return "";
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  while (size < max) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    size += value.length;
-  }
-  reader.cancel().catch(() => {});
-  return new TextDecoder().decode(Buffer.concat(chunks));
-}
-
-function decodeEntities(s: string) {
-  return s
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&");
+  return findLinkTitle(String(raw ?? ""));
 }
 
 // ── 설정 ──────────────────────────────────────────
