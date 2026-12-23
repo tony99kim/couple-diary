@@ -14,6 +14,8 @@ export type PlanItem = {
   picks: string[];
   picked: string | null;
   memo: string;
+  /** 영화 예매처럼 앞 일정이 밀려도 바뀌면 안 되는 시간 */
+  fixed: boolean;
 };
 
 export type Plan = {
@@ -185,7 +187,7 @@ export function parsePlan(raw: string): ParsedPlan {
       title = title.slice(0, PLAN_MAX.item);
     }
     if (own) used = true;
-    items.push({ id: newItemId(), day, option: own, start, end, title, picks, picked: null, memo: memo.slice(0, PLAN_MAX.memo) });
+    items.push({ id: newItemId(), day, option: own, start, end, title, picks, picked: null, memo: memo.slice(0, PLAN_MAX.memo), fixed: false });
   }
   return { items, days, over };
 }
@@ -228,6 +230,7 @@ function itemLine(i: PlanItem): string {
 }
 
 export function planToText(items: PlanItem[], days: number): string {
+  if (items.length === 0) return "";
   return Array.from({ length: days }, (_, d) => {
     const lines = items.filter((i) => i.day === d + 1).map(itemLine);
     return [...(days > 1 ? [`${d + 1}일차`] : []), ...lines].join("\n");
@@ -257,7 +260,7 @@ export function reparsePlan(raw: string, before: PlanItem[]): ParsedPlan {
       const o = found[i];
       if (!o) return n;
       if (same.has(n)) return { ...o, day: n.day };
-      return { ...n, id: o.id, picked: o.picked && n.picks.includes(o.picked) ? o.picked : null };
+      return { ...n, id: o.id, fixed: o.fixed && !!n.start, picked: o.picked && n.picks.includes(o.picked) ? o.picked : null };
     }),
   };
 }
@@ -327,12 +330,22 @@ export function insertItem(items: PlanItem[], item: PlanItem, near?: string): Pl
   return put(before ? items.indexOf(before) : items.indexOf(day[day.length - 1]) + 1);
 }
 
-/** 이 일정이 늦어지거나 빨라지면 같이 움직일 뒤 일정들 (같은 날, 같은 안) */
+/** 이 일정이 늦어지거나 빨라지면 같이 움직일 뒤 일정들 (같은 날, 같은 안). 시간을 고정한 일정부터는 그대로 둬요. */
 export function followers(items: PlanItem[], id: string): PlanItem[] {
   const at = items.findIndex((o) => o.id === id);
   const me = items[at];
   if (!me) return [];
-  return items.slice(at + 1).filter((o) => o.day === me.day && o.start && (!me.option || !o.option || o.option === me.option));
+  const rest = items.slice(at + 1).filter((o) => o.day === me.day && o.start && (!me.option || !o.option || o.option === me.option));
+  const list: PlanItem[] = [];
+  const stopped = new Set<string | null>(); // 고정한 일정을 만난 안
+  for (const o of rest) {
+    if (stopped.has(null) || stopped.has(o.option)) continue;
+    // 한 안에만 고정한 일정이 있어도, 안이 갈린 뒤 다시 함께 하는 일정은 그대로 둬요
+    if (!o.option && stopped.size > 0) break;
+    if (o.fixed) stopped.add(o.option);
+    else list.push(o);
+  }
+  return list;
 }
 
 /** 끝나는 시간(없으면 시작 시간)이 몇 분 바뀌었는지 */
@@ -356,6 +369,57 @@ export function replaceItem(items: PlanItem[], next: PlanItem, shift: number): P
   // 시간만 바꾼 갈림 일정은 원래 묶음에 그대로 있게
   const run = prev.day === next.day && prev.option && next.option ? optionRuns(items.filter((o) => o.day === prev.day)).find((r) => r.includes(prev)) : undefined;
   return insertItem(list.filter((o) => o.id !== next.id), next, run?.find((o) => o.id !== next.id)?.id);
+}
+
+/** 두 시간의 차이(분). 자정을 넘어도 가까운 쪽으로 봐요. */
+const gap = (from: string, to: string) => {
+  const d = minutes(to) - minutes(from);
+  return d > 720 ? d - 1440 : d < -720 ? d + 1440 : d;
+};
+
+/** 걸리는 시간(분). 시작이나 끝을 안 적었으면 null */
+export const durationOf = (i: PlanItem) => (i.start && i.end ? (minutes(i.end) - minutes(i.start) + 1440) % 1440 : null);
+
+export const durationLabel = (min: number) => [min >= 60 && `${Math.floor(min / 60)}시간`, min % 60 > 0 && `${min % 60}분`].filter(Boolean).join(" ") || "0분";
+
+/** 앞 일정이 끝나기 전에 시작하면 몇 분 겹치는지 */
+export const overlapOf = (prev: PlanItem | undefined, item: PlanItem) => (prev?.end && item.start ? Math.max(0, gap(item.start, prev.end)) : 0);
+
+/**
+ * 끌어서 순서 바꾸기. group은 한 묶음에 보이는 일정들의 id.
+ * 바뀐 구간의 시간을 새 순서대로 다시 맞춰요 (걸리는 시간과 사이 시간은 그대로라 그 뒤 일정은 안 바뀌어요).
+ * 시간을 고정한 일정을 건너가야 하면 null.
+ */
+export function reorderItems(items: PlanItem[], group: string[], id: string, overId: string): PlanItem[] | null {
+  const [from, to] = [group.indexOf(id), group.indexOf(overId)];
+  const by = new Map(items.map((i) => [i.id, i]));
+  if (from < 0 || to < 0 || from === to || group.some((g) => !by.has(g))) return items;
+  const order = group.filter((g) => g !== id).toSpliced(to, 0, id);
+  const [lo, hi] = [Math.min(from, to), Math.max(from, to) + 1];
+  const timed = (ids: string[]) => ids.slice(lo, hi).map((g) => by.get(g)!).filter((i) => i.start);
+  const before = timed(group);
+  if (before.some((i) => i.fixed)) return null;
+  let at = before[0]?.start ?? null;
+  timed(order).forEach((i, k) => {
+    const start = at!;
+    const end = shiftTime(i.end && start, durationOf(i) ?? 0);
+    by.set(i.id, { ...i, start, end });
+    const [slot, next] = [before[k], before[k + 1]];
+    if (next) at = shiftTime(end ?? start, gap(slot.end ?? slot.start!, next.start!));
+  });
+  let k = 0;
+  const inGroup = new Set(group);
+  return items.map((i) => (inGroup.has(i.id) ? by.get(order[k++])! : by.get(i.id)!));
+}
+
+/** 여러 개를 적은 순서 그대로 그날 맨 뒤에 */
+export function appendItems(items: PlanItem[], added: PlanItem[]): PlanItem[] {
+  let list = items;
+  for (const item of added) {
+    const at = list.findLastIndex((o) => o.day <= item.day);
+    list = list.toSpliced(at + 1, 0, item);
+  }
+  return list;
 }
 
 /** 시간을 안 적은 일정도 옮길 수 있게, 같은 날·같은 안에서 바로 앞뒤와 자리를 바꿔요 */
@@ -401,13 +465,14 @@ export function cleanItems(raw: unknown): PlanItem[] {
       picks,
       picked: typeof r.picked === "string" && picks.includes(r.picked) ? r.picked : null,
       memo: str(r.memo, PLAN_MAX.memo),
+      fixed: !!start && r.fixed === true,
     });
   }
   return items;
 }
 
 const key = (i: PlanItem | undefined) =>
-  i ? JSON.stringify([i.day, i.option, i.start, i.end, i.title, i.picks, i.picked, i.memo]) : "";
+  i ? JSON.stringify([i.day, i.option, i.start, i.end, i.title, i.picks, i.picked, i.memo, i.fixed]) : "";
 
 /**
  * 둘이 동시에 고쳐도 서로 지우지 않게: 내가 본 목록(base)에서 내가 바꾼 것(next)만 지금 목록(now)에 얹어요.
