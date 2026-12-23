@@ -194,7 +194,7 @@ export function PlanItemSheet({
           <Chips items={Array.from({ length: days }, (_, d) => ({ value: d + 1, label: `${d + 1}일차` }))} value={draft.day} onChange={(day) => set({ day })} />
         </>
       )}
-      <p className={labelClass}>안 나누기</p>
+      <p className={labelClass}>A안·B안 <span className="font-normal text-stone-500">(둘 중 고민될 때)</span></p>
       <Chips items={[{ value: "", label: "공통" }, ...options.map((o) => ({ value: o, label: `${o}안` }))]} value={draft.option ?? ""} onChange={(o) => set({ option: o || null })} />
       {!isNew && !changed && !item.start && (canMove(-1) || canMove(1)) && (
         <div className="flex gap-2">

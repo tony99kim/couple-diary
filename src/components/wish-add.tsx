@@ -190,6 +190,7 @@ export function WishAdd({ kind, initial, defaultOpen = false, onAdded }: Props) 
                 <ClipboardPaste className="size-4" /> 붙여넣기
               </button>
             </div>
+            {located && <p className="px-1 text-xs text-stone-400">네이버 지도 링크를 넣으면 가게 이름을 찾아 채워 줘요.</p>}
             {kind === "place" && (
               <div className="grid grid-cols-2 gap-1 rounded-full bg-brand-50/70 p-1">
                 <input type="hidden" name="trip" value={String(trip)} />

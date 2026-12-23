@@ -43,7 +43,7 @@ export function PlanTextarea({ id, value, onChange, placeholder, className }: Pr
         className={cx(inputClass, "field-sizing-content resize-none leading-6", className)}
       />
       <button type="button" onClick={split} className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-brand-50 px-3.5 py-2 text-sm font-semibold text-brand-600 active:bg-brand-100">
-        <Split className="size-4" /> {option ? `${option}안 추가` : "A안/B안 나누기"}
+        <Split className="size-4" /> {option ? `${option}안 추가` : "A안·B안 만들기"}
       </button>
     </>
   );

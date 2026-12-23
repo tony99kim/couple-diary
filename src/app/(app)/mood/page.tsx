@@ -5,12 +5,10 @@ import { saveMood } from "@/app/actions";
 import { MOODS, WEATHER_LEGEND, moodVersion, needActive } from "@/lib/mood";
 import { MoodCalendarGrid, type DayLogs } from "@/components/mood-calendar";
 import { MonthNav } from "@/components/month-nav";
-import { GaugePicker, NeedPicker } from "@/components/mood-pickers";
-import { Card, Loading, inputClass } from "@/components/ui";
+import { GaugePicker, MoodText, NeedPicker } from "@/components/mood-pickers";
+import { Card, Loading } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 import { SafeForm } from "@/components/safe-form";
-
-const PRESETS = ["보고 싶어", "회의 중이라 답장 늦어", "퇴근하고 싶다", "운동 중", "집 가는 중", "곧 잘 거야"];
 
 export default function MoodPage(props: PageProps<"/mood">) {
   return (
@@ -56,12 +54,7 @@ async function MoodForm({ searchParams }: PageProps<"/mood">) {
       </Card>
       <Card>
         <p className="mb-2 text-sm font-semibold text-stone-600">한마디</p>
-        <input name="mood_text" list="mood-presets" defaultValue={me.mood_text ?? ""} placeholder="예: 회의 지옥… 퇴근하고 싶다" className={inputClass} />
-        <datalist id="mood-presets">
-          {PRESETS.map((p) => (
-            <option key={p} value={p} />
-          ))}
-        </datalist>
+        <MoodText initial={me.mood_text ?? ""} />
       </Card>
       <Card>
         <p className="mb-1 text-sm font-semibold text-stone-600">이거 필요해</p>
@@ -69,7 +62,8 @@ async function MoodForm({ searchParams }: PageProps<"/mood">) {
         <NeedPicker initial={needActive(me.mood_updated_at) ? me.mood_need : null} />
       </Card>
       <Card>
-        <p className="mb-3 text-sm font-semibold text-stone-600">오늘의 게이지</p>
+        <p className="mb-1 text-sm font-semibold text-stone-600">오늘의 게이지</p>
+        <p className="mb-3 text-xs text-stone-400">많을수록 오른쪽을 눌러요. 안 골라도 돼요.</p>
         <div className="flex flex-col gap-3">
           <GaugePicker name="mood_energy" label="에너지" icon="🔋" initial={me.mood_energy} />
           <GaugePicker name="mood_love" label="사랑" icon="💗" initial={me.mood_love} />

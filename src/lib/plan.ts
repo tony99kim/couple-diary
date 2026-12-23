@@ -69,6 +69,39 @@ const order = (t: string) => minutes(t) + (minutes(t) < 300 ? 1440 : 0);
 const TIME = String.raw`(오전|오후|아침|낮|저녁|밤|새벽)?\s*(?:(\d{1,2}):(\d{2})|(\d{1,2})시(?!간)(?:\s*(\d{1,2})분|\s*(반))?)`;
 const RANGE = new RegExp(String.raw`^${TIME}(?:\s*(?:[~∼〜～–—-]|부터)\s*(?:${TIME}(?:\s*까지)?)?)?(?=$|[\s:.,)|·])\s*[:.,)|·]?\s*(.*)$`);
 
+// "점심 12시", "맛있는 저녁 18:00 (가게1 / 가게2)"처럼 시간을 뒤에 적은 줄
+const LAST = new RegExp(String.raw`^(.*?\S)??\s*${TIME}(?:\s*[~∼〜～–—-]\s*${TIME})?(?:\s*(?:부터|까지|쯤|에))?\s*((?:\([^()]*\)\s*)*)$`);
+/** 시간 앞에 있으면 할 일 이름이기도 한 말 */
+const MEAL = /^(아침|저녁)$/;
+
+/** 한 줄에서 시간을 찾고, 나머지를 할 일로 돌려줘요. 시간은 앞에 있어도 뒤에 있어도 돼요. */
+function splitTime(raw: string): { start: string | null; end: string | null; rest: string } {
+  // "6-8시"는 "6시-8시"로
+  const line = raw.replace(/(^|\s)(\d{1,2})\s*([~∼〜～–—-])\s*(\d{1,2}시(?!간))/, "$1$2시$3$4");
+  const none = { start: null, end: null, rest: raw };
+  const read = (g: (string | undefined)[], rest: string) => {
+    // "6시 저녁"은 아침 6시가 아니라 저녁 6시
+    const at = !g[0] && g[3] && Number(g[3]) >= 5 && Number(g[3]) < 12 && /(^|\s)(저녁|밤)/.test(rest) ? ["오후", ...g.slice(1, 6)] : g.slice(0, 6);
+    const start = readTime(at, null);
+    if (!start) return null;
+    return { start, end: g[7] || g[9] ? readTime(g.slice(6, 12), start) : null };
+  };
+  const t = line.match(RANGE);
+  if (t) {
+    const rest = t[13].trim();
+    const time = read(t.slice(1, 13), rest);
+    if (!time) return none;
+    // "저녁 18:00"의 저녁은 할 일
+    const name = t[1] && MEAL.test(t[1]) && (!rest || rest.startsWith("(")) ? `${t[1]} ${rest}`.trim() : rest;
+    return { ...time, rest: name };
+  }
+  const l = line.match(LAST);
+  if (!l) return none;
+  const rest = [l[1], l[2] && MEAL.test(l[2]) ? l[2] : "", l[14]].filter(Boolean).join(" ").trim();
+  const time = read(l.slice(2, 14), rest);
+  return time && l[1] ? { ...time, rest } : none;
+}
+
 function readTime(g: (string | undefined)[], from: string | null): string | null {
   const [half, h1, m1, h2, m2, ban] = g;
   let h = Number(h1 ?? h2);
@@ -98,6 +131,24 @@ function readDay(line: string): { day: number; rest: string } | null {
   return { day, rest: WEEKDAY_ONLY.test(rest) ? "" : rest };
 }
 
+/** "12월 24일 (수)", "12/24"처럼 날짜만 적은 줄. 하루의 시작으로 읽어요. */
+function readDate(line: string): { month: number; date: number } | null {
+  const m = line.match(/^[[(<#■◆▶*\-\s]*(?:(\d{1,2})\s*월\s*(\d{1,2})\s*일|(\d{1,2})\s*[/.]\s*(\d{1,2})\.?)\s*(?:[(,]?\s*[월화수목금토일](?:요일)?\s*\)?)?[\]>:\s]*$/);
+  if (!m) return null;
+  const [month, date] = [Number(m[1] ?? m[3]), Number(m[2] ?? m[4])];
+  return month >= 1 && month <= 12 && date >= 1 && date <= new Date(Date.UTC(2024, month, 0)).getUTCDate() ? { month, date } : null;
+}
+
+/** 글에 적힌 첫날(월·일)을 다가오는 날짜로. 두 달 안쪽으로 지난 날이면 올해로 봐요. */
+export function guessDate(d: { month: number; date: number } | null, now = new Date()): string {
+  if (!d) return "";
+  const year = now.getFullYear();
+  const make = (y: number) => `${y}-${String(d.month).padStart(2, "0")}-${String(d.date).padStart(2, "0")}`;
+  const far = now.getTime() - 60 * 86400000;
+  const found = [year - 1, year, year + 1].map(make).find((s) => isDate(s) && Date.parse(s) >= far);
+  return found ?? "";
+}
+
 function readOption(line: string): { option: string; rest: string } | null {
   const m = line.match(/^[[(]?\s*(?:([A-Za-z]|[1-9])\s*안(?![가-힣])|(?:플랜|plan)\s*([A-Za-z])(?![a-z]))\s*[\])]?\s*[:.)\-–]?\s*/i);
   // "1안", "2안"도 A안, B안으로
@@ -110,10 +161,17 @@ export type ParsedPlan = {
   days: number;
   /** 너무 길어서 뒤가 잘렸는지. 이때는 저장하지 않아야 글을 잃어버리지 않아요. */
   over: boolean;
+  /** "12월 24일"로 날을 나눈 글이면 1일차의 날짜 */
+  first: { month: number; date: number } | null;
 };
 
-/** 글을 한 줄씩 읽어서 일정으로 나눠요. 시간이 없는 줄도 그대로 일정이 돼요. */
-export function parsePlan(raw: string): ParsedPlan {
+/**
+ * 글을 한 줄씩 읽어서 일정으로 나눠요. 시간이 없는 줄도 그대로 일정이 돼요.
+ * dates면 "12월 24일" 줄로도 날을 나눠요. 첫날 날짜를 받아 쓰는 만드는 화면에서만 켜요 (아니면 날짜가 사라져요).
+ */
+export function parsePlan(raw: string, { dates = false } = {}): ParsedPlan {
+  let first: ParsedPlan["first"] = null;
+  let numbered = false; // "1일차"로 나눈 글
   const items: PlanItem[] = [];
   let day = 1;
   let days = 1;
@@ -127,7 +185,21 @@ export function parsePlan(raw: string): ParsedPlan {
       continue;
     }
     const d = readDay(line);
+    const at = dates && !numbered && !d ? readDate(line) : null;
+    if (at && (first || items.length === 0)) {
+      first ??= at;
+      // 12월 31일 다음 1월 1일은 이듬해
+      const ms = (x: typeof at, y: number) => Date.UTC(y, x.month - 1, x.date);
+      const next = Math.round((ms(at, at.month < first.month ? 2025 : 2024) - ms(first, 2024)) / 86400000) + 1;
+      if (next >= day && next <= PLAN_MAX.days) {
+        day = next;
+        days = Math.max(days, day);
+        option = null;
+        continue;
+      }
+    }
     if (d) {
+      numbered = true;
       day = d.day;
       days = Math.max(days, day);
       option = null;
@@ -156,14 +228,8 @@ export function parsePlan(raw: string): ParsedPlan {
       over = true;
       break;
     }
-    let start: string | null = null;
-    let end: string | null = null;
-    const t = line.match(RANGE);
-    if (t) {
-      start = readTime(t.slice(1, 7), null);
-      end = start && (t[8] || t[10]) ? readTime(t.slice(7, 13), start) : null;
-      if (start) line = t[13].trim();
-    }
+    const { start, end, rest } = splitTime(line);
+    line = rest;
     const picks: string[] = [];
     const memos: string[] = [];
     let title = line
@@ -189,11 +255,11 @@ export function parsePlan(raw: string): ParsedPlan {
     if (own) used = true;
     items.push({ id: newItemId(), day, option: own, start, end, title, picks, picked: null, memo: memo.slice(0, PLAN_MAX.memo), fixed: false });
   }
-  return { items, days, over };
+  return { items, days, over, first };
 }
 
 /**
- * 적는 칸의 "안 나누기" 버튼. 커서가 갈림 묶음 안에 있으면 다음 안을 하나 더, 아니면 A안과 B안을 새로 넣어요.
+ * 적는 칸의 "A안·B안" 버튼. 커서가 갈림 묶음 안에 있으면 다음 안을 하나 더, 아니면 A안과 B안을 새로 넣어요.
  * 바뀐 글과 커서를 둘 곳을 돌려줘요.
  */
 export function addOption(text: string, caret: number): { option: string | null; text: string; caret: number } {
@@ -238,8 +304,8 @@ export function planToText(items: PlanItem[], days: number): string {
 }
 
 /** 글로 고친 결과를 원래 일정과 맞춰요. 그대로 둔 줄은 똑같은 일정으로, 조금 고친 줄은 정한 장소를 이어받게. */
-export function reparsePlan(raw: string, before: PlanItem[]): ParsedPlan {
-  const { items, days, over } = parsePlan(raw);
+export function reparsePlan(raw: string, before: PlanItem[], opts?: { dates?: boolean }): ParsedPlan {
+  const { items, days, over, first } = parsePlan(raw, opts);
   const left = new Set(before);
   const take = (test: (o: PlanItem) => boolean) => {
     for (const o of left) if (test(o)) return left.delete(o), o;
@@ -256,6 +322,7 @@ export function reparsePlan(raw: string, before: PlanItem[]): ParsedPlan {
   return {
     days,
     over,
+    first,
     items: items.map((n, i) => {
       const o = found[i];
       if (!o) return n;

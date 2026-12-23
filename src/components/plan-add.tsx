@@ -7,7 +7,7 @@ import { PlanDays } from "@/components/plan-days";
 import { PlanTextarea } from "@/components/plan-textarea";
 import type { PickWish } from "@/components/plan-wishes";
 import { Button, Card, cx, inputClass } from "@/components/ui";
-import { PLAN_MAX, cleanItems, daysLabel, insertItem, isDate, parsePlan, planToText, reparsePlan, type PlanItem } from "@/lib/plan";
+import { PLAN_MAX, cleanItems, daysLabel, guessDate, insertItem, isDate, parsePlan, planToText, reparsePlan, type PlanItem } from "@/lib/plan";
 
 const TOO_LONG = `글이 너무 길어요. 일정은 ${PLAN_MAX.items}개까지 담을 수 있어요.`;
 
@@ -100,7 +100,7 @@ export function PlanAdd({ userId, wish, wishes }: { userId: string; wish: { id: 
       else if (kept?.trim()) d = { text: kept };
       const list = cleanItems(d.items);
       const raw = typeof d.text === "string" ? d.text : "";
-      setItems(list.length > 0 ? list : parsePlan(raw).items);
+      setItems(list.length > 0 ? list : parsePlan(raw, { dates: true }).items);
       setText(raw || planToText(list, Math.max(1, ...list.map((i) => i.day))));
       if (!fromWish && typeof d.title === "string") setTitle(d.title);
       if (isDate(d.startOn)) setStartOn(d.startOn);
@@ -112,7 +112,9 @@ export function PlanAdd({ userId, wish, wishes }: { userId: string; wish: { id: 
   }, [draftKey, fromWish]);
 
   const slow = useDeferredValue(text);
-  const parsed = useMemo(() => (mode === "text" ? parsePlan(slow) : { items, days: Math.max(1, ...items.map((i) => i.day)), over: false }), [mode, slow, items]);
+  const parsed = useMemo(() => (mode === "text" ? parsePlan(slow, { dates: true }) : { first: null, items, days: Math.max(1, ...items.map((i) => i.day)), over: false }), [mode, slow, items]);
+  // 글에 적힌 첫날 날짜. 직접 고른 날짜가 있으면 그걸 써요.
+  const date = startOn || guessDate(parsed.first);
   const total = Math.max(days, parsed.days);
   const options = [...new Set(parsed.items.flatMap((i) => i.option ?? []))].sort();
 
@@ -128,7 +130,7 @@ export function PlanAdd({ userId, wish, wishes }: { userId: string; wish: { id: 
   /** 지금 적은 것 전부. 글이 너무 길면 null */
   const collect = (): PlanItem[] | null => {
     if (mode === "text") {
-      const res = reparsePlan(text, items);
+      const res = reparsePlan(text, items, { dates: true });
       return res.over ? null : res.items;
     }
     const all = [...typing.current.values()].flat().reduce((list, i) => insertItem(list, i), items);
@@ -141,6 +143,7 @@ export function PlanAdd({ userId, wish, wishes }: { userId: string; wish: { id: 
     if (!all) return setError(TOO_LONG);
     setError(null);
     setItems(all);
+    setStartOn(date);
     setDays(Math.max(total, ...all.map((i) => i.day)));
     if (next === "text") setText(planToText(all, Math.max(total, ...all.map((i) => i.day))));
     typing.current.clear();
@@ -161,7 +164,7 @@ export function PlanAdd({ userId, wish, wishes }: { userId: string; wish: { id: 
       setRound((n) => n + 1);
     }
     start(async () => {
-      const res = await addPlan({ id, title, startOn, days: total, items: all, wishId: wish?.id }).catch(() => null);
+      const res = await addPlan({ id, title, startOn: startOn || guessDate(parsePlan(mode === "text" ? text : "", { dates: true }).first), days: total, items: all, wishId: wish?.id }).catch(() => null);
       if (!res?.ok || !res.id) return setError("만들지 못했어요. 적은 건 그대로 있으니 다시 눌러 주세요.");
       try {
         localStorage.removeItem(draftKey);
@@ -190,7 +193,7 @@ export function PlanAdd({ userId, wish, wishes }: { userId: string; wish: { id: 
       <label className="mt-2 px-1 text-sm font-semibold text-stone-600" htmlFor="plan-date">
         날짜 <span className="font-normal text-stone-500">(나중에 정해도 돼요)</span>
       </label>
-      <input id="plan-date" type="date" value={startOn} onChange={(e) => setStartOn(e.target.value)} className={cx(inputClass, "min-h-12")} />
+      <input id="plan-date" type="date" value={date} onChange={(e) => setStartOn(e.target.value)} className={cx(inputClass, "min-h-12")} />
       <p className="mt-2 px-1 text-sm font-semibold text-stone-600">기간</p>
       <DaysPicker value={total} min={parsed.days} onChange={setDays} />
       <div className="mt-2 flex items-center justify-between gap-2">
@@ -213,7 +216,7 @@ export function PlanAdd({ userId, wish, wishes }: { userId: string; wish: { id: 
         <>
           <p className="px-1 text-xs leading-5 text-stone-500">
             적어 둔 글을 그대로 붙여넣거나 한 줄에 하나씩 적어요. 시간은 없어도 돼요.
-            {total > 1 && " 날마다 “1일차”, “2일차”를 먼저 적으면 나눠져요."}
+            {total > 1 && " 날마다 “1일차”, “2일차”를 먼저 적으면 나눠져요. “12월 24일”처럼 날짜만 적어도 돼요."}
           </p>
           <PlanTextarea id="plan-text" value={text} onChange={setText} placeholder={exampleFor(total)} className="min-h-52" />
         </>
@@ -223,7 +226,7 @@ export function PlanAdd({ userId, wish, wishes }: { userId: string; wish: { id: 
             key={`${ready}-${round}`}
             items={items}
             days={total}
-            startOn={startOn || null}
+            startOn={date || null}
             wishes={wishes}
             commit={async (next, more) => {
               setItems(next);
@@ -235,6 +238,7 @@ export function PlanAdd({ userId, wish, wishes }: { userId: string; wish: { id: 
               return { ok: true };
             }}
             onDraft={onDraft}
+            onDate={(first) => setStartOn((now) => now || guessDate(first))}
           />
         </div>
       )}
