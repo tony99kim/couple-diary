@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ClipboardPaste, Plus, X } from "lucide-react";
 import { addWish, linkTitle } from "@/app/actions";
+import { SafeForm } from "@/components/safe-form";
 import { SubmitButton } from "@/components/submit-button";
 import { PRICES, WISH_KINDS, parseShared, type WishKind } from "@/lib/wish";
 import { cx, inputClass } from "@/components/ui";
@@ -130,20 +131,18 @@ export function WishAdd({ kind, initial, defaultOpen = false, onAdded }: Props) 
         inert={!open}
       >
         <div className="overflow-hidden">
-          <form
+          <SafeForm
             ref={form}
             action={async (fd) => {
-              try {
-                await addWish(fd);
-                form.current?.reset();
-                setPrice(null);
-                setTrip(false);
-                hide();
-                onAdded?.();
-              } catch {
-                setError("추가하지 못했어요. 다시 시도해 주세요.");
-              }
+              setError(null);
+              await addWish(fd);
+              form.current?.reset();
+              setPrice(null);
+              setTrip(false);
+              hide();
+              onAdded?.();
             }}
+            errorText="추가하지 못했어요. 적은 건 그대로 있어요. 잠시 뒤 다시 눌러 주세요."
             className="flex flex-col gap-2 px-5 pb-5 pt-3"
           >
             <input type="hidden" name="kind" value={kind} />
@@ -233,7 +232,7 @@ export function WishAdd({ kind, initial, defaultOpen = false, onAdded }: Props) 
             <SubmitButton size="lg" className="mt-1" pendingText="추가하는 중…">
               {emoji} 추가
             </SubmitButton>
-          </form>
+          </SafeForm>
         </div>
       </div>
     </section>

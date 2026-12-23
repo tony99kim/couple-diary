@@ -74,7 +74,7 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
 
       {(w.kind === "place" || w.kind === "food") && (
         <VisitForm
-          key={`${w.done}-${w.visited_on}`}
+          key={w.id}
           id={w.id}
           kind={w.kind}
           today={todayKST()}

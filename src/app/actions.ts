@@ -11,6 +11,7 @@ import { removePhotos } from "@/lib/photos";
 import { careWords, findReact, isStale, level, moodVersion, needActive, parseNeeds, REACTS } from "@/lib/mood";
 import { AREA_MAX, WISH_KINDS, isPrice, isWishKind, normalizeUrl } from "@/lib/wish";
 import { daysTogether } from "@/lib/together";
+import { VISIT_PHOTOS_MAX, mergePhotos, mergeReview } from "@/lib/visit";
 import { findLinkTitle } from "@/lib/link-title";
 import { NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, isNoteKind, splitNote } from "@/lib/notes";
 
@@ -18,7 +19,7 @@ import { NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, isNoteKind, splitNote } from 
 const text = (fd: FormData, key: string, max = 300) => String(fd.get(key) ?? "").trim().slice(0, max);
 
 /** 글자 수 상한 */
-const MAX = { title: 100, diary: 20000, comment: 2000, prayer: 1000, mood: 100, answer: 2000, memo: 500, review: 1000 } as const;
+const MAX = { title: 100, diary: 20000, comment: 2000, prayer: 1000, mood: 100, answer: 2000, memo: 500, review: 3000 } as const;
 
 /** tag가 같은 알림은 쌓이지 않고 최신 것 하나로 바뀌어요. */
 function notifyPartner(partnerId: string | undefined, title: string, body: string, url: string, tag?: string, quiet = false) {
@@ -646,16 +647,12 @@ export async function recordVisit(input: {
   const now: string[] = prev?.photos ?? [];
   // 화면을 연 뒤에 상대가 사진·후기를 바꿨을 수 있어요. 내가 바꾼 것만 반영하고 상대가 바꾼 건 그대로 둬요.
   // (예전엔 예전 화면으로 저장하면 상대가 올린 사진이 빠지고 저장소에서도 지워졌어요)
-  let photos = mine.slice(0, 6);
+  let photos = mine.slice(0, VISIT_PHOTOS_MAX);
   let finalReview = review;
   let finalDate = visited;
   if (input.base) {
-    const base = new Set(input.base.photos);
-    const mineSet = new Set(mine);
-    const removedByMe = new Set(input.base.photos.filter((p) => !mineSet.has(p)));
-    const addedByMe = mine.filter((p) => !base.has(p));
-    photos = [...now.filter((p) => !removedByMe.has(p)), ...addedByMe.filter((p) => !now.includes(p))].slice(0, 6);
-    if (review === (input.base.review?.trim() || null)) finalReview = prev?.review ?? null;
+    photos = mergePhotos(input.base.photos, mine, now);
+    finalReview = mergeReview(input.base.review, review, prev.review);
     if (prev?.visited_on && input.base.visited_on && visited === input.base.visited_on) finalDate = prev.visited_on;
   }
   // 별점·또 가고 싶어요도 내가 바꾼 것만 반영해요
@@ -683,7 +680,7 @@ export async function recordVisit(input: {
     await removePhotos(supabase, mine.filter((p) => p.startsWith(`${user.id}/`) && !had.has(p)));
     return { gone: true };
   }
-  // 빠진 사진만 저장소에서 지워요. 내가 새로 올렸다가 6장이 넘어 못 들어간 사진도 정리해요.
+  // 빠진 사진만 저장소에서 지워요. 내가 새로 올렸다가 장수가 넘어 못 들어간 사진도 정리해요.
   await cleanupRemovedPhotos(supabase, [...now, ...mine], photos);
   revalidatePath("/wish");
   redirect(`/wish?kind=${prev?.kind ?? "place"}`);
