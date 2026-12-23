@@ -13,7 +13,7 @@ import { AREA_MAX, WISH_KINDS, isPrice, isWishKind, normalizeUrl } from "@/lib/w
 import { daysTogether } from "@/lib/together";
 import { VISIT_PHOTOS_MAX, mergePhotos, mergeReview } from "@/lib/visit";
 import { findLinkTitle } from "@/lib/link-title";
-import { NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, isNoteKind, splitNote } from "@/lib/notes";
+import { NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, cleanKinds, isNoteKind, splitNote, type KindItem } from "@/lib/notes";
 
 /** 폼 값 꺼내기. 실수로 아주 긴 글을 붙여넣어도 앱이 무거워지지 않게 길이를 잘라요. */
 const text = (fd: FormData, key: string, max = 300) => String(fd.get(key) ?? "").trim().slice(0, max);
@@ -840,4 +840,76 @@ export async function deleteNote(id: string): Promise<NoteResult> {
   if (error) return { ok: false, reason: "failed" };
   revalidatePath("/note");
   return { ok: true };
+}
+
+/** 분류의 이름·순서·숨김. base는 화면을 열 때의 updated_at (저장한 적이 없으면 null). */
+export async function saveNoteKinds(base: string | null, input: KindItem[]): Promise<NoteResult> {
+  const { user, supabase } = await getPeople();
+  const kinds = cleanKinds(input);
+  if (!kinds.some((k) => !k.hidden)) return { ok: false, reason: "failed" };
+  if (base === null) {
+    const { error } = await supabase.from("note_settings").insert({ author_id: user.id, kinds });
+    // 23505: 다른 기기에서 먼저 저장했어요
+    if (error) return { ok: false, reason: error.code === "23505" ? "stale" : "failed" };
+  } else {
+    const { data, error } = await supabase
+      .from("note_settings")
+      .update({ kinds, updated_at: new Date().toISOString() })
+      .eq("author_id", user.id)
+      .eq("updated_at", String(base))
+      .select("author_id");
+    if (error) return { ok: false, reason: "failed" };
+    if (data.length === 0) return { ok: false, reason: "stale" };
+  }
+  revalidatePath("/note");
+  return { ok: true };
+}
+
+/** 옮기지 못했을 때: 그 사이 지워졌는지(이미 옮겼는지), 고쳐졌는지 알려 줘요 */
+async function whyNotMoved(id: string): Promise<NoteResult> {
+  const { supabase } = await getPeople();
+  const { data: still } = await supabase.from("partner_notes").select("id").eq("id", id).maybeSingle();
+  revalidatePath("/note");
+  return { ok: false, reason: still ? "stale" : "gone" };
+}
+
+/** 노트를 위시로 옮겨요. 이때부터 상대에게 보이니까 위시 추가와 똑같이 알림도 가요. */
+export async function moveNoteToWish(
+  id: string,
+  base: string,
+  wish: { kind: "place" | "food"; title: string; url: string; memo: string; trip: boolean },
+): Promise<NoteResult> {
+  const { me, partner, supabase } = await getPeople();
+  const { kind } = wish;
+  const title = String(wish.title ?? "").trim();
+  const memo = String(wish.memo ?? "").trim();
+  // 잘라서 담으면 노트가 지워지며 글을 잃어버리니까, 길면 옮기지 않아요
+  if ((kind !== "place" && kind !== "food") || !title || title.length > MAX.title || memo.length > MAX.memo) return { ok: false, reason: "failed" };
+  const { data, error } = await supabase.rpc("move_note_to_wish", {
+    note_id: String(id),
+    base: String(base),
+    w_kind: kind,
+    w_title: title,
+    w_url: normalizeUrl(String(wish.url ?? "")),
+    w_memo: memo || null,
+    w_trip: kind === "place" && wish.trip === true,
+  });
+  if (error) return { ok: false, reason: "failed" };
+  if (!data) return whyNotMoved(String(id));
+  const k = WISH_KINDS[kind];
+  notifyPartner(partner?.id, `${k.emoji} ${k.label} 추가 (${displayName(me)})`, title, `/wish?kind=${kind}`, `wish-${kind}`);
+  revalidatePath("/note");
+  revalidatePath("/wish");
+  return { ok: true };
+}
+
+/** 노트를 임시저장 일기로 옮겨요. 일기를 직접 올리기 전에는 상대에게 보이지 않아요. */
+export async function moveNoteToDiary(id: string, base: string): Promise<NoteResult & { diaryId?: string }> {
+  const { supabase } = await getPeople();
+  const { data, error } = await supabase.rpc("move_note_to_diary", { note_id: String(id), base: String(base) });
+  if (error) return { ok: false, reason: "failed" };
+  if (!data) return whyNotMoved(String(id));
+  revalidatePath("/note");
+  revalidatePath("/diary");
+  return { ok: true, diaryId: String(data) };
 }

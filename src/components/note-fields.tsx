@@ -1,25 +1,25 @@
 "use client";
 
 import { cx, inputClass } from "@/components/ui";
-import { INFO_LABELS, NOTE_KINDS, NOTE_KIND_KEYS, NOTE_LABEL_MAX, type NoteKind } from "@/lib/notes";
+import { INFO_LABELS, NOTE_LABEL_MAX, type KindItem, type NoteKind } from "@/lib/notes";
 
-export function KindChips({ value, onChange }: { value: NoteKind; onChange: (k: NoteKind) => void }) {
+/** 숨긴 분류는 빼고 보여 줘요. 지금 고른 분류는 숨겼어도 보여요. */
+export function KindChips({ kinds, value, onChange }: { kinds: KindItem[]; value: NoteKind; onChange: (k: NoteKind) => void }) {
   return (
     <div className="flex flex-wrap gap-1.5">
-      {NOTE_KIND_KEYS.map((k) => (
-        <button
-          key={k}
-          type="button"
-          aria-pressed={value === k}
-          onClick={() => onChange(k)}
-          className={cx(
-            "whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-semibold transition",
-            value === k ? "bg-ink text-onink" : "bg-brand-50/70 text-stone-500",
-          )}
-        >
-          {NOTE_KINDS[k].emoji} {NOTE_KINDS[k].label}
-        </button>
-      ))}
+      {kinds
+        .filter((k) => !k.hidden || k.key === value)
+        .map((k) => (
+          <button
+            key={k.key}
+            type="button"
+            aria-pressed={value === k.key}
+            onClick={() => onChange(k.key)}
+            className={cx("whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-semibold transition", value === k.key ? "bg-ink text-onink" : "bg-brand-50/70 text-stone-500")}
+          >
+            {k.emoji} {k.label}
+          </button>
+        ))}
     </div>
   );
 }
