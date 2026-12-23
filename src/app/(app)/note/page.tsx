@@ -21,6 +21,7 @@ async function Content() {
     .select("id, kind, label, content, pinned, done_at, created_at, updated_at")
     .eq("author_id", user.id)
     .order("pinned", { ascending: false })
+    .order("sort", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(1000);
 
