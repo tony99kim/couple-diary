@@ -25,7 +25,7 @@ export function LogoutButton() {
       action={async () => {
         navigator.serviceWorker?.controller?.postMessage("logout");
         try {
-          for (const k of Object.keys(localStorage)) if (k.startsWith("diary-backup:") || k === "push-synced") localStorage.removeItem(k);
+          for (const k of Object.keys(localStorage)) if (k.startsWith("diary-backup:") || k.startsWith("note-draft:") || k === "push-synced") localStorage.removeItem(k);
         } catch {}
         await stopPushOnThisDevice();
         await logout();

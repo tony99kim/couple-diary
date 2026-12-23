@@ -12,6 +12,7 @@ import { careWords, findReact, isStale, level, moodVersion, needActive, parseNee
 import { AREA_MAX, WISH_KINDS, isPrice, isWishKind, normalizeUrl } from "@/lib/wish";
 import { daysTogether } from "@/lib/together";
 import { findLinkTitle } from "@/lib/link-title";
+import { NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, isNoteKind, splitNote } from "@/lib/notes";
 
 /** 폼 값 꺼내기. 실수로 아주 긴 글을 붙여넣어도 앱이 무거워지지 않게 길이를 잘라요. */
 const text = (fd: FormData, key: string, max = 300) => String(fd.get(key) ?? "").trim().slice(0, max);
@@ -762,4 +763,73 @@ export async function deleteFeedback(formData: FormData) {
   const { data } = await supabase.from("feedback").delete().eq("id", text(formData, "id")).eq("author_id", user.id).select("photos");
   await removePhotos(supabase, (data ?? []).flatMap((f) => f.photos ?? []));
   revalidatePath("/feedback");
+}
+
+// ── 상대방 노트 (나만 봐요) ───────────────────────────
+// 상대에게 알림(notifyPartner)을 보내지 않아요. 노트를 쓴다는 것도 알 수 없어야 해요.
+type NoteInput = { kind: string; label?: string; content: string };
+export type NoteResult = { ok: boolean; reason?: "gone" | "stale" | "failed" };
+
+const noteLabel = (kind: string, label: unknown) => (kind === "info" && typeof label === "string" ? label.trim().slice(0, NOTE_LABEL_MAX) || null : null);
+
+export async function addNotes(input: NoteInput): Promise<NoteResult> {
+  const { user, supabase } = await getPeople();
+  const { kind } = input;
+  if (!isNoteKind(kind)) return { ok: false, reason: "failed" };
+  const items = splitNote(kind, String(input.content ?? ""));
+  if (items.length === 0 || items.length > NOTE_BATCH_MAX) return { ok: false, reason: "failed" };
+  // 한꺼번에 담아도 적은 순서가 남게 시각을 1ms씩 다르게 해요 (목록은 새것이 위라 첫 줄이 가장 나중)
+  const now = Date.now();
+  const { error } = await supabase.from("partner_notes").insert(
+    items.map((content, i) => ({
+      author_id: user.id,
+      kind,
+      label: noteLabel(kind, input.label),
+      content,
+      created_at: new Date(now + items.length - 1 - i).toISOString(),
+    })),
+  );
+  if (error) return { ok: false, reason: "failed" };
+  revalidatePath("/note");
+  return { ok: true };
+}
+
+/** base는 고치기 창을 열 때의 updated_at. 다른 기기에서 먼저 고쳤으면 덮어쓰지 않아요. */
+export async function updateNote(id: string, base: string, input: NoteInput): Promise<NoteResult> {
+  const { user, supabase } = await getPeople();
+  const content = String(input.content ?? "").trim().slice(0, NOTE_MAX);
+  if (!content || !isNoteKind(input.kind)) return { ok: false, reason: "failed" };
+  const { data, error } = await supabase
+    .from("partner_notes")
+    .update({ kind: input.kind, label: noteLabel(input.kind, input.label), content, updated_at: new Date().toISOString() })
+    .eq("id", String(id))
+    .eq("author_id", user.id)
+    .eq("updated_at", String(base))
+    .select("id");
+  if (error) return { ok: false, reason: "failed" };
+  revalidatePath("/note");
+  if (data.length > 0) return { ok: true };
+  const { data: still } = await supabase.from("partner_notes").select("id").eq("id", String(id)).maybeSingle();
+  return { ok: false, reason: still ? "stale" : "gone" };
+}
+
+/** 고정, 해줬어요 표시. 누른 뒤의 값을 받아요. */
+export async function markNote(id: string, mark: { pinned?: boolean; done?: boolean }): Promise<NoteResult> {
+  const { user, supabase } = await getPeople();
+  const patch: { pinned?: boolean; done_at?: string | null } = {};
+  if (typeof mark.pinned === "boolean") patch.pinned = mark.pinned;
+  if (typeof mark.done === "boolean") patch.done_at = mark.done ? new Date().toISOString() : null;
+  if (Object.keys(patch).length === 0) return { ok: false, reason: "failed" };
+  const { error } = await supabase.from("partner_notes").update(patch).eq("id", String(id)).eq("author_id", user.id);
+  if (error) return { ok: false, reason: "failed" };
+  revalidatePath("/note");
+  return { ok: true };
+}
+
+export async function deleteNote(id: string): Promise<NoteResult> {
+  const { user, supabase } = await getPeople();
+  const { error } = await supabase.from("partner_notes").delete().eq("id", String(id)).eq("author_id", user.id);
+  if (error) return { ok: false, reason: "failed" };
+  revalidatePath("/note");
+  return { ok: true };
 }
