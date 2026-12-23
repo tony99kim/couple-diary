@@ -6,6 +6,7 @@ import { leaveOrAsk } from "@/lib/leave-guard";
 
 function parentOf(pathname: string): { href: string; label: string } {
   if (pathname.startsWith("/diary/")) return { href: "/diary", label: "일기 목록" };
+  if (pathname.startsWith("/wish/plan/")) return { href: "/wish?kind=plan", label: "일정 목록" };
   if (pathname.startsWith("/wish/")) return { href: "/wish", label: "위시리스트" };
   return { href: "/", label: "홈" };
 }
