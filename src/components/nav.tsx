@@ -34,7 +34,7 @@ export function NavBar({ pathname }: { pathname: string }) {
     <nav className="fixed inset-x-0 bottom-0 z-20 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <ul className="mx-auto flex max-w-md items-center md:max-w-lg justify-between rounded-full bg-white/90 p-1.5 shadow-soft ring-1 ring-brand-100 backdrop-blur-xl">
         {tabs.map(({ href, label, Icon }) => {
-          const active = href === "/" ? pathname === "/" || pathname.startsWith("/prayer") || pathname.startsWith("/mood") : pathname.startsWith(href);
+          const active = href === "/" ? pathname === "/" || pathname.startsWith("/prayer") || pathname.startsWith("/mood") || pathname === "/note" : pathname.startsWith(href);
           return (
             <li key={href} className="flex-1">
               <Link

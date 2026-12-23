@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { BookHeart, ChevronRight, HandHeart, MessageCircleHeart, PenLine } from "lucide-react";
+import { BookHeart, ChevronRight, HandHeart, MessageCircleHeart, NotebookPen, PenLine } from "lucide-react";
 import { getPeople, displayName, type Profile } from "@/lib/data";
 import { daysAgoISO, formatDate, timeAgo, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
@@ -144,6 +144,22 @@ async function HomeContent() {
           ...(partner ? [{ name: partnerName, done: stampsFor(partner) }] : []),
         ]}
       />
+
+      {/* 상대방 노트: 상대 화면에도 같은 자리에 (자기 노트로 가는) 버튼이 있어요. 몇 개 적었는지는 보여 주지 않아요. */}
+      {partner && (
+        <Link href="/note" className="block transition active:scale-[0.99]">
+          <Card className="flex items-center gap-3 !py-4">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-500">
+              <NotebookPen className="size-[18px]" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[15px] font-bold text-stone-800">{partnerName} 노트</p>
+              <p className="text-xs text-stone-400">🔒 문득 알게 된 걸 나만 보게 적어 둬요</p>
+            </div>
+            <ChevronRight className="size-5 shrink-0 text-stone-300" />
+          </Card>
+        </Link>
+      )}
 
       {/* 오늘의 기도 */}
       <Card>

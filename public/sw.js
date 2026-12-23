@@ -69,6 +69,11 @@ self.addEventListener("fetch", (event) => {
 
   // 페이지 이동: 네트워크 우선. 받은 화면은 저장해 두고, 끊기면 마지막으로 본 화면을 보여 줘요.
   if (req.mode === "navigate") {
+    // 상대방 노트는 나만 보는 글이라 이 기기에 화면을 저장해 두지 않아요
+    if (url.pathname === "/note") {
+      event.respondWith(fetch(req).catch(() => caches.match("/offline.html")));
+      return;
+    }
     event.respondWith(
       fetch(req)
         .then((res) => {
