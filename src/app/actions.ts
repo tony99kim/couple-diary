@@ -14,7 +14,7 @@ import { daysTogether } from "@/lib/together";
 import { VISIT_PHOTOS_MAX, mergePhotos, mergeReview } from "@/lib/visit";
 import { findLinkTitle } from "@/lib/link-title";
 import { NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, cleanKinds, isNoteKind, splitNote, type KindItem } from "@/lib/notes";
-import { PLAN_MAX, cleanItems, isDate, mergeItems, parsePlan, type PlanItem } from "@/lib/plan";
+import { PLAN_MAX, cleanItems, isDate, mergeItems, type PlanItem } from "@/lib/plan";
 
 /** 폼 값 꺼내기. 실수로 아주 긴 글을 붙여넣어도 앱이 무거워지지 않게 길이를 잘라요. */
 const text = (fd: FormData, key: string, max = 300) => String(fd.get(key) ?? "").trim().slice(0, max);
@@ -920,21 +920,21 @@ export type PlanResult = { ok: boolean; reason?: "gone" | "stale" | "failed" };
 
 const planDays = (n: unknown) => (Number.isInteger(n) ? Math.min(Math.max(Number(n), 1), PLAN_MAX.days) : 1);
 
-/** 글로 적은 일정을 나눠서 새 일정표로 담아요. id는 화면에서 정해서, 응답이 끊겨 다시 눌러도 두 개가 생기지 않아요. */
-export async function addPlan(input: { id: string; title: string; startOn: string; days: number; text: string; wishId?: string | null }): Promise<PlanResult & { id?: string }> {
+/** 새 일정표를 담아요. id는 화면에서 정해서, 응답이 끊겨 다시 눌러도 두 개가 생기지 않아요. */
+export async function addPlan(input: { id: string; title: string; startOn: string; days: number; items: PlanItem[]; wishId?: string | null }): Promise<PlanResult & { id?: string }> {
   const { me, partner, supabase } = await getPeople();
   const title = String(input.title ?? "").trim().slice(0, PLAN_MAX.title).toWellFormed();
-  const parsed = parsePlan(String(input.text ?? ""));
-  if (!title || parsed.over) return { ok: false, reason: "failed" };
+  const items = cleanItems(input.items);
+  if (!title || (input.items?.length ?? 0) > PLAN_MAX.items) return { ok: false, reason: "failed" };
   const { data, error } = await supabase
     .from("plans")
     .insert({
       id: String(input.id),
       title,
       start_on: isDate(input.startOn) ? input.startOn : null,
-      days: Math.max(planDays(input.days), parsed.days),
+      days: Math.max(planDays(input.days), ...items.map((i) => i.day)),
       wish_id: input.wishId || null,
-      items: cleanItems(parsed.items),
+      items,
     })
     .select("id")
     .single();

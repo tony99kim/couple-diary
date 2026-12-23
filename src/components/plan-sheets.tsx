@@ -7,7 +7,7 @@ import { NoteSheet } from "@/components/note-sheet";
 import { DaysPicker } from "@/components/plan-add";
 import { PlanTextarea } from "@/components/plan-textarea";
 import { Button, cx, inputClass } from "@/components/ui";
-import { OPTIONS, PLAN_MAX, delayOf, followers, insertItem, moveItem, planToText, reparsePlan, replaceItem, shiftTime, type Plan, type PlanItem } from "@/lib/plan";
+import { OPTIONS, PLAN_MAX, delayOf, durationLabel, durationOf, followers, insertItem, moveItem, planToText, reparsePlan, replaceItem, shiftTime, type Plan, type PlanItem } from "@/lib/plan";
 
 const failText = (reason?: PlanResult["reason"]) =>
   reason === "gone"
@@ -17,6 +17,7 @@ const failText = (reason?: PlanResult["reason"]) =>
       : "저장하지 못했어요. 바꾼 건 그대로 있으니 다시 눌러 주세요.";
 
 const labelClass = "px-1 text-sm font-semibold text-stone-600";
+const stepClass = "rounded-xl bg-brand-100 px-3.5 py-2 text-sm font-bold text-brand-600 active:bg-brand-200 disabled:opacity-40";
 
 /** 저장, 실패 안내, "고치다 닫기" 확인을 창마다 똑같이 */
 function useSheet(changed: boolean, onClose: () => void) {
@@ -75,9 +76,25 @@ function Chips<T extends string | number>({ items, value, onChange }: { items: {
 }
 
 /** 일정 하나 넣기·고치기 */
-export function PlanItemSheet({ plan, days, item, isNew, near, onClose }: { plan: Plan; days: number; item: PlanItem; isNew: boolean; near?: string; onClose: () => void }) {
+export function PlanItemSheet({
+  items,
+  days,
+  item,
+  isNew,
+  near,
+  save: send,
+  onClose,
+}: {
+  items: PlanItem[];
+  days: number;
+  item: PlanItem;
+  isNew: boolean;
+  near?: string;
+  save: (base: PlanItem[], next: PlanItem[]) => Promise<PlanResult>;
+  onClose: () => void;
+}) {
   // 연 뒤에 상대가 고쳐서 화면이 새로 그려져도, 열 때 본 목록을 기준으로 저장해요
-  const [base] = useState(plan.items);
+  const [base] = useState(items);
   const [draft, setDraft] = useState(item);
   const [picksText, setPicksText] = useState(item.picks.join(" / "));
   const [shift, setShift] = useState(true);
@@ -89,6 +106,7 @@ export function PlanItemSheet({ plan, days, item, isNew, near, onClose }: { plan
     title: draft.title.trim(),
     memo: draft.memo.trim(),
     end: draft.start ? draft.end : null,
+    fixed: draft.fixed && !!draft.start,
     picks,
     picked: draft.picked && picks.includes(draft.picked) ? draft.picked : null,
   };
@@ -100,9 +118,14 @@ export function PlanItemSheet({ plan, days, item, isNew, near, onClose }: { plan
   const after = delay ? followers(base, item.id) : [];
   const canShift = after.length > 0;
 
+  // 시작 시간을 옮기면 걸리는 시간은 그대로 두고 끝나는 시간도 같이 옮겨요
+  const setStart = (start: string | null) => set({ start, end: start && draft.start && draft.end ? shiftTime(start, durationOf(draft) ?? 0) : draft.end });
+  const duration = durationOf(next) ?? 0;
+  const setDuration = (min: number) => set({ end: min > 0 ? shiftTime(draft.start, Math.min(min, 1430)) : null });
+
   const save = () =>
-    sheet.run(() => savePlanItems(plan.id, base, isNew ? insertItem(base, next, next.option && next.day === item.day ? near : undefined) : replaceItem(base, next, canShift && shift ? delay : 0)));
-  const move = (by: -1 | 1) => sheet.run(() => savePlanItems(plan.id, base, moveItem(base, item.id, by)));
+    sheet.run(() => send(base, isNew ? insertItem(base, next, next.option && next.day === item.day ? near : undefined) : replaceItem(base, next, canShift && shift ? delay : 0)));
+  const move = (by: -1 | 1) => sheet.run(() => send(base, moveItem(base, item.id, by)));
   const canMove = (by: -1 | 1) => moveItem(base, item.id, by) !== base;
 
   // 쓰고 있는 안들 + 하나 더. 고를 때마다 다음 안이 이어서 나와요.
@@ -119,10 +142,21 @@ export function PlanItemSheet({ plan, days, item, isNew, near, onClose }: { plan
         시간 <span className="font-normal text-stone-500">(없어도 돼요)</span>
       </p>
       <div className="flex items-center gap-2">
-        <input type="time" aria-label="시작 시간" value={draft.start ?? ""} onChange={(e) => set({ start: e.target.value || null })} className={cx(inputClass, "min-h-12 px-3")} />
+        <input type="time" aria-label="시작 시간" value={draft.start ?? ""} onChange={(e) => setStart(e.target.value || null)} className={cx(inputClass, "min-h-12 px-3")} />
         <span className="text-stone-500">~</span>
         <input type="time" aria-label="끝나는 시간" disabled={!draft.start} value={next.end ?? ""} onChange={(e) => set({ end: e.target.value || null })} className={cx(inputClass, "min-h-12 px-3 disabled:opacity-50")} />
       </div>
+      {draft.start && (
+        <div className="flex items-center gap-2 rounded-2xl bg-brand-50/60 p-1.5 ring-1 ring-brand-100">
+          <button type="button" aria-label="10분 줄이기" disabled={duration === 0} onClick={() => setDuration(duration - 10)} className={stepClass}>
+            −10분
+          </button>
+          <span className="flex-1 text-center text-sm font-bold text-stone-800">{duration ? durationLabel(duration) : "걸리는 시간 안 정함"}</span>
+          <button type="button" aria-label="10분 늘리기" onClick={() => setDuration(duration + 10)} className={stepClass}>
+            +10분
+          </button>
+        </div>
+      )}
       {canShift && (
         <label className="flex items-center gap-3 rounded-2xl bg-amber-50 px-4 py-3">
           <span className="min-w-0 flex-1">
@@ -135,6 +169,15 @@ export function PlanItemSheet({ plan, days, item, isNew, near, onClose }: { plan
             </span>
           </span>
           <input type="checkbox" checked={shift} onChange={(e) => setShift(e.target.checked)} className="size-5 shrink-0 accent-brand-500" />
+        </label>
+      )}
+      {draft.start && (
+        <label className="flex items-center gap-3 px-1">
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-stone-600">시간 고정</span>
+            <span className="block text-xs leading-5 text-stone-500">영화 예매처럼, 앞 일정이 밀려도 이 시간은 그대로 둬요</span>
+          </span>
+          <input type="checkbox" checked={draft.fixed} onChange={(e) => set({ fixed: e.target.checked })} className="size-5 shrink-0 accent-brand-500" />
         </label>
       )}
       <label className={labelClass} htmlFor="item-picks">
@@ -178,7 +221,7 @@ export function PlanItemSheet({ plan, days, item, isNew, near, onClose }: { plan
             size="sm"
             disabled={sheet.pending}
             className={cx(sheet.armed === "delete" && "!text-brand-600")}
-            onClick={() => (sheet.armed === "delete" ? sheet.run(() => savePlanItems(plan.id, base, base.filter((i) => i.id !== item.id))) : sheet.setArmed("delete"))}
+            onClick={() => (sheet.armed === "delete" ? sheet.run(() => send(base, base.filter((i) => i.id !== item.id))) : sheet.setArmed("delete"))}
           >
             <Trash2 className="size-4" /> {sheet.armed === "delete" ? "정말 삭제?" : "삭제"}
           </Button>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 /** 휴대폰 키보드가 화면 아래를 가린 높이. 아래에 붙은 창이 키보드 위로 올라오게 해요. */
@@ -42,7 +43,8 @@ export function NoteSheet({ title, action, onClose, closeOnBackdrop = true, chil
       document.body.style.overflow = before;
     };
   }, []);
-  return (
+  // 흐림 효과가 있는 카드 안에서 열면 창이 카드에 갇혀서, 화면 맨 바깥에 그려요
+  return createPortal(
     <div
       className="fixed inset-x-0 top-0 z-50 flex items-end justify-center bg-black/30 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] md:items-center"
       style={{ bottom: keyboard }}
@@ -65,6 +67,7 @@ export function NoteSheet({ title, action, onClose, closeOnBackdrop = true, chil
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
