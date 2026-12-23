@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { DndContext, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type Modifier } from "@dnd-kit/core";
-import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Check, ExternalLink, Pin } from "lucide-react";
 import { markNote } from "@/app/actions";
@@ -13,6 +13,9 @@ import { pullLinks, splitsByLine, type NoteKind, type PartnerNote } from "@/lib/
 
 /** 세로 목록에서는 위아래로만 움직여요 */
 const onlyVertical: Modifier = ({ transform }) => ({ ...transform, x: 0 });
+
+/** 알약 모양은 길이가 달라서 서로 밀면 겹쳐 보여요. 나머지는 그대로 두고 들어갈 자리만 막대로 보여 줘요. */
+const stayPut: SortingStrategy = () => null;
 
 /** 고정한 노트는 늘 위, 해준 건 늘 아래라서 같은 묶음 안에서만 자리를 바꿔요 */
 const groupOf = (n: PartnerNote) => `${n.pinned}-${n.kind === "idea" && !!n.done_at}`;
@@ -65,7 +68,7 @@ export function NoteList({ kind, notes, sortable, onOpen, onLift, onMove }: Prop
         if (target !== from) onMove(arrayMove(notes, from, target).map((n) => n.id));
       }}
     >
-      <SortableContext items={notes.map((n) => n.id)} strategy={pills ? rectSortingStrategy : verticalListSortingStrategy}>
+      <SortableContext items={notes.map((n) => n.id)} strategy={pills ? stayPut : verticalListSortingStrategy}>
         <ul className={cx("mt-3", pills ? "flex flex-wrap gap-2" : "flex flex-col divide-y divide-brand-100/60")}>
           {notes.map((n) => (
             <NoteItem key={n.id} note={n} sortable={sortable} onOpen={() => onOpen(n)} />
@@ -91,7 +94,7 @@ function Links({ links }: { links: string[] }) {
 }
 
 function NoteItem({ note: n, sortable, onOpen }: { note: PartnerNote; sortable: boolean; onOpen: () => void }) {
-  const { listeners, attributes, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: n.id, disabled: !sortable });
+  const { listeners, attributes, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver, activeIndex, index } = useSortable({ id: n.id, disabled: !sortable });
   const drag = {
     ref: setNodeRef,
     style: { transform: CSS.Translate.toString(transform), transition },
@@ -105,7 +108,8 @@ function NoteItem({ note: n, sortable, onOpen }: { note: PartnerNote; sortable: 
 
   if (splitsByLine(n.kind)) {
     return (
-      <li {...drag} className={cx("flex max-w-full flex-wrap items-center gap-1", dragClass, isDragging && "scale-105")}>
+      <li {...drag} className={cx("flex max-w-full flex-wrap items-center gap-1", dragClass, isOver && !isDragging && "relative")}>
+        {isOver && !isDragging && <span aria-hidden className={cx("absolute inset-y-0.5 w-1 rounded-full bg-brand-500", activeIndex > index ? "-left-1.5" : "-right-1.5")} />}
         <button
           ref={setActivatorNodeRef}
           type="button"
