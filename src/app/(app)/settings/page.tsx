@@ -7,6 +7,7 @@ import { saveNickname } from "@/app/actions";
 import { TogetherForm } from "@/components/together-form";
 import { todayKST } from "@/lib/time";
 import { LogoutButton } from "@/components/logout-button";
+import { PushKinds } from "@/components/push-kinds";
 import { PushToggle } from "@/components/push-toggle";
 import { InviteCard } from "@/components/invite-card";
 import { SafeForm } from "@/components/safe-form";
@@ -26,7 +27,10 @@ export default function Settings() {
 
 async function Content() {
   const { me, partner, user, supabase } = await getPeople();
-  const { data: together } = await supabase.from("profiles").select("together_since").not("together_since", "is", null).limit(1);
+  const [{ data: together }, { data: off }] = await Promise.all([
+    supabase.from("profiles").select("together_since").not("together_since", "is", null).limit(1),
+    supabase.from("push_off").select("kind").eq("user_id", user.id),
+  ]);
   const since = (together?.[0]?.together_since as string | undefined) ?? "";
   return (
     <>
@@ -53,6 +57,8 @@ async function Content() {
       <Card id="push" className="scroll-mt-6">
         <SectionTitle icon={<Bell className="size-4" />}>알림</SectionTitle>
         <PushToggle />
+        {/* 못 불러오면 전부 켜진 것처럼 보이지 않게 감춰요 */}
+        {off && <PushKinds off={off.map((o) => o.kind)} />}
       </Card>
       <Link href="/guide" className="block">
         <Card className="flex items-center gap-3">

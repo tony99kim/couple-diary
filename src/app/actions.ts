@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getPeople, displayName } from "@/lib/data";
 import { sendPush } from "@/lib/push";
+import { isPushKind } from "@/lib/push-kinds";
 import { todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { removePhotos } from "@/lib/photos";
@@ -575,6 +576,17 @@ export async function removePushSubscription(endpoint: string) {
   await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
 }
 
+/** 알림 종류 하나를 켜거나 꺼요. 끈 것만 한 줄씩 남겨서, 두 기기에서 따로 바꿔도 서로 덮어쓰지 않아요. */
+export async function setPushKind(kind: string, on: boolean) {
+  if (!isPushKind(kind)) return;
+  const { user, supabase } = await getPeople();
+  const { error } = on
+    ? await supabase.from("push_off").delete().eq("user_id", user.id).eq("kind", kind)
+    : await supabase.from("push_off").upsert({ user_id: user.id, kind });
+  if (error) throw new Error("알림 설정을 바꾸지 못했어요.");
+  revalidatePath("/settings");
+}
+
 export async function sendTestPush() {
   const { user } = await getPeople();
   await sendPush([user.id], { title: "💌 알림 테스트", body: "알림이 잘 와요!", url: "/settings" });
@@ -758,14 +770,7 @@ export async function updateFeedback(formData: FormData) {
   if (error) throw new Error("바꾸지 못했어요.");
   // 상대가 보낸 의견을 반영했으면 알려 줘요
   if (status === "done" && data && data.author_id !== user.id) {
-    after(() =>
-      sendPush([data.author_id], {
-        title: `✅ ${josa(displayName(me), "이/가")} 의견을 반영했어요`,
-        body: reply ?? data.content.slice(0, 80),
-        url: "/feedback",
-        tag: "feedback",
-      }),
-    );
+    notifyPartner(data.author_id, `✅ ${josa(displayName(me), "이/가")} 의견을 반영했어요`, reply ?? data.content.slice(0, 80), "/feedback", "feedback");
   }
   revalidatePath("/feedback");
 }
