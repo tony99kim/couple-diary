@@ -36,6 +36,8 @@ export function PlanTextarea({ id, value, onChange, placeholder, className }: Pr
           setCaret(e.target.selectionStart);
         }}
         onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+        // 줄바꿈만 남아 있으면 비워서 예시가 다시 보이게
+        onBlur={() => value && !value.trim() && onChange("")}
         maxLength={PLAN_MAX.text}
         placeholder={placeholder}
         className={cx(inputClass, "field-sizing-content resize-none leading-6", className)}
