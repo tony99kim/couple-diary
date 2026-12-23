@@ -14,6 +14,7 @@ import { daysTogether } from "@/lib/together";
 import { VISIT_PHOTOS_MAX, mergePhotos, mergeReview } from "@/lib/visit";
 import { findLinkTitle } from "@/lib/link-title";
 import { NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, cleanKinds, isNoteKind, splitNote, type KindItem } from "@/lib/notes";
+import { PLAN_MAX, cleanItems, isDate, mergeItems, parsePlan, type PlanItem } from "@/lib/plan";
 
 /** 폼 값 꺼내기. 실수로 아주 긴 글을 붙여넣어도 앱이 무거워지지 않게 길이를 잘라요. */
 const text = (fd: FormData, key: string, max = 300) => String(fd.get(key) ?? "").trim().slice(0, max);
@@ -912,4 +913,91 @@ export async function moveNoteToDiary(id: string, base: string): Promise<NoteRes
   revalidatePath("/note");
   revalidatePath("/diary");
   return { ok: true, diaryId: String(data) };
+}
+
+// ── 데이트·여행 일정표 ──────────────────────────────────
+export type PlanResult = { ok: boolean; reason?: "gone" | "stale" | "failed" };
+
+const planDays = (n: unknown) => (Number.isInteger(n) ? Math.min(Math.max(Number(n), 1), PLAN_MAX.days) : 1);
+
+/** 글로 적은 일정을 나눠서 새 일정표로 담아요. id는 화면에서 정해서, 응답이 끊겨 다시 눌러도 두 개가 생기지 않아요. */
+export async function addPlan(input: { id: string; title: string; startOn: string; days: number; text: string; wishId?: string | null }): Promise<PlanResult & { id?: string }> {
+  const { me, partner, supabase } = await getPeople();
+  const title = String(input.title ?? "").trim().slice(0, PLAN_MAX.title).toWellFormed();
+  const parsed = parsePlan(String(input.text ?? ""));
+  if (!title || parsed.over) return { ok: false, reason: "failed" };
+  const { data, error } = await supabase
+    .from("plans")
+    .insert({
+      id: String(input.id),
+      title,
+      start_on: isDate(input.startOn) ? input.startOn : null,
+      days: Math.max(planDays(input.days), parsed.days),
+      wish_id: input.wishId || null,
+      items: cleanItems(parsed.items),
+    })
+    .select("id")
+    .single();
+  // 23505: 아까 저장은 됐는데 응답만 못 받았던 거예요
+  if (error) return error.code === "23505" ? { ok: true, id: String(input.id) } : { ok: false, reason: "failed" };
+  notifyPartner(partner?.id, `🗓 새 일정 (${displayName(me)})`, title, `/wish/plan/${data.id}`, "plan");
+  revalidatePath("/wish", "layout");
+  return { ok: true, id: data.id };
+}
+
+/** 이름·날짜·기간. 바꾼 칸만 받아서, 그 사이 상대가 고친 다른 칸을 되돌리지 않아요. */
+export async function updatePlan(id: string, input: { title?: string; startOn?: string | null; days?: number }): Promise<PlanResult> {
+  const { supabase } = await getPeople();
+  const patch: { title?: string; start_on?: string | null; days?: number } = {};
+  if (input.title !== undefined) patch.title = String(input.title).trim().slice(0, PLAN_MAX.title).toWellFormed();
+  if (patch.title === "") return { ok: false, reason: "failed" };
+  if (input.startOn !== undefined) patch.start_on = isDate(input.startOn) ? input.startOn : null;
+  if (input.days !== undefined) patch.days = planDays(input.days);
+  if (Object.keys(patch).length === 0) return { ok: true };
+  const { data, error } = await supabase
+    .from("plans")
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq("id", String(id))
+    .select("id");
+  if (error) return { ok: false, reason: "failed" };
+  revalidatePath("/wish", "layout");
+  return data.length > 0 ? { ok: true } : { ok: false, reason: "gone" };
+}
+
+/** base는 고치기 시작할 때 본 목록. 내가 바꾼 것만 지금 목록에 얹어서, 둘이 같이 고쳐도 서로 지우지 않아요. */
+export async function savePlanItems(id: string, base: PlanItem[], next: PlanItem[], days?: number): Promise<PlanResult> {
+  const { supabase } = await getPeople();
+  const [b, n] = [cleanItems(base), cleanItems(next)];
+  for (let i = 0; i < 4; i++) {
+    const { data: now, error } = await supabase.from("plans").select("items, days, updated_at").eq("id", String(id)).maybeSingle();
+    if (error) return { ok: false, reason: "failed" };
+    if (!now) return { ok: false, reason: "gone" };
+    const items = mergeItems(b, n, cleanItems(now.items));
+    if (!items) {
+      revalidatePath("/wish", "layout");
+      return { ok: false, reason: "stale" };
+    }
+    if (items.length > PLAN_MAX.items) return { ok: false, reason: "failed" };
+    const { data, error: failed } = await supabase
+      .from("plans")
+      .update({ items, days: Math.max(now.days, planDays(days), ...items.map((x) => x.day)), updated_at: new Date().toISOString() })
+      .eq("id", String(id))
+      .eq("updated_at", now.updated_at)
+      .select("id");
+    if (failed) return { ok: false, reason: "failed" };
+    if (data.length > 0) {
+      revalidatePath("/wish", "layout");
+      return { ok: true };
+    }
+    // 읽고 쓰는 사이에 상대가 저장했으면 새 목록으로 다시 합쳐요
+  }
+  return { ok: false, reason: "failed" };
+}
+
+export async function deletePlan(formData: FormData) {
+  const { supabase } = await getPeople();
+  const { error } = await supabase.from("plans").delete().eq("id", text(formData, "id"));
+  if (error) throw new Error("지우지 못했어요.");
+  revalidatePath("/wish", "layout");
+  redirect("/wish?kind=plan");
 }
