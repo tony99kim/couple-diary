@@ -1,18 +1,25 @@
 "use client";
 
-import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
-import { Lightbulb, Plus, Search, X } from "lucide-react";
+import { useCallback, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { Lightbulb, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { flushSync } from "react-dom";
 import { addNotes, reorderNotes } from "@/app/actions";
 import { NoteEditor } from "@/components/note-editor";
 import { KindChips, LabelPicker } from "@/components/note-fields";
+import { NoteKinds } from "@/components/note-kinds";
 import { NoteList } from "@/components/note-list";
+import { NoteSheet } from "@/components/note-sheet";
 import { Button, Card, cx, inputClass } from "@/components/ui";
-import { NOTE_BATCH_MAX, NOTE_KINDS, NOTE_KIND_KEYS, NOTE_MAX, isNoteKind, splitNote, splitsByLine, type NoteKind, type PartnerNote } from "@/lib/notes";
+import { NOTE_BATCH_MAX, NOTE_MAX, isNoteKind, placeholderFor, splitNote, splitsByLine, type KindItem, type NoteKind, type PartnerNote } from "@/lib/notes";
 
 type Props = {
   notes: PartnerNote[];
+  kinds: KindItem[];
+  /** 분류를 마지막으로 바꾼 때 (바꾼 적이 없으면 null) */
+  kindsBase: string | null;
   userId: string;
-  prompt: { kind: NoteKind; q: string };
+  partnerName: string;
+  prompt: { kind: NoteKind; q: string } | null;
 };
 
 const PREVIEW = 6;
@@ -31,18 +38,21 @@ const allSaved = (notes: PartnerNote[], kind: NoteKind, content: string) => {
   return pieces.length > 0 && pieces.every((p) => notes.some((n) => n.kind === kind && n.content === p));
 };
 
-export function NoteBook({ notes, userId, prompt }: Props) {
-  const [kind, setKind] = useState<NoteKind>("like");
+export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt }: Props) {
+  const [kind, setKind] = useState<NoteKind>(() => kinds.find((k) => !k.hidden)?.key ?? "like");
   const [label, setLabel] = useState("");
   const [content, setContent] = useState("");
   const [hint, setHint] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [arranging, setArranging] = useState(false);
+  // 잠깐 떴다 사라지는 안내
+  const [toast, setToast] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<Set<NoteKind>>(new Set());
   const [editing, setEditing] = useState<PartnerNote | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const composer = useRef<HTMLDivElement>(null);
 
   // 쓰다 만 글은 이 기기에만 보관해요 (로그아웃하면 지워져요)
   const draftKey = `note-draft:${userId}`;
@@ -52,7 +62,7 @@ export function NoteBook({ notes, userId, prompt }: Props) {
   useEffect(() => {
     try {
       const d = JSON.parse(localStorage.getItem(draftKey) ?? "null");
-      if (d && isNoteKind(d.kind) && typeof d.content === "string") {
+      if (d && isNoteKind(d.kind) && kinds.some((k) => k.key === d.kind) && typeof d.content === "string") {
         if (d.sending) {
           if (allSaved(notes, d.kind, d.content)) {
             localStorage.removeItem(draftKey);
@@ -90,14 +100,27 @@ export function NoteBook({ notes, userId, prompt }: Props) {
   const pieces = splitNote(kind, content).length;
   const tooMany = pieces > NOTE_BATCH_MAX;
 
-  /** 분류를 고르고 바로 적기 시작 */
+  /** 적는 창을 열어요. 쓰던 글이 있으면 분류만 바꾸고 글은 그대로 둬요. */
   const write = (k: NoteKind, q: string | null = null) => {
-    setKind(k);
-    setHint(q);
-    setMsg(null);
+    // 창을 띄운 뒤 같은 누름 안에서 바로 focus해야 휴대폰 키보드가 올라와요
+    flushSync(() => {
+      setKind(k);
+      setHint(q);
+      setError(null);
+      setToast(null);
+      setWriting(true);
+    });
     box.current?.focus({ preventScroll: true });
-    composer.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2500);
+    return () => clearTimeout(t);
+  }, [toast]);
+  const closeEditor = useCallback((done?: string) => {
+    setEditing(null);
+    if (done) setToast(done);
+  }, []);
 
   const add = () => {
     if (pending || pieces === 0 || tooMany) return;
@@ -107,6 +130,7 @@ export function NoteBook({ notes, userId, prompt }: Props) {
         localStorage.setItem(draftKey, JSON.stringify({ kind, label, content, sending }));
       } catch {}
     };
+    setError(null);
     keep(true);
     start(async () => {
       try {
@@ -118,10 +142,11 @@ export function NoteBook({ notes, userId, prompt }: Props) {
         setContent("");
         setLabel("");
         setHint(null);
-        setMsg({ ok: true, text: pieces > 1 ? `${pieces}개를 담았어요` : "담았어요" });
+        setWriting(false);
+        setToast(pieces > 1 ? `${pieces}개를 담았어요` : "담았어요");
       } catch {
         keep(false);
-        setMsg({ ok: false, text: "담지 못했어요. 적은 건 그대로 있으니 잠시 뒤 다시 눌러 주세요." });
+        setError("담지 못했어요. 적은 건 그대로 있으니 잠시 뒤 다시 눌러 주세요.");
       }
     });
   };
@@ -144,67 +169,58 @@ export function NoteBook({ notes, userId, prompt }: Props) {
 
   const shown = q ? ordered.filter((n) => `${n.label ?? ""} ${n.content}`.toLowerCase().includes(q)) : ordered;
 
+  const current = kinds.find((k) => k.key === kind) ?? kinds[0];
+  const visible = kinds.filter((k) => !k.hidden);
+  const hidden = kinds.filter((k) => k.hidden);
+  const counts = new Map<NoteKind, number>();
+  for (const n of notes) counts.set(n.kind, (counts.get(n.kind) ?? 0) + 1);
+  const hiddenNotes = hidden.reduce((sum, k) => sum + (counts.get(k.key) ?? 0), 0);
+  const drafting = content.trim().length > 0;
+
   return (
     <>
-      <button
-        type="button"
-        onClick={() => write(prompt.kind, prompt.q)}
-        className="flex items-center gap-3 rounded-3xl bg-amber-50/80 px-4 py-3.5 text-left ring-1 ring-amber-100 transition active:scale-[0.99]"
-      >
-        <Lightbulb className="size-5 shrink-0 text-amber-600" />
-        <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-stone-700">{prompt.q}</span>
-        <span className="shrink-0 text-xs font-bold text-amber-600">적기</span>
-      </button>
-
-      <div ref={composer}>
-        <Card className="flex flex-col gap-3">
-          <KindChips value={kind} onChange={(k) => write(k)} />
-          {kind === "info" && <LabelPicker value={label} onChange={setLabel} />}
-          <textarea
-            ref={box}
-            value={content}
-            onChange={(e) => {
-              setContent(e.target.value);
-              setMsg(null);
-            }}
-            rows={kind === "letter" ? 6 : 2}
-            maxLength={NOTE_MAX}
-            aria-label={`${NOTE_KINDS[kind].label} 적기`}
-            placeholder={hint ?? NOTE_KINDS[kind].placeholder}
-            className={cx(inputClass, "field-sizing-content max-h-80 resize-none leading-6")}
-          />
-          <div className="flex items-center justify-between gap-3">
-            <p role="status" className={cx("min-w-0 text-xs", msg && !msg.ok ? "font-semibold text-brand-600" : "text-stone-400")}>
-              {tooMany ? `한 번에 ${NOTE_BATCH_MAX}개까지 담을 수 있어요` : (msg?.text ?? "나만 볼 수 있고 알림도 가지 않아요")}
-            </p>
-            <Button size="sm" disabled={pending || pieces === 0 || tooMany} onClick={add}>
-              <Plus className="size-4" /> {pending ? "담는 중…" : splitsByLine(kind) && pieces > 1 ? `${pieces}개 담기` : "담기"}
-            </Button>
-          </div>
-        </Card>
-      </div>
-
-      {notes.length > 0 && (
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-stone-400" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="노트에서 찾기"
-            aria-label="노트에서 찾기"
-            className={cx(inputClass, "!rounded-full !bg-white/90 !px-11")}
-          />
-          {query && (
-            <button type="button" aria-label="검색 지우기" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-stone-400">
-              <X className="size-4" />
-            </button>
-          )}
-        </div>
+      {prompt && (
+        <button
+          type="button"
+          onClick={() => write(prompt.kind, prompt.q)}
+          className="flex items-center gap-3 rounded-3xl bg-amber-50/80 px-4 py-3 text-left ring-1 ring-amber-100 transition active:scale-[0.99]"
+        >
+          <Lightbulb className="size-5 shrink-0 text-amber-600" />
+          <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-stone-700">{prompt.q}</span>
+          <span className="shrink-0 text-xs font-bold text-amber-600">적기</span>
+        </button>
       )}
+
+      <div className="flex items-center gap-2">
+        {notes.length > 0 && (
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-stone-400" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="노트에서 찾기"
+              aria-label="노트에서 찾기"
+              className={cx(inputClass, "!rounded-full !bg-white/90 !px-11")}
+            />
+            {query && (
+              <button type="button" aria-label="검색 지우기" onClick={() => setQuery("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-stone-400">
+                <X className="size-4" />
+              </button>
+            )}
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => setArranging(true)}
+          className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/90 px-4 py-3 text-sm font-semibold text-stone-500 ring-1 ring-brand-100 active:scale-[0.97]"
+        >
+          <SlidersHorizontal className="size-4" /> 분류
+        </button>
+      </div>
       {!q && notes.length > 1 && <p className="-mt-2 px-2 text-xs text-stone-400">노트를 꾹 누른 채 움직이면 순서를 바꿀 수 있어요</p>}
       {q && shown.length === 0 && <p className="py-6 text-center text-sm text-stone-400">찾는 내용이 없어요</p>}
 
-      {NOTE_KIND_KEYS.map((k) => {
+      {(q ? kinds : visible).map(({ key: k, label: name, emoji }) => {
         const all = shown.filter((n) => n.kind === k);
         if (q && all.length === 0) return null;
         // 해준 건 아래로
@@ -215,12 +231,12 @@ export function NoteBook({ notes, userId, prompt }: Props) {
         return (
           <Card key={k} className={cx(list.length === 0 && "!py-3.5")}>
             <div className="flex items-center gap-2">
-              <span className="text-lg">{NOTE_KINDS[k].emoji}</span>
-              <h2 className="text-[15px] font-bold text-stone-800">{NOTE_KINDS[k].label}</h2>
+              <span className="text-lg">{emoji}</span>
+              <h2 className="text-[15px] font-bold text-stone-800">{name}</h2>
               {list.length > 0 && <span className="text-xs font-semibold text-stone-400">{list.length}</span>}
               <button
                 type="button"
-                aria-label={`${NOTE_KINDS[k].label} 적기`}
+                aria-label={`${name} 적기`}
                 onClick={() => write(k)}
                 className="ml-auto flex size-9 items-center justify-center rounded-full bg-brand-50 text-brand-500 active:scale-90"
               >
@@ -228,14 +244,7 @@ export function NoteBook({ notes, userId, prompt }: Props) {
               </button>
             </div>
             {list.length > 0 && (
-              <NoteList
-                kind={k}
-                notes={visible}
-                sortable={!q}
-                onOpen={setEditing}
-                onLift={() => setExpanded((e) => new Set(e).add(k))}
-                onMove={(moved) => move(k, moved, list)}
-              />
+              <NoteList kind={k} notes={visible} sortable={!q} onOpen={setEditing} onLift={() => setExpanded((e) => new Set(e).add(k))} onMove={(moved) => move(k, moved, list)} />
             )}
             {moveFailed === k && (
               <p role="alert" className="mt-2 text-xs font-semibold text-brand-600">
@@ -251,7 +260,66 @@ export function NoteBook({ notes, userId, prompt }: Props) {
         );
       })}
 
-      {editing && <NoteEditor key={editing.id} note={editing} userId={userId} onClose={() => setEditing(null)} />}
+      {!q && hidden.length > 0 && (
+        <button type="button" onClick={() => setArranging(true)} className="py-1 text-center text-xs font-semibold text-stone-400">
+          숨긴 분류 {hidden.length}개{hiddenNotes > 0 && ` · 노트 ${hiddenNotes}개`}
+        </button>
+      )}
+
+      {/* 하단 메뉴 바로 위, 본문 폭의 오른쪽 끝 */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.25rem)] z-20 mx-auto flex max-w-md flex-col items-end gap-2 px-5 md:max-w-2xl md:px-8">
+        <p role="status" className={cx("self-center rounded-full bg-ink px-4 py-2 text-sm font-semibold text-onink shadow-soft transition-opacity", !toast && "opacity-0")}>
+          {toast}
+        </p>
+        <button
+          type="button"
+          aria-label={drafting ? "쓰던 노트 이어 쓰기" : "새 노트 적기"}
+          onClick={() => write(kind, hint)}
+          className="pointer-events-auto flex h-14 min-w-14 items-center justify-center gap-1.5 rounded-full bg-brand-500 px-4 font-semibold text-onbrand shadow-[0_8px_20px_-6px_rgb(236_90_126/0.7)] active:scale-95"
+        >
+          <Plus className="size-6" strokeWidth={2.5} />
+          {drafting && <span className="pr-1 text-sm">이어 쓰기</span>}
+        </button>
+      </div>
+
+      {writing && (
+        <NoteSheet title="노트 적기" onClose={() => !pending && setWriting(false)}>
+          {hint && <p className="text-[15px] font-semibold leading-snug text-amber-600">{hint}</p>}
+          <KindChips
+            kinds={kinds}
+            value={kind}
+            onChange={(k) => {
+              setKind(k);
+              setHint(null);
+              box.current?.focus({ preventScroll: true });
+            }}
+          />
+          {kind === "info" && <LabelPicker value={label} onChange={setLabel} />}
+          <textarea
+            ref={box}
+            value={content}
+            onChange={(e) => {
+              setContent(e.target.value);
+              setError(null);
+            }}
+            rows={kind === "letter" ? 6 : 3}
+            maxLength={NOTE_MAX}
+            aria-label={`${current.label} 적기`}
+            placeholder={placeholderFor(current)}
+            className={cx(inputClass, "field-sizing-content max-h-[40dvh] shrink-0 resize-none leading-6")}
+          />
+          <div className="flex items-center justify-between gap-3">
+            <p role={error ? "alert" : undefined} className={cx("min-w-0 text-xs", error ? "font-semibold text-brand-600" : "text-stone-400")}>
+              {tooMany ? `한 번에 ${NOTE_BATCH_MAX}개까지 담을 수 있어요` : (error ?? "나만 볼 수 있고 알림도 가지 않아요")}
+            </p>
+            <Button size="sm" disabled={pending || pieces === 0 || tooMany} onClick={add}>
+              <Plus className="size-4" /> {pending ? "담는 중…" : splitsByLine(kind) && pieces > 1 ? `${pieces}개 담기` : "담기"}
+            </Button>
+          </div>
+        </NoteSheet>
+      )}
+      {arranging && <NoteKinds kinds={kinds} base={kindsBase} counts={counts} onClose={() => setArranging(false)} />}
+      {editing && <NoteEditor key={editing.id} note={editing} kinds={kinds} userId={userId} partnerName={partnerName} onClose={closeEditor} />}
     </>
   );
 }
