@@ -775,7 +775,7 @@ export async function addNotes(input: NoteInput): Promise<NoteResult> {
   if (!isNoteKind(kind)) return { ok: false, reason: "failed" };
   const items = splitNote(kind, String(input.content ?? ""));
   if (items.length === 0 || items.length > NOTE_BATCH_MAX) return { ok: false, reason: "failed" };
-  // 한꺼번에 담아도 적은 순서가 남게 시각을 1ms씩 다르게 해요 (목록은 새것이 위라 첫 줄이 가장 나중)
+  // 한꺼번에 담아도 적은 순서가 남게 순서 값을 조금씩 다르게 해요 (새것이 위, 그 안에서는 첫 줄이 위)
   const now = Date.now();
   const { error } = await supabase.from("partner_notes").insert(
     items.map((content, i) => ({
@@ -783,7 +783,7 @@ export async function addNotes(input: NoteInput): Promise<NoteResult> {
       kind,
       label: noteLabel(kind, input.label),
       content,
-      created_at: new Date(now + items.length - 1 - i).toISOString(),
+      sort: (now + items.length - 1 - i) / 1000,
     })),
   );
   if (error) return { ok: false, reason: "failed" };
@@ -818,6 +818,17 @@ export async function markNote(id: string, mark: { pinned?: boolean; done?: bool
   if (typeof mark.done === "boolean") patch.done_at = mark.done ? new Date().toISOString() : null;
   if (Object.keys(patch).length === 0) return { ok: false, reason: "failed" };
   const { error } = await supabase.from("partner_notes").update(patch).eq("id", String(id)).eq("author_id", user.id);
+  if (error) return { ok: false, reason: "failed" };
+  revalidatePath("/note");
+  return { ok: true };
+}
+
+/** 꾹 눌러 옮긴 순서. 한 분류의 노트 번호를 위에서부터 받아요. */
+export async function reorderNotes(ids: string[]): Promise<NoteResult> {
+  const { supabase } = await getPeople();
+  const list = [...new Set(ids.filter((id) => typeof id === "string"))].slice(0, 1000);
+  if (list.length < 2) return { ok: false, reason: "failed" };
+  const { error } = await supabase.rpc("reorder_partner_notes", { ids: list });
   if (error) return { ok: false, reason: "failed" };
   revalidatePath("/note");
   return { ok: true };

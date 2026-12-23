@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { Check, ExternalLink, Lightbulb, Pin, Plus, Search, X } from "lucide-react";
-import { addNotes, markNote } from "@/app/actions";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { Lightbulb, Plus, Search, X } from "lucide-react";
+import { addNotes, reorderNotes } from "@/app/actions";
 import { NoteEditor } from "@/components/note-editor";
 import { KindChips, LabelPicker } from "@/components/note-fields";
+import { NoteList } from "@/components/note-list";
 import { Button, Card, cx, inputClass } from "@/components/ui";
-import { linkLabel } from "@/lib/link-label";
-import { formatDate } from "@/lib/time";
-import { NOTE_BATCH_MAX, NOTE_KINDS, NOTE_KIND_KEYS, NOTE_MAX, isNoteKind, pullLinks, splitNote, splitsByLine, type NoteKind, type PartnerNote } from "@/lib/notes";
+import { NOTE_BATCH_MAX, NOTE_KINDS, NOTE_KIND_KEYS, NOTE_MAX, isNoteKind, splitNote, splitsByLine, type NoteKind, type PartnerNote } from "@/lib/notes";
 
 type Props = {
   notes: PartnerNote[];
@@ -17,6 +16,14 @@ type Props = {
 };
 
 const PREVIEW = 6;
+
+/** ids에 있는 노트끼리만 자리를 바꿔요 */
+function applyOrder(notes: PartnerNote[], ids: string[]) {
+  const byId = new Map(notes.map((n) => [n.id, n]));
+  const queue = ids.flatMap((id) => byId.get(id) ?? []);
+  const moving = new Set(ids);
+  return notes.map((n) => (moving.has(n.id) ? queue.shift()! : n));
+}
 
 /** 보낸 글이 이미 노트에 다 담겨 있는지 */
 const allSaved = (notes: PartnerNote[], kind: NoteKind, content: string) => {
@@ -120,7 +127,22 @@ export function NoteBook({ notes, userId, prompt }: Props) {
   };
 
   const q = query.trim().toLowerCase();
-  const shown = q ? notes.filter((n) => `${n.label ?? ""} ${n.content}`.toLowerCase().includes(q)) : notes;
+  // 옮긴 순서는 저장이 끝나기 전에도 바로 보여 줘요. 저장에 실패하면 원래 순서로 돌아가요.
+  const [ordered, setOrdered] = useOptimistic(notes, applyOrder);
+  const [, startMove] = useTransition();
+  const [moveFailed, setMoveFailed] = useState<NoteKind | null>(null);
+  const move = (k: NoteKind, moved: string[], list: PartnerNote[]) => {
+    // 접혀 있어 안 보이던 노트는 원래 순서대로 뒤에 붙여요
+    const ids = [...moved, ...list.map((n) => n.id).filter((id) => !moved.includes(id))];
+    setMoveFailed(null);
+    startMove(async () => {
+      setOrdered(ids);
+      const res = await reorderNotes(ids).catch(() => ({ ok: false }));
+      if (!res.ok) setMoveFailed(k);
+    });
+  };
+
+  const shown = q ? ordered.filter((n) => `${n.label ?? ""} ${n.content}`.toLowerCase().includes(q)) : ordered;
 
   return (
     <>
@@ -179,6 +201,7 @@ export function NoteBook({ notes, userId, prompt }: Props) {
           )}
         </div>
       )}
+      {!q && notes.length > 1 && <p className="-mt-2 px-2 text-xs text-stone-400">노트를 꾹 누른 채 움직이면 순서를 바꿀 수 있어요</p>}
       {q && shown.length === 0 && <p className="py-6 text-center text-sm text-stone-400">찾는 내용이 없어요</p>}
 
       {NOTE_KIND_KEYS.map((k) => {
@@ -205,11 +228,19 @@ export function NoteBook({ notes, userId, prompt }: Props) {
               </button>
             </div>
             {list.length > 0 && (
-              <ul className={cx("mt-3", splitsByLine(k) ? "flex flex-wrap gap-2" : "flex flex-col divide-y divide-brand-100/60")}>
-                {visible.map((n) => (
-                  <NoteItem key={n.id} note={n} onOpen={() => setEditing(n)} />
-                ))}
-              </ul>
+              <NoteList
+                kind={k}
+                notes={visible}
+                sortable={!q}
+                onOpen={setEditing}
+                onLift={() => setExpanded((e) => new Set(e).add(k))}
+                onMove={(moved) => move(k, moved, list)}
+              />
+            )}
+            {moveFailed === k && (
+              <p role="alert" className="mt-2 text-xs font-semibold text-brand-600">
+                순서를 저장하지 못했어요. 다시 옮겨 주세요.
+              </p>
             )}
             {!open && list.length > limit && (
               <button type="button" onClick={() => setExpanded((s) => new Set(s).add(k))} className="mt-2 w-full py-2 text-center text-sm font-semibold text-stone-400">
@@ -222,91 +253,5 @@ export function NoteBook({ notes, userId, prompt }: Props) {
 
       {editing && <NoteEditor key={editing.id} note={editing} userId={userId} onClose={() => setEditing(null)} />}
     </>
-  );
-}
-
-function Links({ links }: { links: string[] }) {
-  return links.map((u) => (
-    <a
-      key={u}
-      href={u}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex max-w-full items-center gap-1 rounded-full bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-600"
-    >
-      <ExternalLink className="size-3 shrink-0" /> <span className="truncate">{linkLabel(u)}</span>
-    </a>
-  ));
-}
-
-function NoteItem({ note: n, onOpen }: { note: PartnerNote; onOpen: () => void }) {
-  const [pending, start] = useTransition();
-  const [failed, setFailed] = useState(false);
-  const { text, links } = pullLinks(n.content);
-
-  if (splitsByLine(n.kind)) {
-    return (
-      <li className="flex max-w-full flex-wrap items-center gap-1">
-        <button
-          type="button"
-          onClick={onOpen}
-          className={cx(
-            "flex max-w-full items-center gap-1 rounded-2xl px-3.5 py-2 text-left text-sm font-medium active:scale-[0.97]",
-            n.kind === "like" ? "bg-brand-50 text-brand-600" : "bg-stone-100 text-stone-600",
-          )}
-        >
-          {n.pinned && <Pin className="size-3 shrink-0" />}
-          <span className="min-w-0 break-words">{text || "링크"}</span>
-        </button>
-        <Links links={links} />
-      </li>
-    );
-  }
-
-  const done = !!n.done_at;
-  return (
-    <li className="flex items-start gap-2 py-3 first:pt-1 last:pb-0">
-      {n.kind === "idea" && (
-        <button
-          type="button"
-          aria-label={done ? "아직 안 해준 걸로 바꾸기" : "해줬어요"}
-          aria-pressed={done}
-          disabled={pending}
-          onClick={() =>
-            start(async () => {
-              const res = await markNote(n.id, { done: !done }).catch(() => ({ ok: false }));
-              setFailed(!res.ok);
-            })
-          }
-          className="-m-2 shrink-0 p-2 disabled:opacity-50"
-        >
-          <span className={cx("mt-0.5 flex size-5 items-center justify-center rounded-full ring-2", done ? "bg-brand-500 text-onbrand ring-brand-500" : "ring-brand-200")}>
-            {done && <Check className="size-3" strokeWidth={3} />}
-          </span>
-        </button>
-      )}
-      <div className="min-w-0 flex-1">
-        <button type="button" onClick={onOpen} className="block w-full text-left">
-          {n.kind === "info" && n.label && <span className="mb-0.5 block text-xs font-semibold text-brand-500">{n.label}</span>}
-          <span
-            className={cx(
-              "whitespace-pre-wrap break-words text-[15px] leading-6",
-              n.kind === "letter" ? "line-clamp-3" : "line-clamp-6",
-              done ? "text-stone-400 line-through" : "text-stone-800",
-            )}
-          >
-            {n.pinned && <Pin className="mr-1 inline size-3.5 text-brand-500" />}
-            {text || "링크"}
-          </span>
-          {n.kind === "moment" && <span className="mt-0.5 block text-xs text-stone-400">{formatDate(n.created_at)}</span>}
-        </button>
-        {links.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            <Links links={links} />
-          </div>
-        )}
-        {failed && <p className="mt-1 text-xs font-semibold text-brand-600">바꾸지 못했어요. 다시 눌러 주세요.</p>}
-      </div>
-    </li>
   );
 }
