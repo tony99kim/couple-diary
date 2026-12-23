@@ -25,6 +25,12 @@ function applyOrder(notes: PartnerNote[], ids: string[]) {
   return notes.map((n) => (moving.has(n.id) ? queue.shift()! : n));
 }
 
+/** 보낸 글이 이미 노트에 다 담겨 있는지 */
+const allSaved = (notes: PartnerNote[], kind: NoteKind, content: string) => {
+  const pieces = splitNote(kind, content);
+  return pieces.length > 0 && pieces.every((p) => notes.some((n) => n.kind === kind && n.content === p));
+};
+
 export function NoteBook({ notes, userId, prompt }: Props) {
   const [kind, setKind] = useState<NoteKind>("like");
   const [label, setLabel] = useState("");
@@ -41,10 +47,19 @@ export function NoteBook({ notes, userId, prompt }: Props) {
   // 쓰다 만 글은 이 기기에만 보관해요 (로그아웃하면 지워져요)
   const draftKey = `note-draft:${userId}`;
   const ready = useRef(false);
+  // 담기를 누른 뒤 결과를 못 본 글. 노트에 담긴 게 보이면 입력칸에서 지워요 (두 번 담지 않게).
+  const unsure = useRef<{ kind: NoteKind; content: string } | null>(null);
   useEffect(() => {
     try {
       const d = JSON.parse(localStorage.getItem(draftKey) ?? "null");
       if (d && isNoteKind(d.kind) && typeof d.content === "string") {
+        if (d.sending) {
+          if (allSaved(notes, d.kind, d.content)) {
+            localStorage.removeItem(draftKey);
+            return;
+          }
+          unsure.current = { kind: d.kind, content: d.content };
+        }
         /* eslint-disable react-hooks/set-state-in-effect -- 한 번만 복원 */
         setKind(d.kind);
         setLabel(typeof d.label === "string" ? d.label : "");
@@ -52,6 +67,7 @@ export function NoteBook({ notes, userId, prompt }: Props) {
         /* eslint-enable react-hooks/set-state-in-effect */
       }
     } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 열 때 한 번만
   }, [draftKey]);
   useEffect(() => {
     // 첫 화면의 빈 칸이 보관해 둔 글을 지우지 않게 한 번 건너뛰어요
@@ -64,6 +80,12 @@ export function NoteBook({ notes, userId, prompt }: Props) {
       else localStorage.removeItem(draftKey);
     } catch {}
   }, [draftKey, kind, label, content]);
+  useEffect(() => {
+    const u = unsure.current;
+    if (!u || !allSaved(notes, u.kind, u.content)) return;
+    unsure.current = null;
+    setContent((c) => (c === u.content ? "" : c));
+  }, [notes]);
 
   const pieces = splitNote(kind, content).length;
   const tooMany = pieces > NOTE_BATCH_MAX;
@@ -79,15 +101,26 @@ export function NoteBook({ notes, userId, prompt }: Props) {
 
   const add = () => {
     if (pending || pieces === 0 || tooMany) return;
+    // 결과를 보기 전에 화면을 나가도 다시 열 때 담겼는지 확인할 수 있게 표시해 둬요
+    const keep = (sending: boolean) => {
+      try {
+        localStorage.setItem(draftKey, JSON.stringify({ kind, label, content, sending }));
+      } catch {}
+    };
+    keep(true);
     start(async () => {
       try {
         const res = await addNotes({ kind, label, content });
         if (!res.ok) throw new Error();
+        try {
+          localStorage.removeItem(draftKey);
+        } catch {}
         setContent("");
         setLabel("");
         setHint(null);
         setMsg({ ok: true, text: pieces > 1 ? `${pieces}개를 담았어요` : "담았어요" });
       } catch {
+        keep(false);
         setMsg({ ok: false, text: "담지 못했어요. 적은 건 그대로 있으니 잠시 뒤 다시 눌러 주세요." });
       }
     });

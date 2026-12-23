@@ -52,10 +52,15 @@ export function DiaryEditor({ partnerName, initial }: Props) {
   const isDraftMode = !initial || initial.is_draft;
   const dirty = useRef(false);
   const publishingRef = useRef(false);
-  const latest = useRef({ title, content, isPrivate, id, photos });
+  const [uploading, setUploading] = useState(false);
+  // 서버가 준 초안 번호. 화면이 다시 그려지기 전에도 바로 쓸 수 있게 따로 들고 있어요.
+  const idRef = useRef<string | null>(initial?.id ?? null);
+  // 진행 중인 임시저장. 겹쳐 보내면 초안이 두 개 생겨서, 앞의 것이 끝난 뒤에 보내요.
+  const saving = useRef<Promise<void> | null>(null);
+  const latest = useRef({ title, content, isPrivate, photos });
   useEffect(() => {
-    latest.current = { title, content, isPrivate, id, photos };
-  }, [title, content, isPrivate, id, photos]);
+    latest.current = { title, content, isPrivate, photos };
+  }, [title, content, isPrivate, photos]);
 
   // 처음 열 때: 이 기기에 서버보다 새로운 내용(저장이 안 됐던 것)이 남아 있으면 불러와요
   useEffect(() => {
@@ -86,7 +91,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
     writeBackup(id ?? initial?.id ?? null, { title, content, isPrivate, photos, at: Date.now() });
   }, [title, content, isPrivate, photos, id, initial?.id]);
 
-  const save = useCallback(async () => {
+  const saveOnce = useCallback(async () => {
     // 올리는 중에는 임시저장하지 않아요 (올린 뒤에 같은 글이 임시저장본으로 또 생기지 않게)
     if (publishingRef.current) return;
     const cur = latest.current;
@@ -96,25 +101,42 @@ export function DiaryEditor({ partnerName, initial }: Props) {
       return;
     }
     setStatus("saving");
+    const curId = idRef.current;
     try {
-      const res = await saveDraft({ id: cur.id, title: cur.title, content: cur.content, is_private: cur.isPrivate, photos: cur.photos });
+      const res = await saveDraft({ id: curId, title: cur.title, content: cur.content, is_private: cur.isPrivate, photos: cur.photos });
       // 서버에 저장됐으니 기기 보관본은 지워요 (저장하는 사이 또 고쳤으면 남겨 둬요)
+      idRef.current = res.id;
       const now = latest.current;
-      if (now.title === cur.title && now.content === cur.content && now.photos === cur.photos && now.isPrivate === cur.isPrivate) {
-        clearBackup(null, cur.id, res.id);
+      const unchanged = now.title === cur.title && now.content === cur.content && now.photos === cur.photos && now.isPrivate === cur.isPrivate;
+      if (unchanged) {
+        clearBackup(null, curId, res.id);
       } else {
         writeBackup(res.id, { title: now.title, content: now.content, isPrivate: now.isPrivate, photos: now.photos, at: Date.now() });
         clearBackup(null);
       }
       setId(res.id);
-      if (!cur.id) window.history.replaceState(null, "", `/diary/new?draft=${res.id}`);
+      // 이미 다른 화면으로 나갔으면 주소를 바꾸지 않아요
+      if (!curId && window.location.pathname === "/diary/new") window.history.replaceState(null, "", `/diary/new?draft=${res.id}`);
       setSavedAt(new Date(res.savedAt).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }));
       setStatus("saved");
-      dirty.current = false;
+      if (unchanged) dirty.current = false;
     } catch {
       setStatus("error");
     }
   }, []);
+
+  const save = useCallback(async () => {
+    if (saving.current) {
+      while (saving.current) await saving.current;
+      // 기다리는 사이 다 저장됐으면 또 보내지 않아요
+      if (!dirty.current) return;
+    }
+    const run = saveOnce().finally(() => {
+      if (saving.current === run) saving.current = null;
+    });
+    saving.current = run;
+    await run;
+  }, [saveOnce]);
 
   // 입력이 멈추고 2초 뒤 자동 임시저장
   useEffect(() => {
@@ -188,8 +210,11 @@ export function DiaryEditor({ partnerName, initial }: Props) {
     setLeaveBusy(true);
     try {
       if (action === "save") await save();
-      if (action === "discard" && latest.current.id) await discardDraft(latest.current.id);
-      if (action !== "save") clearBackup(null, latest.current.id, initial?.id ?? null);
+      if (action === "discard") {
+        while (saving.current) await saving.current;
+        if (idRef.current) await discardDraft(idRef.current);
+      }
+      if (action !== "save") clearBackup(null, idRef.current, initial?.id ?? null);
     } finally {
       leavingRef.current = true;
       dirty.current = false;
@@ -215,11 +240,13 @@ export function DiaryEditor({ partnerName, initial }: Props) {
     const backup = { title, content, isPrivate, photos, at: Date.now() };
     startPublish(async () => {
       try {
-        clearBackup(null, id, initial?.id ?? null);
-        await publishDiary({ id, title, content, is_private: isPrivate, photos });
+        // 임시저장이 끝나길 기다렸다가 그 초안을 올려요 (초안이 따로 남지 않게)
+        while (saving.current) await saving.current;
+        clearBackup(null, idRef.current, initial?.id ?? null);
+        await publishDiary({ id: idRef.current, title, content, is_private: isPrivate, photos });
       } catch (e) {
         unstable_rethrow(e);
-        writeBackup(id, backup);
+        writeBackup(idRef.current, backup);
         leavingRef.current = false;
         publishingRef.current = false;
         setError("올리지 못했어요. 잠시 뒤 다시 시도해 주세요.");
@@ -284,6 +311,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
               setPhotos(p);
               touch();
             }}
+            onBusy={setUploading}
           />
         </div>
       </div>
@@ -306,8 +334,8 @@ export function DiaryEditor({ partnerName, initial }: Props) {
             <div className="mt-5 flex flex-col gap-2">
               {isDraftMode ? (
                 <>
-                  <Button type="button" size="lg" disabled={leaveBusy} onClick={() => leaveWith("save")}>
-                    {leaveBusy ? "저장 중…" : "임시저장하고 나가기"}
+                  <Button type="button" size="lg" disabled={leaveBusy || uploading} onClick={() => leaveWith("save")}>
+                    {leaveBusy ? "저장 중…" : uploading ? "사진 올리는 중…" : "임시저장하고 나가기"}
                   </Button>
                   <Button type="button" size="lg" variant="ghost" disabled={leaveBusy} onClick={() => leaveWith("discard")} className="text-stone-400">
                     저장 안 하고 지우기
@@ -351,8 +379,8 @@ export function DiaryEditor({ partnerName, initial }: Props) {
             <CloudUpload className="size-4" /> 임시저장
           </Button>
         )}
-        <Button type="button" size="sm" onClick={publish} disabled={publishing || !content.trim()}>
-          {publishing ? "올리는 중…" : isDraftMode ? "올리기" : "수정 완료"}
+        <Button type="button" size="sm" onClick={publish} disabled={publishing || uploading || !content.trim()}>
+          {publishing ? "올리는 중…" : uploading ? "사진 올리는 중…" : isDraftMode ? "올리기" : "수정 완료"}
         </Button>
       </div>
     </div>

@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
+import { discardUploads } from "@/app/actions";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/image";
 import { thumbPath, thumbSrc } from "@/lib/photo-path";
 
-type Props = { value: string[]; onChange: (paths: string[]) => void; max?: number };
+type Props = { value: string[]; onChange: (paths: string[]) => void; max?: number; /** 사진을 올리는 중인지 (그동안 저장 버튼을 막아요) */ onBusy?: (busy: boolean) => void };
 
-export function PhotoPicker({ value, onChange, max = 6 }: Props) {
+export function PhotoPicker({ value, onChange, max = 6, onBusy }: Props) {
   const [supabase] = useState(() => createClient());
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(0);
@@ -19,10 +20,27 @@ export function PhotoPicker({ value, onChange, max = 6 }: Props) {
   useEffect(() => {
     current.current = value;
   }, [value]);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   async function onFiles(files: FileList | null) {
     if (!files?.length) return;
     setError(null);
+    onBusy?.(true);
+    try {
+      await upload(files);
+    } finally {
+      onBusy?.(false);
+      if (input.current) input.current.value = "";
+    }
+  }
+
+  async function upload(files: FileList) {
     const { data: auth } = await supabase.auth.getClaims();
     const uid = auth?.claims?.sub;
     if (!uid) return setError("로그인이 필요해요.");
@@ -49,8 +67,10 @@ export function PhotoPicker({ value, onChange, max = 6 }: Props) {
         setUploading((n) => n - 1);
       }
     }
-    if (added.length) onChange([...current.current, ...added].slice(0, max));
-    if (input.current) input.current.value = "";
+    if (!added.length) return;
+    // 올리는 사이 화면을 나갔으면 어디에도 안 붙으니 저장소에서 정리해요
+    if (!mounted.current) return void discardUploads(added).catch(() => {});
+    onChange([...current.current, ...added].slice(0, Math.max(max, current.current.length)));
   }
 
   return (

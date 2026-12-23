@@ -13,6 +13,7 @@ export function FeedbackForm({ partnerName }: { partnerName: string }) {
   const [kind, setKind] = useState<keyof typeof FEEDBACK_KIND_LABELS>("idea");
   const [content, setContent] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
   const uploads = useUnsavedUploads([]);
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -71,11 +72,12 @@ export function FeedbackForm({ partnerName }: { partnerName: string }) {
             setPhotos(next);
           }}
           max={3}
+          onBusy={setUploading}
         />
       </div>
       {msg && <p className={cx("px-1 text-sm", msg.ok ? "text-stone-500" : "text-brand-600")}>{msg.text}</p>}
-      <Button size="lg" disabled={pending || !content.trim()} onClick={send}>
-        {pending ? "보내는 중…" : "💌 보내기"}
+      <Button size="lg" disabled={pending || uploading || !content.trim()} onClick={send}>
+        {pending ? "보내는 중…" : uploading ? "사진 올리는 중…" : "💌 보내기"}
       </Button>
     </Card>
   );

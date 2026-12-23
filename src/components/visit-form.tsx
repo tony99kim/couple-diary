@@ -4,14 +4,17 @@ import { useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { recordVisit, unvisitWish } from "@/app/actions";
 import { PhotoPicker } from "@/components/photo-picker";
+import { mergePhotos } from "@/lib/visit";
 import { useUnsavedUploads } from "@/lib/unsaved-uploads";
 import { Button, Card, cx, inputClass } from "@/components/ui";
+
+type Visit = { done: boolean; visited_on: string | null; review: string | null; photos: string[]; rating: number | null; again: boolean };
 
 type Props = {
   id: string;
   kind: "place" | "food";
   today: string;
-  initial: { done: boolean; visited_on: string | null; review: string | null; photos: string[]; rating: number | null; again: boolean };
+  initial: Visit;
 };
 
 /** 방문 상태: 처음엔 "아직 안 가봤어요", 다녀오면 날짜·사진·후기를 남겨요 */
@@ -26,15 +29,25 @@ export function VisitForm({ id, kind, today, initial }: Props) {
   const [photos, setPhotos] = useState<string[]>(initial.photos);
   const [rating, setRating] = useState<number | null>(initial.rating);
   const [again, setAgain] = useState(initial.again);
+  const [uploading, setUploading] = useState(false);
   const uploads = useUnsavedUploads(initial.photos);
   // 화면을 열었을 때 값. 저장할 때 같이 보내서, 그 사이 상대가 바꾼 사진·후기를 지우지 않게 해요.
-  const [base] = useState(() => ({
-    visited_on: initial.visited_on,
-    review: initial.review,
-    photos: initial.photos,
-    rating: initial.rating,
-    again: initial.again,
-  }));
+  const [base, setBase] = useState<Visit>(initial);
+  // 화면을 열어 둔 사이 상대가 기록을 저장하면: 내가 안 건드린 칸만 새 값으로 바꾸고, 쓰던 건 그대로 둬요.
+  const [seen, setSeen] = useState(initial);
+  if (JSON.stringify(seen) !== JSON.stringify(initial)) {
+    setSeen(initial);
+    if (visited === base.done) setVisited(initial.done);
+    if (date === (base.visited_on ?? today)) setDate(initial.visited_on ?? today);
+    if (rating === base.rating) setRating(initial.rating);
+    if (again === base.again) setAgain(initial.again);
+    setPhotos(mergePhotos(base.photos, photos, initial.photos));
+    // 둘 다 후기를 썼으면 base를 그대로 둬서, 저장할 때 서버가 두 글을 합쳐요
+    const reviewMine = review.trim() !== (base.review ?? "").trim();
+    if (!reviewMine) setReview(initial.review ?? "");
+    setBase({ ...initial, review: reviewMine ? base.review : initial.review });
+  }
+  const theirReview = initial.review && initial.review !== base.review ? initial.review : null;
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -122,6 +135,7 @@ export function VisitForm({ id, kind, today, initial }: Props) {
                 uploads.track(next);
                 setPhotos(next);
               }}
+              onBusy={setUploading}
             />
           </Card>
           <Card>
@@ -133,6 +147,13 @@ export function VisitForm({ id, kind, today, initial }: Props) {
               placeholder="분위기, 맛, 다음에 또 올지…"
               className={`${inputClass} resize-none`}
             />
+            {theirReview && (
+              <p role="status" className="mt-2 whitespace-pre-wrap rounded-2xl bg-brand-50 px-4 py-3 text-sm text-stone-600">
+                <span className="font-semibold text-brand-600">그사이 먼저 저장된 후기가 있어요. 저장하면 둘 다 남아요.</span>
+                {"\n"}
+                {theirReview}
+              </p>
+            )}
           </Card>
         </>
       )}
@@ -140,11 +161,11 @@ export function VisitForm({ id, kind, today, initial }: Props) {
       {error && <p className="px-2 text-sm text-brand-600">{error}</p>}
 
       {visited ? (
-        <Button size="lg" disabled={pending} onClick={() =>
+        <Button size="lg" disabled={pending || uploading} onClick={() =>
             run(async () => {
               uploads.start();
               try {
-                const res = await recordVisit({ id, visited_on: date, review, photos, rating, again, base });
+                const res = await recordVisit({ id, visited_on: date, review, photos, rating, again, base: { ...base, visited_on: base.visited_on ?? today } });
                 // 지워진 위시였으면 서버가 사진을 이미 정리했어요
                 uploads.done(true);
                 return res;
@@ -154,7 +175,7 @@ export function VisitForm({ id, kind, today, initial }: Props) {
               }
             })
           }>
-          {pending ? "저장 중…" : `${words.yes} 저장하기`}
+          {pending ? "저장 중…" : uploading ? "사진 올리는 중…" : `${words.yes} 저장하기`}
         </Button>
       ) : (
         initial.done && (

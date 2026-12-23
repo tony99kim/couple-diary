@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ExternalLink, MapPin, Pencil } from "lucide-react";
 import { updateWish } from "@/app/actions";
+import { SafeForm } from "@/components/safe-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Button, Card, cx, inputClass } from "@/components/ui";
 import { PRICES, type PriceTier } from "@/lib/wish";
@@ -42,20 +43,14 @@ export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by, area
   if (editing) {
     return (
       <Card>
-        <form
+        <SafeForm
           action={async (fd) => {
-            try {
-              const res = await updateWish(fd);
-              if (res?.gone) {
-                setError("그사이 이 위시가 지워져서 고칠 수 없어요.");
-                return;
-              }
-              setError(null);
-              setEditing(false);
-            } catch {
-              setError("고치지 못했어요. 다시 시도해 주세요.");
-            }
+            setError(null);
+            const res = await updateWish(fd);
+            if (res?.gone) setError("그사이 이 위시가 지워져서 고칠 수 없어요.");
+            else setEditing(false);
           }}
+          errorText="고치지 못했어요. 적은 건 그대로 있어요. 잠시 뒤 다시 눌러 주세요."
           className="flex flex-col gap-2"
         >
           <input type="hidden" name="id" value={id} />
@@ -128,7 +123,7 @@ export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by, area
               저장
             </SubmitButton>
           </div>
-        </form>
+        </SafeForm>
       </Card>
     );
   }
