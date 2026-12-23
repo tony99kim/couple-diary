@@ -3,6 +3,7 @@ import { Nav, NavFallback } from "@/components/nav";
 import { OfflineBanner } from "@/components/offline-banner";
 import { BackBar } from "@/components/back-bar";
 import { NoticeBell } from "@/components/notice-bell";
+import { PageHelp } from "@/components/page-help";
 import { LiveRefresh } from "@/components/live-refresh";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -16,6 +17,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <NoticeBell />
         </Suspense>
         {children}
+        <Suspense fallback={null}>
+          <PageHelp />
+        </Suspense>
       </main>
       <Suspense fallback={<NavFallback />}>
         <Nav />

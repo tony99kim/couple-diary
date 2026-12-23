@@ -5,9 +5,9 @@ export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
 }
 
-export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function Card({ children, className = "", id }: { children: ReactNode; className?: string; id?: string }) {
   return (
-    <section className={cx("rounded-[28px] bg-white/90 p-5 shadow-soft ring-1 ring-brand-100/60 backdrop-blur", className)}>
+    <section id={id} className={cx("rounded-[28px] bg-white/90 p-5 shadow-soft ring-1 ring-brand-100/60 backdrop-blur", className)}>
       {children}
     </section>
   );

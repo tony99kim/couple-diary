@@ -217,7 +217,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
           <SlidersHorizontal className="size-4" /> 분류
         </button>
       </div>
-      {!q && notes.length > 1 && <p className="-mt-2 px-2 text-xs text-stone-400">노트를 꾹 누른 채 움직이면 순서를 바꿀 수 있어요</p>}
+      {!q && notes.length > 0 && <p className="-mt-2 px-2 text-xs text-stone-400">누르면 고치거나 맨 위에 고정하고, 꾹 눌러 끌면 순서를 바꿔요</p>}
       {q && shown.length === 0 && <p className="py-6 text-center text-sm text-stone-400">찾는 내용이 없어요</p>}
 
       {(q ? kinds : visible).map(({ key: k, label: name, emoji }) => {
@@ -267,7 +267,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
       )}
 
       {/* 하단 메뉴 바로 위, 본문 폭의 오른쪽 끝 */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.25rem)] z-20 mx-auto flex max-w-md flex-col items-end gap-2 px-5 md:max-w-2xl md:px-8">
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-20 mx-auto flex max-w-md flex-col items-end gap-2 px-5 md:max-w-2xl md:px-8">
         <p role="status" className={cx("self-center rounded-full bg-ink px-4 py-2 text-sm font-semibold text-onink shadow-soft transition-opacity", !toast && "opacity-0")}>
           {toast}
         </p>

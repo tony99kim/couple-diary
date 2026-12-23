@@ -11,6 +11,7 @@ import { linkLabel } from "@/lib/link-label";
 import { PRICES, WISH_KINDS, isPrice, isWishKind, type WishKind } from "@/lib/wish";
 import { Badge, Card, Empty, LinkButton, Loading, PageHeader, Segments } from "@/components/ui";
 import { cleanItems, dayDate, daysLabel, planRoute } from "@/lib/plan";
+import { Tip } from "@/components/tip";
 import { Stars } from "@/components/stars";
 
 const KINDS = WISH_KINDS;
@@ -83,6 +84,15 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
       <WishTabs active={kind} />
 
       <WishAdd key={kind} kind={kind} />
+
+      {(kind === "place" || kind === "food") && (
+        <Tip id="wish-share" androidApp>
+          인스타나 지도 앱에서 공유를 누르고 &lsquo;오늘의 우리&rsquo;를 고르면 여기에 바로 담겨요.
+        </Tip>
+      )}
+      {kind === "gift" && partner && wishes.some((w) => w.author_id !== user.id && !w.done) && (
+        <Tip id="gift-reserve">{partnerName}의 선물을 누르면 몰래 찜할 수 있어요. {partnerName}에게는 보이지 않아요.</Tip>
+      )}
 
       {wishes.length === 0 && (
         <Empty
@@ -161,7 +171,7 @@ async function Plans() {
       {error ? (
         <Empty emoji="🌙" title="일정을 불러오지 못했어요" desc="잠시 뒤 다시 열어 주세요." />
       ) : plans.length === 0 ? (
-        <Empty emoji="🗓" title="아직 일정이 없어요" desc="적어 둔 루트를 그대로 붙여넣으면 시간별로 나눠져요." action={add} />
+        <Empty emoji="🗓" title="아직 일정이 없어요" desc="적어 둔 글을 붙여넣으면 시간별로 나눠지고, 위시에 담은 곳을 골라 넣을 수도 있어요." action={add} />
       ) : (
         add
       )}

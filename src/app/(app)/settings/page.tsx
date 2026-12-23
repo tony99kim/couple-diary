@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Bell, CalendarHeart, ChevronRight, MessageCircleHeart, Palette, UserRound } from "lucide-react";
+import { Bell, BookOpen, CalendarHeart, ChevronRight, MessageCircleHeart, Palette, UserRound } from "lucide-react";
 import { ThemePicker } from "@/components/theme-picker";
 import { getPeople, displayName } from "@/lib/data";
 import { saveNickname } from "@/app/actions";
@@ -50,10 +50,22 @@ async function Content() {
         <SectionTitle icon={<Palette className="size-4" />}>화면 모드</SectionTitle>
         <ThemePicker />
       </Card>
-      <Card>
+      <Card id="push" className="scroll-mt-6">
         <SectionTitle icon={<Bell className="size-4" />}>알림</SectionTitle>
         <PushToggle />
       </Card>
+      <Link href="/guide" className="block">
+        <Card className="flex items-center gap-3">
+          <span className="flex size-7 items-center justify-center rounded-full bg-brand-50 text-brand-500">
+            <BookOpen className="size-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-bold text-stone-800">앱 사용설명서</p>
+            <p className="text-xs text-stone-400">화면마다 할 수 있는 것을 모아 뒀어요</p>
+          </div>
+          <ChevronRight className="size-5 text-stone-300" />
+        </Card>
+      </Link>
       <Link href="/feedback" className="block">
         <Card className="flex items-center gap-3">
           <span className="flex size-7 items-center justify-center rounded-full bg-brand-50 text-brand-500">

@@ -406,6 +406,20 @@ export async function deleteWishes(ids: string[]) {
   revalidatePath("/wish");
 }
 
+/** 목록에서 고른 것들을 한꺼번에 "다녀왔어요"로. 이미 표시된 것(날짜·후기가 있는 것)은 건드리지 않아요. */
+export async function markWishesDone(ids: string[]) {
+  const { supabase } = await getPeople();
+  const list = ids.filter((id) => typeof id === "string").slice(0, 200);
+  if (list.length === 0) return;
+  const done = { done: true, done_at: new Date().toISOString() };
+  const results = await Promise.all([
+    supabase.from("wishes").update({ ...done, visited_on: todayKST() }).in("id", list).in("kind", ["place", "food"]).eq("done", false),
+    supabase.from("wishes").update(done).in("id", list).eq("kind", "gift").eq("done", false),
+  ]);
+  if (results.some((r) => r.error)) throw new Error("표시하지 못했어요.");
+  revalidatePath("/wish", "layout");
+}
+
 /** 이름·링크·메모 고치기 */
 export async function updateWish(formData: FormData): Promise<{ gone?: boolean }> {
   const { supabase } = await getPeople();

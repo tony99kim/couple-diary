@@ -13,6 +13,7 @@ import { Badge, Card, Loading, SectionTitle, cx } from "@/components/ui";
 import { InviteCard } from "@/components/invite-card";
 import { MoodActions } from "@/components/mood-actions";
 import { MoodCard } from "@/components/mood-card";
+import { StartCard } from "@/components/start-card";
 import { TogetherCard } from "@/components/together-card";
 import { findReact, needActive } from "@/lib/mood";
 
@@ -115,6 +116,8 @@ async function HomeContent() {
 
       {!partner && <InviteCard />}
 
+      <StartCard hasMood={!!me.mood_updated_at} />
+
       <TogetherCard since={(together?.[0]?.together_since as string | undefined) ?? null} today={today} />
 
       {/* 지금 우리 마음 */}
@@ -140,13 +143,13 @@ async function HomeContent() {
 
       <TodayStamps
         rows={[
-          { name: "나", done: stampsFor(me) },
+          { name: "나", done: stampsFor(me), mine: true },
           ...(partner ? [{ name: partnerName, done: stampsFor(partner) }] : []),
         ]}
       />
 
       {/* 오늘의 기도 */}
-      <Card>
+      <Card id="prayer" className="scroll-mt-6">
         <SectionTitle
           icon={<HandHeart className="size-4" />}
           action={
@@ -192,7 +195,7 @@ async function HomeContent() {
       </Card>
 
       {/* 오늘의 질문 */}
-      <Card className="bg-gradient-to-br from-white to-brand-50/60">
+      <Card id="question" className="scroll-mt-6 bg-gradient-to-br from-white to-brand-50/60">
         <SectionTitle
           icon={<MessageCircleHeart className="size-4" />}
           action={

@@ -2,7 +2,32 @@
 
 import { useState } from "react";
 import { NEEDS, parseNeeds } from "@/lib/mood";
-import { cx } from "@/components/ui";
+import { cx, inputClass } from "@/components/ui";
+
+const PRESETS = ["보고 싶어", "회의 중이라 답장 늦어", "퇴근하고 싶다", "운동 중", "집 가는 중", "곧 잘 거야"];
+
+/** 한마디: 직접 적거나, 아래 말을 눌러 채워요 */
+export function MoodText({ initial }: { initial: string }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <>
+      <input name="mood_text" aria-label="한마디" value={value} onChange={(e) => setValue(e.target.value)} maxLength={100} placeholder="예: 회의 지옥… 퇴근하고 싶다" className={inputClass} />
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        {PRESETS.map((p) => (
+          <button
+            key={p}
+            type="button"
+            aria-pressed={value === p}
+            onClick={() => setValue(value === p ? "" : p)}
+            className={cx("whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold transition active:scale-95", value === p ? "bg-brand-500 text-onbrand" : "bg-stone-100 text-stone-500")}
+          >
+            {p}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
 
 /** "이거 필요해" 칩: 여러 개 고를 수 있고, 다시 누르면 풀려요 */
 export function NeedPicker({ initial }: { initial: string | null }) {

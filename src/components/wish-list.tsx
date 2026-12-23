@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronRight, ExternalLink, Heart, MapPin, Search, Trash2 } from "lucide-react";
-import { deleteWishes, likeWish } from "@/app/actions";
+import { deleteWishes, likeWish, markWishesDone } from "@/app/actions";
 import { Stars } from "@/components/stars";
+import { WISH_KINDS, isWishKind } from "@/lib/wish";
 import { cx, inputClass } from "@/components/ui";
 
 export type WishItem = {
@@ -76,6 +77,7 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
   const [armed, setArmed] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!armed) return;
@@ -85,6 +87,7 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
 
   const toggle = (id: string) => {
     setArmed(false);
+    setNotice(null);
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -110,8 +113,29 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
     });
   };
 
+  // 고른 것 중 아직 안 다녀온 것 ("좋아하는 것"에는 이 표시가 없어요)
+  const doneWord = isWishKind(kind) ? WISH_KINDS[kind].done : "";
+  const undone = doneWord ? all.filter((w) => selected.has(w.id) && !w.done).map((w) => w.id) : [];
+  const markDone = () =>
+    start(async () => {
+      try {
+        await markWishesDone(undone);
+        setSelected(new Set());
+        setArmed(false);
+        setError(null);
+        setNotice(located ? `${undone.length}개를 오늘 ${doneWord}로 표시했어요. 눌러서 날짜와 사진을 남길 수 있어요.` : `${undone.length}개를 ${doneWord}로 표시했어요.`);
+      } catch {
+        setError("표시하지 못했어요. 다시 시도해 주세요.");
+      }
+    });
+
   return (
     <>
+      {notice && (
+        <p role="status" className="rounded-2xl bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-600">
+          {notice}
+        </p>
+      )}
       {(all.length > 5 || areas.length > 0 || kind === "place") && (
         <div className="flex flex-col gap-2.5">
           {kind === "place" && (
@@ -282,21 +306,33 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
                 setArmed(false);
                 setSelected(allOn ? new Set() : new Set(allIds));
               }}
-              className="whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold text-stone-500 active:bg-stone-100"
+              className="whitespace-nowrap rounded-full px-2.5 py-2.5 text-sm font-semibold text-stone-500 active:bg-stone-100"
             >
-              {allOn ? "선택 해제" : "모두 선택"}
+              {allOn ? "해제" : "전체"}
             </button>
+            {undone.length > 0 && !armed && (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={markDone}
+                className="ml-auto inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-brand-500 px-3.5 py-2.5 text-sm font-bold text-onbrand transition active:scale-[0.97] disabled:opacity-50"
+              >
+                <Check className="size-4" strokeWidth={3} /> {doneWord}
+                {undone.length > 1 && ` ${undone.length}`}
+              </button>
+            )}
             <button
               type="button"
               disabled={pending}
               onClick={remove}
               className={cx(
-                "ml-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-5 py-2.5 text-sm font-bold transition active:scale-[0.97] disabled:opacity-50",
-                armed ? "bg-brand-600 text-onbrand" : "bg-brand-500 text-onbrand",
+                (undone.length === 0 || armed) && "ml-auto",
+                "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2.5 text-sm font-bold transition active:scale-[0.97] disabled:opacity-50",
+                armed ? "bg-brand-600 text-onbrand" : "bg-stone-100 text-stone-600",
               )}
             >
               <Trash2 className="size-4" />
-              {pending ? "지우는 중…" : armed ? `${selected.size}개 정말 삭제?` : `${selected.size}개 삭제`}
+              {pending ? "지우는 중…" : armed ? `${selected.size}개 정말 삭제?` : selected.size > 1 ? `삭제 ${selected.size}` : "삭제"}
             </button>
           </div>
         </div>

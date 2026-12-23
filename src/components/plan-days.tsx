@@ -9,9 +9,10 @@ import type { PlanResult } from "@/app/actions";
 import { PlanComposer } from "@/components/plan-composer";
 import { PlanItemSheet } from "@/components/plan-sheets";
 import type { PickWish } from "@/components/plan-wishes";
+import { Tip } from "@/components/tip";
 import { Card, cx } from "@/components/ui";
 import { linkLabel } from "@/lib/link-label";
-import { dayBlocks, dayLabel, durationLabel, newItemId, nextOption, overlapOf, reorderItems, type PlanItem } from "@/lib/plan";
+import { dayBlocks, dayLabel, durationLabel, newItemId, nextOption, overlapOf, reorderItems, type ParsedPlan, type PlanItem } from "@/lib/plan";
 
 type Props = {
   items: PlanItem[];
@@ -26,10 +27,11 @@ type Props = {
   card?: boolean;
   /** 아직 넣지 않고 적는 중인 한 줄 */
   onDraft?: (day: number, items: PlanItem[]) => void;
+  onDate?: (first: ParsedPlan["first"]) => void;
 };
 
 /** 날마다의 일정과 한 줄씩 적는 칸. 만들 때와 고칠 때 똑같이 써요. */
-export function PlanDays({ items, days, startOn, wishes, commit, save, card, onDraft }: Props) {
+export function PlanDays({ items, days, startOn, wishes, commit, save, card, onDraft, onDate }: Props) {
   const [open, setOpen] = useState<{ item: PlanItem; isNew: boolean; near?: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -57,6 +59,11 @@ export function PlanDays({ items, days, startOn, wishes, commit, save, card, onD
           {notice}
         </p>
       )}
+      {items.some((i) => i.picks.length > 1 && !i.picked) ? (
+        <Tip id="plan-pick" className={card ? undefined : "mb-4"}>후보 장소는 누르면 그곳으로 정해지고, 다시 누르면 풀려요.</Tip>
+      ) : (
+        items.length > 1 && <Tip id="plan-drag" className={card ? undefined : "mb-4"}>일정을 꾹 눌러 끌면 순서가 바뀌고 시간도 맞춰져요. 살짝 누르면 고칠 수 있어요.</Tip>
+      )}
       {Array.from({ length: days }, (_, d) => d + 1).map((day) => {
         const content = (
           <>
@@ -73,7 +80,7 @@ export function PlanDays({ items, days, startOn, wishes, commit, save, card, onD
                 <OptionBlock key={n} id={`plan-${day}-${n}`} groups={b.options} onAdd={() => addOption(b.options.flatMap((g) => g.items))} {...rows} />
               ),
             )}
-            <PlanComposer day={day} items={items} wishes={wishes} commit={commit} onDetail={(option, start) => create(day, option, start)} onDraft={onDraft} />
+            <PlanComposer day={day} items={items} wishes={wishes} commit={commit} onDetail={(option, start) => create(day, option, start)} onDraft={onDraft} onDate={onDate} />
           </>
         );
         return card ? (
