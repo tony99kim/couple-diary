@@ -85,7 +85,7 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
           {mine && (
             <>
             <Link href={`/diary/${id}?edit=1`} className="rounded-full bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-600">
-              고치기
+              수정
             </Link>
             <form action={deleteDiary}>
               <input type="hidden" name="id" value={id} />

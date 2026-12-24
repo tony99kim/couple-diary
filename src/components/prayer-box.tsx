@@ -6,7 +6,7 @@ import { savePrayer } from "@/app/actions";
 import { inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
-/** 오늘의 기도: 보내고 나면 보낸 문장으로 보여 주고, "고치기"를 눌러야 다시 입력칸이 나와요. */
+/** 오늘의 기도: 보내고 나면 보낸 문장으로 보여 주고, "수정"을 눌러야 다시 입력칸이 나와요. */
 export function PrayerBox({ content, placeholder }: { content: string | null; placeholder: string }) {
   const [editing, setEditing] = useState(false);
   // 보내기에 실패하면 쓰던 글을 그대로 남겨 둬요
@@ -22,7 +22,7 @@ export function PrayerBox({ content, placeholder }: { content: string | null; pl
           onClick={() => setEditing(true)}
           className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-stone-400 active:bg-stone-100"
         >
-          <Pencil className="size-3" /> 고치기
+          <Pencil className="size-3" /> 수정
         </button>
       </div>
     );

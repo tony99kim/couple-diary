@@ -182,7 +182,7 @@ export async function updateComment(formData: FormData): Promise<{ gone?: boolea
     .eq("id", text(formData, "id"))
     .eq("author_id", user.id)
     .select("id");
-  if (error) throw new Error("댓글을 고치지 못했어요.");
+  if (error) throw new Error("댓글을 수정하지 못했어요.");
   revalidatePath(`/diary/${text(formData, "diary_id")}`);
   // 다른 기기에서 먼저 지웠으면 "저장됨"처럼 보이지 않게 알려 줘요
   return data?.length ? {} : { gone: true };
@@ -448,7 +448,7 @@ export async function updateWish(formData: FormData): Promise<{ gone?: boolean }
   const { data, error } = Object.keys(patch).length
     ? await supabase.from("wishes").update(patch).eq("id", id).select("id")
     : await supabase.from("wishes").select("id").eq("id", id);
-  if (error) throw new Error("고치지 못했어요.");
+  if (error) throw new Error("수정하지 못했어요.");
   revalidatePath("/wish");
   revalidatePath(`/wish/${id}`);
   return data?.length ? {} : { gone: true };

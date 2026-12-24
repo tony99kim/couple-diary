@@ -22,13 +22,13 @@ type Props = {
   trip: boolean;
 };
 
-/** 위시 자세히 보기: 이름·링크·메모를 보고, "고치기"로 바로 수정해요 */
+/** 위시 자세히 보기: 이름·링크·메모를 보고, "수정"로 바로 수정해요 */
 export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by, area, price, trip }: Props) {
   const located = kind === "place" || kind === "food";
   const tripLabel = kind === "place" ? (trip ? " · ✈️ 여행" : " · 💕 데이트") : "";
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // "고치기"를 누른 순간의 값. 고친 칸만 저장해서, 그 사이 상대가 고친 다른 칸을 되돌리지 않아요.
+  // "수정"을 누른 순간의 값. 고친 칸만 저장해서, 그 사이 상대가 고친 다른 칸을 되돌리지 않아요.
   const now = { title, url: url ?? "", memo: memo ?? "", area: area ?? "", price: price ? String(price) : "", trip: String(trip) };
   const [base, setBase] = useState(now);
   const [priceSel, setPriceSel] = useState(now.price);
@@ -47,10 +47,10 @@ export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by, area
           action={async (fd) => {
             setError(null);
             const res = await updateWish(fd);
-            if (res?.gone) setError("그사이 이 위시가 지워져서 고칠 수 없어요.");
+            if (res?.gone) setError("그사이 이 위시가 지워져서 수정할 수 없어요.");
             else setEditing(false);
           }}
-          errorText="고치지 못했어요. 적은 건 그대로 있어요. 잠시 뒤 다시 눌러 주세요."
+          errorText="수정하지 못했어요. 적은 건 그대로 있어요. 잠시 뒤 다시 눌러 주세요."
           className="flex flex-col gap-2"
         >
           <input type="hidden" name="id" value={id} />
@@ -139,7 +139,7 @@ export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by, area
           <h1 className="break-keep text-[26px] font-extrabold leading-tight tracking-tight text-stone-900">{title}</h1>
         </div>
         <Button size="sm" variant="soft" className="mt-1" onClick={startEdit}>
-          <Pencil className="size-3.5" /> 고치기
+          <Pencil className="size-3.5" /> 수정
         </Button>
       </div>
       {(memo || url || by || area || price) && (

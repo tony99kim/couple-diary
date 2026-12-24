@@ -219,7 +219,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
           <SlidersHorizontal className="size-4" /> 분류
         </button>
       </div>
-      {!q && notes.length > 0 && <p className="-mt-2 px-2 text-xs text-stone-400">누르면 고치거나 맨 위에 고정하고, 꾹 눌러 끌면 순서를 바꿔요</p>}
+      {!q && notes.length > 0 && <p className="-mt-2 px-2 text-xs text-stone-400">누르면 수정하거나 맨 위에 고정하고, 꾹 눌러 끌면 순서를 바꿔요</p>}
       {q && shown.length === 0 && <p className="py-6 text-center text-sm text-stone-400">찾는 내용이 없어요</p>}
 
       {(q ? kinds : visible).map(({ key: k, label: name, emoji }) => {

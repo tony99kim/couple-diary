@@ -88,7 +88,7 @@ export function MyCommentActions({ id, diaryId, content }: { id: string; diaryId
             const res = await updateComment(fd);
             if (res?.gone) {
               setKept(String(fd.get("content") ?? ""));
-              setError("이미 지워진 댓글이라 고칠 수 없어요.");
+              setError("이미 지워진 댓글이라 수정할 수 없어요.");
               return;
             }
             setKept(null);
@@ -103,7 +103,7 @@ export function MyCommentActions({ id, diaryId, content }: { id: string; diaryId
       >
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="diary_id" value={diaryId} />
-        <GrowArea name="content" required maxLength={2000} defaultValue={kept ?? content} autoFocus aria-label="댓글 고치기" />
+        <GrowArea name="content" required maxLength={2000} defaultValue={kept ?? content} autoFocus aria-label="댓글 수정" />
         {error && <p role="alert" className="text-xs font-semibold text-danger-600">{error}</p>}
         <div className="flex gap-2">
           <button
@@ -126,7 +126,7 @@ export function MyCommentActions({ id, diaryId, content }: { id: string; diaryId
   return (
     <div className="flex items-center gap-1">
       <button type="button" onClick={() => setEditing(true)} className="rounded-full px-2 py-2 text-xs font-semibold text-stone-500 active:bg-stone-100">
-        고치기
+        수정
       </button>
       <form action={deleteComment}>
         <input type="hidden" name="id" value={id} />

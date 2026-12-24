@@ -119,7 +119,7 @@ export function PlanComposer({ slot, day, items, wishes, people, into, open, foc
     const list = res.days > 1 && !into ? res.items : res.items.map((i) => ({ ...i, day, ...(into && { option: into.option }) }));
     if (list.length === 0) return;
     if (res.first) onDate?.(res.first);
-    if (await send(into ? addInto(list) : appendItems(items, list), title, into ? undefined : res.days)) setNotice(`일정 ${list.length}개로 나눴어요. 눌러서 고칠 수 있어요.`);
+    if (await send(into ? addInto(list) : appendItems(items, list), title, into ? undefined : res.days)) setNotice(`일정 ${list.length}개로 나눴어요. 눌러서 수정할 수 있어요.`);
   };
   /** 여러 개를 이 안(사람)의 일정으로 */
   const addInto = (list: PlanItem[]) => list.reduce((all, i, n) => insertItem(all, i, near ?? (n > 0 ? list[0].id : undefined)), items);

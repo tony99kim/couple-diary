@@ -18,7 +18,7 @@ const failText = (reason?: PlanResult["reason"]) =>
   reason === "gone"
     ? "그사이 이 일정표가 지워졌어요."
     : reason === "stale"
-      ? "그사이 상대가 같은 일정을 고쳤어요. 창을 닫고 바뀐 내용을 확인해 주세요."
+      ? "그사이 상대가 같은 일정을 수정했어요. 창을 닫고 바뀐 내용을 확인해 주세요."
       : "저장하지 못했어요. 바꾼 건 그대로 있으니 다시 눌러 주세요.";
 
 const labelClass = "px-1 text-sm font-semibold text-stone-600";
@@ -51,7 +51,7 @@ function useSheet(changed: boolean, onClose: () => void) {
     },
     message:
       armed ? (
-        <p className="text-xs font-semibold text-danger-600">고친 내용이 저장되지 않았어요. 버리려면 X를 한 번 더 눌러 주세요.</p>
+        <p className="text-xs font-semibold text-danger-600">수정한 내용이 저장되지 않았어요. 버리려면 X를 한 번 더 눌러 주세요.</p>
       ) : error ? (
         <p role="alert" className="text-sm font-semibold text-danger-600">
           {error}
@@ -148,7 +148,7 @@ export function PlanItemSheet({
   const options = OPTIONS.slice(0, last + 2);
 
   return (
-    <NoteSheet title={isNew ? "일정 추가" : "일정 고치기"} onClose={sheet.close} closeOnBackdrop={!changed}>
+    <NoteSheet title={isNew ? "일정 추가" : "일정 수정"} onClose={sheet.close} closeOnBackdrop={!changed}>
       <label className={labelClass} htmlFor="item-title">
         할 일
       </label>
@@ -290,7 +290,7 @@ export function PlanTextSheet({ plan, days, people, onClose }: { plan: Plan; day
       sheet.run(() => savePlanItems(plan.id, base, next.items, next.days));
   };
   return (
-    <NoteSheet title="글로 고치기" onClose={sheet.close} closeOnBackdrop={!changed}>
+    <NoteSheet title="글로 수정" onClose={sheet.close} closeOnBackdrop={!changed}>
       <p className="text-xs leading-5 text-stone-500">
         한 줄이 일정 하나예요. 괄호 안에 / 로 나누면 후보 장소, 그냥 적으면 메모가 돼요. 이름 뒤에 링크를 붙이면 눌러서 열 수 있어요.
         {days > 1 && " “1일차” 줄 아래가 그날 일정이에요."}

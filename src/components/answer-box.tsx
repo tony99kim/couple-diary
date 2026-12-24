@@ -6,7 +6,7 @@ import { saveAnswer } from "@/app/actions";
 import { cx, inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
-/** 내 답: 답한 뒤엔 문장으로 보이고, "고치기"로 다시 고칠 수 있어요. 지난 질문에도 답할 수 있어요. */
+/** 내 답: 답한 뒤엔 문장으로 보이고, "수정"로 다시 수정할 수 있어요. 지난 질문에도 답할 수 있어요. */
 export function AnswerBox({
   day,
   content,
@@ -35,7 +35,7 @@ export function AnswerBox({
             onClick={() => setEditing(true)}
             className="-my-1 flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold text-stone-400 active:bg-stone-100"
           >
-            <Pencil className="size-3" /> 고치기
+            <Pencil className="size-3" /> 수정
           </button>
         </div>
         <p className="mt-0.5 whitespace-pre-wrap text-[15px] leading-6 text-stone-800">{content}</p>
@@ -76,7 +76,7 @@ export function AnswerBox({
             취소
           </button>
         )}
-        <SubmitButton pendingText="보내는 중…">{editing ? "고치기 완료" : submitLabel}</SubmitButton>
+        <SubmitButton pendingText="보내는 중…">{editing ? "저장" : submitLabel}</SubmitButton>
       </div>
     </form>
   );
