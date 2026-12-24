@@ -181,7 +181,7 @@ export function PlanComposer({ day, items, wishes, people, into, commit, onDetai
         <input
           ref={input}
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => setTitle(/\[(네이버|카카오)/.test(e.target.value) ? foldShared(e.target.value) : e.target.value)}
           onPaste={(e) => {
             const text = e.clipboardData.getData("text");
             if (!/\S\s*\n\s*\S/.test(text)) return;

@@ -9,7 +9,7 @@ import { LinkInput, PickInputs, type Linked } from "@/components/plan-link-input
 import { PlanTextarea } from "@/components/plan-textarea";
 import { Button, cx, inputClass } from "@/components/ui";
 import { linkName } from "@/lib/link-label";
-import { OPTIONS, PLAN_MAX, addPick, delayOf, durationLabel, durationOf, followers, insertItem, isApart, moveItem, optionLabel, personOption, planToText, reparsePlan, replaceItem, shiftTime, splitLink, type Plan, type PlanItem, type PlanPerson } from "@/lib/plan";
+import { OPTIONS, PLAN_MAX, addPick, asLink, delayOf, durationLabel, durationOf, followers, insertItem, isApart, moveItem, optionLabel, personOption, planToText, reparsePlan, replaceItem, shiftTime, splitLink, type Plan, type PlanItem, type PlanPerson } from "@/lib/plan";
 
 const failText = (reason?: PlanResult["reason"]) =>
   reason === "gone"
@@ -102,7 +102,8 @@ export function PlanItemSheet({
   const [draft, setDraft] = useState(item);
   // 일정의 링크는 메모 안에 저장하지만, 고칠 때는 이름 옆에 따로 보여 줘요
   const [was] = useState(() => splitLink(item.memo));
-  const [url, setUrl] = useState(was.url);
+  const [rawUrl, setUrl] = useState(was.url);
+  const url = asLink(rawUrl);
   const [memo, setMemo] = useState(was.text);
   const [cands, setCands] = useState<Linked[]>(() => item.picks.map((p) => ({ name: p, url: item.links[p] ?? "" })));
   const [shift, setShift] = useState(true);
@@ -111,7 +112,7 @@ export function PlanItemSheet({
   const picks: string[] = [];
   const links: Record<string, string> = {};
   // 한 칸에 "가게1 / 가게2"처럼 적어도 나눠요
-  for (const c of cands) c.name.split("/").map((p) => p.trim()).filter((p, n) => p || (n === 0 && c.url)).forEach((text, n) => picks.length < PLAN_MAX.picks && addPick(picks, links, { text, url: n === 0 ? c.url : "" }));
+  for (const c of cands) c.name.split("/").map((p) => p.trim()).filter((p, n) => p || (n === 0 && asLink(c.url))).forEach((text, n) => picks.length < PLAN_MAX.picks && addPick(picks, links, { text, url: n === 0 ? asLink(c.url) : "" }));
   const next: PlanItem = {
     ...draft,
     title: draft.title.trim() || (url && linkName(url)),
@@ -151,7 +152,8 @@ export function PlanItemSheet({
       </label>
       <LinkInput
         id="item-title"
-        value={{ name: draft.title, url }}
+        label="할 일"
+        value={{ name: draft.title, url: rawUrl }}
         onChange={(v) => {
           set({ title: v.name });
           setUrl(v.url);
