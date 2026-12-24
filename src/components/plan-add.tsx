@@ -9,7 +9,7 @@ import { PlanGuide } from "@/components/plan-guide";
 import { PlanTextarea } from "@/components/plan-textarea";
 import type { PickWish } from "@/components/plan-wishes";
 import { Button, Card, cx, inputClass } from "@/components/ui";
-import { PLAN_MAX, cleanItems, daysLabel, guessDate, insertItem, isDate, optionLabel, parsePlan, planToText, reparsePlan, type PlanItem, type PlanPerson } from "@/lib/plan";
+import { PLAN_MAX, cleanItems, daysLabel, guessDate, insertItem, isDate, optionLabel, parsePlan, planToText, reparsePlan, voteItem, type PlanItem, type PlanPerson } from "@/lib/plan";
 
 const TOO_LONG = `글이 너무 길어요. 일정은 ${PLAN_MAX.items}개까지 담을 수 있어요.`;
 
@@ -240,6 +240,8 @@ export function PlanAdd({ userId, people: given, wish, wishes }: { userId: strin
             startOn={date || null}
             wishes={wishes}
             people={people}
+            me={userId}
+            onPick={(item, place) => setItems(items.map((i) => (i.id === item.id ? voteItem(i, userId, place) : i)))}
             commit={async (next, more) => {
               setItems(next);
               if (more) setDays(Math.max(total, more));

@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Rejoin, RowBody, RowLine, apartColumns } from "@/components/plan-days";
+import { PickTip, Rejoin, RowBody, RowLine, apartColumns, type Pick } from "@/components/plan-days";
 import { Card, cx } from "@/components/ui";
-import { dayBlocks, dayLabel, overlapOf, type PlanGroup, type PlanItem, type PlanPerson } from "@/lib/plan";
+import { dayBlocks, dayLabel, overlapOf, type PlanGroup, type PlanItem } from "@/lib/plan";
 
-/** 저장된 일정표를 보기만 하는 화면. 버튼과 적는 칸 없이 시간과 할 일, 링크만 보여요. */
-export function PlanView({ items, days, startOn, people }: { items: PlanItem[]; days: number; startOn: string | null; people: PlanPerson[] }) {
-  return Array.from({ length: days }, (_, d) => d + 1).map((day) => {
+/** 저장된 일정표를 보는 화면. 적는 칸 없이 시간과 할 일, 링크만 보이고, 후보 장소는 여기서도 바로 골라요. */
+export function PlanView({ items, days, startOn, pick }: { items: PlanItem[]; days: number; startOn: string | null; pick: Pick }) {
+  const { people } = pick;
+  const cards = Array.from({ length: days }, (_, d) => d + 1).map((day) => {
     const blocks = dayBlocks(items.filter((i) => i.day === day));
     return (
       <Card key={day} className="flex flex-col">
@@ -19,11 +20,11 @@ export function PlanView({ items, days, startOn, people }: { items: PlanItem[]; 
         )}
         {blocks.length === 0 && <p className="text-sm text-stone-500">아직 일정이 없어요.</p>}
         {blocks.map((b, n) => {
-          if ("common" in b) return <ViewRows key={n} items={b.common} />;
+          if ("common" in b) return <ViewRows key={n} items={b.common} pick={pick} />;
           const after = blocks[n + 1];
           return (
             <div key={n} className={cx(after && "mb-4")}>
-              {b.apart ? <ApartView groups={b.options} people={people} /> : <OptionView groups={b.options} />}
+              {b.apart ? <ApartView groups={b.options} pick={pick} /> : <OptionView groups={b.options} pick={pick} />}
               {after && "common" in after && <Rejoin apart={b.apart} groups={b.options} meet={after.common[0]} people={people} />}
             </div>
           );
@@ -31,22 +32,28 @@ export function PlanView({ items, days, startOn, people }: { items: PlanItem[]; 
       </Card>
     );
   });
+  return (
+    <>
+      {items.some((i) => i.picks.length > 1) && <PickTip />}
+      {cards}
+    </>
+  );
 }
 
-function ViewRows({ items, narrow }: { items: PlanItem[]; narrow?: boolean }) {
+function ViewRows({ items, pick, narrow }: { items: PlanItem[]; pick: Pick; narrow?: boolean }) {
   return (
     <ul>
       {items.map((i, n) => (
         <li key={i.id} className={cx("group relative flex pb-4", narrow && "last:pb-1")}>
           {!narrow && <RowLine />}
-          <RowBody item={i} narrow={narrow} overlap={overlapOf(items[n - 1], i)} />
+          <RowBody item={i} pick={pick} narrow={narrow} overlap={overlapOf(items[n - 1], i)} />
         </li>
       ))}
     </ul>
   );
 }
 
-function OptionView({ groups }: { groups: PlanGroup[] }) {
+function OptionView({ groups, pick }: { groups: PlanGroup[]; pick: Pick }) {
   const [option, setOption] = useState(groups[0].option);
   const shown = groups.find((g) => g.option === option) ?? groups[0];
   return (
@@ -64,18 +71,18 @@ function OptionView({ groups }: { groups: PlanGroup[] }) {
           </button>
         ))}
       </div>
-      <ViewRows items={shown.items} />
+      <ViewRows items={shown.items} pick={pick} />
     </div>
   );
 }
 
-function ApartView({ groups, people }: { groups: PlanGroup[]; people: PlanPerson[] }) {
+function ApartView({ groups, pick }: { groups: PlanGroup[]; pick: Pick }) {
   return (
     <div className="grid grid-cols-2 gap-2">
-      {apartColumns(people, groups).map((c) => (
+      {apartColumns(pick.people, groups).map((c) => (
         <section key={c.option} aria-label={`${c.label} 일정`} className={cx("min-w-0 rounded-2xl p-3", c.tone.box)}>
           <h3 className={cx("mb-2 truncate text-sm font-bold", c.tone.name)}>{c.label}</h3>
-          <ViewRows items={groups.find((g) => g.option === c.option)?.items ?? []} narrow />
+          <ViewRows items={groups.find((g) => g.option === c.option)?.items ?? []} pick={pick} narrow />
         </section>
       ))}
     </div>

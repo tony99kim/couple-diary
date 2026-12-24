@@ -10,7 +10,7 @@ import { PlanGuide } from "@/components/plan-guide";
 import { PlanTextarea } from "@/components/plan-textarea";
 import { Button, cx, inputClass } from "@/components/ui";
 import { linkName } from "@/lib/link-label";
-import { OPTIONS, PLAN_MAX, addPick, asLink, delayOf, durationLabel, durationOf, followers, insertItem, isApart, moveItem, optionLabel, personOption, planToText, reparsePlan, replaceItem, shiftTime, splitLink, type Plan, type PlanItem, type PlanPerson } from "@/lib/plan";
+import { keepVotes, OPTIONS, PLAN_MAX, addPick, asLink, delayOf, durationLabel, durationOf, followers, insertItem, isApart, moveItem, optionLabel, personOption, planToText, reparsePlan, replaceItem, shiftTime, splitLink, type Plan, type PlanItem, type PlanPerson } from "@/lib/plan";
 
 const failText = (reason?: PlanResult["reason"]) =>
   reason === "gone"
@@ -123,6 +123,7 @@ export function PlanItemSheet({
     picks,
     links,
     picked: draft.picked && picks.includes(draft.picked) ? draft.picked : null,
+    votes: keepVotes(draft.votes, picks),
   };
   const changed = JSON.stringify(next) !== JSON.stringify(item);
   const sheet = useSheet(changed, onClose);

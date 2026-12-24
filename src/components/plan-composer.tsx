@@ -150,6 +150,7 @@ export function PlanComposer({ slot, day, items, wishes, people, into, open, foc
         title: w.title.slice(0, PLAN_MAX.item),
         picks: [],
         picked: null,
+        votes: {},
         links: {},
         memo: w.url && w.url.length <= PLAN_MAX.memo ? w.url : "",
         fixed: false,
@@ -319,6 +320,6 @@ function read(title: string, day: number, start: string | null, end: string | nu
   if (!title.trim()) return [];
   const [item] = parsePlan(title, { people }).items;
   // "1일차"만 적은 것처럼 일정으로 안 읽히면 적은 그대로 할 일로
-  if (!item) return [{ id: newItemId(), day, option: option ?? null, start, end, title: title.trim().slice(0, PLAN_MAX.item), picks: [], picked: null, links: {}, memo: "", fixed: false }];
+  if (!item) return [{ id: newItemId(), day, option: option ?? null, start, end, title: title.trim().slice(0, PLAN_MAX.item), picks: [], picked: null, votes: {}, links: {}, memo: "", fixed: false }];
   return [{ ...item, day, ...(option && { option }), ...(!item.start && { start, end }) }];
 }
