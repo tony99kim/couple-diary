@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { lookOf, seasonOf, skinOf, type Dot, type Move, type Season } from "@/lib/dot";
 import { STAGE_H, drawDot, drawScene, isDark } from "@/lib/dot-draw";
+import type { Outfit } from "@/lib/special";
 import { todayKST } from "@/lib/time";
 import { cx } from "@/components/ui";
 
@@ -21,22 +22,24 @@ type Props = {
   bubble?: boolean;
   /** 오래된 마음이면 말풍선을 흐리게 */
   faded?: boolean;
+  /** 특별한 날의 모습. 있으면 고른 배경과 머리 장식보다 먼저예요 (홈에서만) */
+  outfit?: Outfit;
   /** 있으면 톡 눌러 인사할 수 있어요 (버튼 이름) */
   tapLabel?: string;
   className?: string;
 };
 
 /** 계절 배경 앞을 도트 친구가 걸어 다니는 칸 */
-export function DotStage({ dot, emoji, px = 2, bubble, faded, tapLabel, className }: Props) {
+export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, tapLabel, className }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const balloon = useRef<HTMLSpanElement>(null);
   const tapped = useRef(0);
   // 화면이 새로고침돼도 걷던 자리에서 이어 가게, 바뀐 값만 넘겨줘요
-  const now = useRef({ dot, emoji });
+  const now = useRef({ dot, emoji, outfit });
   useEffect(() => {
-    now.current = { dot, emoji };
-  }, [dot, emoji]);
+    now.current = { dot, emoji, outfit };
+  }, [dot, emoji, outfit]);
 
   useEffect(() => {
     const el = box.current;
@@ -55,7 +58,7 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, tapLabel, classNam
     let visible = true;
 
     const paint = (t: number, dt: number) => {
-      const { dot: d, emoji: e } = now.current;
+      const { dot: d, emoji: e, outfit: o } = now.current;
       const skin = skinOf(d.sheet, d.skin);
       const cols = Math.ceil(el.clientWidth / px);
       if (!skin || !cols) return;
@@ -87,7 +90,9 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, tapLabel, classNam
       }
       step = walking ? step + dt : 0;
       const beat = Math.floor(step / (look.move === "run" ? 90 : look.move === "slow" ? 260 : 160)) % 4;
-      const lift = tapped.current
+      const lift = tapped.current && o?.bow
+        ? -Math.round(Math.sin((tapped.current / TAP_MS) * Math.PI) * 6)
+        : tapped.current
         ? Math.round(Math.abs(Math.sin((tapped.current / TAP_MS) * Math.PI * 3)) * 4)
         : look.move === "hop" && moving
           ? Math.round(Math.abs(Math.sin(t / 190)) * 4)
@@ -95,14 +100,14 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, tapLabel, classNam
       const tilt = !moving ? 0 : look.move === "dizzy" ? Math.round(Math.sin(t / 330)) : look.move === "stay" && Math.sin(t / 900) > 0.2 ? 1 : 0;
       const dark = isDark();
       const time = moving ? t + seed : 1000;
-      drawScene(c, seasonNow(d.bg), cols, px, time, dark);
+      drawScene(c, o?.scene ?? seasonNow(d.bg), cols, px, time, dark);
       const mid = drawDot(c, {
-        skin, prop: d.prop, look, x, t: time, frame: walking ? [0, 1, 0, 2][beat] : 0, dir, lift, tilt,
+        skin, prop: d.prop, wear: o?.wear, hold: o?.hold, look, x, t: time, frame: walking ? [0, 1, 0, 2][beat] : 0, dir, lift, tilt,
         tap: tapped.current > 0, cols, rows: STAGE_H, px, dark, shadow: true,
       });
       if (balloon.current) {
         const left = Math.max(2, Math.min(el.clientWidth - 36, mid * px - 17));
-        balloon.current.style.transform = `translate(${left}px, ${d.prop === "santa" ? 1 : 4}px)`;
+        balloon.current.style.transform = `translate(${left}px, ${(o?.wear ? o.wear !== "hanbok" : d.prop === "santa") ? 1 : 4}px)`;
       }
     };
     const loop = (t: number) => {

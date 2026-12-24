@@ -30,6 +30,15 @@ export const getGenders = cache(async (): Promise<{ mine?: Gender | null; partne
   return { mine: of(user.id), partner: of(partner?.id) };
 });
 
+/** 두 사람의 생일 ("MM-DD"). 생일 열이 아직 없으면 undefined라 설정에도 안 나와요. */
+export const getBirthdays = cache(async (): Promise<{ mine?: string | null; partner?: string | null }> => {
+  const { user, partner, supabase } = await getPeople();
+  const { data, error } = await supabase.from("profiles").select("id, birthday");
+  if (error) return {};
+  const of = (id: string | undefined) => (data.find((p) => p.id === id)?.birthday ?? null) as string | null;
+  return { mine: of(user.id), partner: of(partner?.id) };
+});
+
 /** 나와 상대방 프로필. DB 권한(RLS)이 나와 같은 공간의 사람만 돌려줘서, 나 말고 있으면 그 사람이 상대예요. */
 export const getPeople = cache(async () => {
   const [user, supabase] = await Promise.all([getCurrentUser(), createClient()]);
