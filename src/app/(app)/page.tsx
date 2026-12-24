@@ -16,6 +16,7 @@ import { MoodCard } from "@/components/mood-card";
 import { StartCard } from "@/components/start-card";
 import { TogetherCard } from "@/components/together-card";
 import { findReact, needActive } from "@/lib/mood";
+import { countPings, countReacts } from "@/lib/pings";
 
 export default function Home() {
   return (
@@ -31,7 +32,7 @@ async function HomeContent() {
   const partnerName = displayName(partner);
 
   const dayStart = new Date(`${today}T00:00:00+09:00`).toISOString();
-  // 마음 반응·챙겨줬어·콕: 오늘과 지금 두 사람 마음이 올라온 뒤 것만 (최대 3일)
+  // 마음 반응·챙겨줬어: 오늘과 지금 두 사람 마음이 올라온 뒤 것만 (최대 3일)
   const pingSince = [dayStart, me.mood_updated_at, partner?.mood_updated_at]
     .filter((x): x is string => !!x)
     .reduce((a, b) => (a < b ? a : b));
@@ -46,6 +47,9 @@ async function HomeContent() {
     { data: pings },
     { data: together },
     dots,
+    mySentReacts,
+    myPokes,
+    theirPokes,
   ] = await Promise.all([
     supabase.from("prayers").select("id, author_id, content").eq("for_date", today),
     supabase
@@ -61,12 +65,17 @@ async function HomeContent() {
     supabase
       .from("mood_pings")
       .select("from_id, kind, value, created_at")
+      .neq("kind", "poke")
       .gte("created_at", pingSince > floor ? pingSince : floor)
       .order("created_at", { ascending: false })
-      .limit(300),
+      .limit(1000),
     // 사귄 날 (마이그레이션 전이면 에러 → 없는 것으로)
     supabase.from("profiles").select("together_since").not("together_since", "is", null).limit(1),
     getDots(),
+    // 횟수는 많이 눌러도 정확하게 DB가 세어 줘요 (줄을 가져와서 세면 상한에 걸려 줄어 보여요)
+    countReacts(supabase, user.id),
+    countPings(supabase, user.id, "poke"),
+    partner ? countPings(supabase, partner.id, "poke") : 0,
   ]);
 
   const after_ = (iso: string, since: string | null) => !!since && iso >= since;
@@ -75,9 +84,6 @@ async function HomeContent() {
   const receivedReacts = [
     ...new Set(pingsBy(partner?.id, "react", me.mood_updated_at).map((p): string | undefined => findReact(p.value)?.emoji).filter((e): e is string => !!e)),
   ];
-  // 반응은 콕처럼 몇 번이든 보낼 수 있어요: 오늘 종류별로 보낸 횟수
-  const mySentReacts: Record<string, number> = {};
-  for (const p of pingsBy(user.id, "react", dayStart)) if (p.value) mySentReacts[p.value] = (mySentReacts[p.value] ?? 0) + 1;
   const myNeedCared = pingsBy(partner?.id, "care", me.mood_updated_at).length > 0;
   const iCared = pingsBy(user.id, "care", partner?.mood_updated_at ?? null).length > 0;
   const partnerNeed = partner && needActive(partner.mood_updated_at) ? partner.mood_need : null;
@@ -145,8 +151,8 @@ async function HomeContent() {
               need={partnerNeed}
               cared={iCared}
               sentReacts={mySentReacts}
-              myPokes={pingsBy(user.id, "poke", dayStart).length}
-              theirPokes={pingsBy(partner.id, "poke", dayStart).length}
+              myPokes={myPokes}
+              theirPokes={theirPokes}
             />
           </div>
         )}
