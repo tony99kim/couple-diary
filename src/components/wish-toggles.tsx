@@ -5,21 +5,21 @@ import { Heart } from "lucide-react";
 import { likeWish, reserveGift } from "@/app/actions";
 import { Card, cx } from "@/components/ui";
 
-/** 자세히 보기의 "나도 가고 싶어 ♥" (상대가 넣은 곳·음식) */
-export function LikeCard({ id, liked, byText, food }: { id: string; liked: boolean; byText: string; food: boolean }) {
+/** 자세히 보기의 "나도 가고 싶어 ♥" (상대가 넣은 것). want는 "가고"·"먹고" 같은 말이에요. */
+export function LikeCard({ id, liked, byText, want }: { id: string; liked: boolean; byText: string; want: string }) {
   return (
     <Toggle
       initial={liked}
-      run={(want) => likeWish(id, want)}
+      run={(on) => likeWish(id, on)}
       render={(on) => (
         <>
           <Heart className={cx("size-6 shrink-0 transition", on ? "fill-brand-500 text-brand-500" : "text-brand-200")} />
           <p className="flex-1 text-sm font-semibold text-stone-600">
-            {on ? `♥ 둘 다 ${food ? "먹고" : "가고"} 싶어요` : byText}
+            {on ? `♥ 둘 다 ${want} 싶어요` : byText}
           </p>
         </>
       )}
-      label={(on) => (on ? "취소" : `나도 ${food ? "먹고" : "가고"} 싶어`)}
+      label={(on) => (on ? "취소" : `나도 ${want} 싶어`)}
     />
   );
 }

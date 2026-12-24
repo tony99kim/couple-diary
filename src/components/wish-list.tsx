@@ -7,7 +7,7 @@ import { deleteWishes, likeWish, markWishesDone } from "@/app/actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { Stars } from "@/components/stars";
 import { useBottomBar } from "@/lib/bottom-bar";
-import { WISH_KINDS, isWishKind } from "@/lib/wish";
+import type { WishKindMeta } from "@/lib/wish";
 import { ScrollRow } from "@/components/scroll-row";
 import { cx, inputClass } from "@/components/ui";
 
@@ -37,9 +37,8 @@ type Group = { title: string; items: WishItem[]; hideEmpty?: boolean };
 /**
  * 위시 목록: 왼쪽 네모로 골라서 한꺼번에 지우고, 칸을 누르면 자세히 보기로 가요.
  */
-export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind: string; partnerName: string | null }) {
+export function WishList({ groups, kind, meta, partnerName }: { groups: Group[]; kind: string; meta: WishKindMeta; partnerName: string | null }) {
   const router = useRouter();
-  const located = kind === "place" || kind === "food";
   const [query, setQuery] = useState("");
   const [area, setArea] = useState<string | null>(null);
   const [scope, setScope] = useState<"all" | "date" | "trip">("all");
@@ -109,7 +108,7 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
   };
 
   // 고른 것 중 아직 안 다녀온 것 ("좋아하는 것"에는 이 표시가 없어요)
-  const doneWord = isWishKind(kind) ? WISH_KINDS[kind].done : "";
+  const doneWord = meta.done;
   const undone = doneWord ? all.filter((w) => selected.has(w.id) && !w.done).map((w) => w.id) : [];
   const markDone = () =>
     start(async () => {
@@ -117,7 +116,7 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
         await markWishesDone(undone);
         setSelected(new Set());
         setError(null);
-        setNotice(located ? `${undone.length}개를 오늘 ${doneWord}로 표시했어요. 눌러서 날짜와 사진을 남길 수 있어요.` : `${undone.length}개를 ${doneWord}로 표시했어요.`);
+        setNotice(meta.shared ? `${undone.length}개를 오늘 ${doneWord}로 표시했어요. 눌러서 날짜와 사진을 남길 수 있어요.` : `${undone.length}개를 ${doneWord}로 표시했어요.`);
       } catch {
         setError("표시하지 못했어요. 다시 시도해 주세요.");
       }
@@ -165,7 +164,7 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="이름·메모·동네로 찾기"
+                placeholder={kind === "place" || kind === "food" ? "이름·메모·동네로 찾기" : "이름·메모로 찾기"}
                 className={cx(inputClass, "pl-10")}
               />
             </label>
@@ -255,7 +254,7 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
                         {w.area && <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-semibold text-stone-500">📍 {w.area}</span>}
                         {isLiked(w) && (
                           <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-semibold text-brand-600">
-                            ♥ 둘 다 {kind === "food" ? "먹고" : "가고"} 싶어요
+                            ♥ 둘 다 {meta.want} 싶어요
                           </span>
                         )}
                         {w.price && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-600">💸 {w.price}</span>}
@@ -267,11 +266,11 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
                       <p className="mt-1.5 text-[11px] text-stone-400">{[w.visited, w.by].filter(Boolean).join(" · ")}</p>
                     )}
                   </div>
-                  {located && !w.mine && !w.done && partnerName ? (
+                  {meta.shared && !w.mine && !w.done && partnerName ? (
                     <button
                       type="button"
                       aria-pressed={isLiked(w)}
-                      aria-label={isLiked(w) ? "나도 가고 싶어 취소" : "나도 가고 싶어"}
+                      aria-label={isLiked(w) ? `나도 ${meta.want} 싶어 취소` : `나도 ${meta.want} 싶어`}
                       onClick={(e) => {
                         e.stopPropagation();
                         toggleLike(w);
@@ -317,7 +316,7 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
             <ConfirmDelete
               label={selected.size > 1 ? `삭제 ${selected.size}` : "삭제"}
               title={`고른 ${selected.size}개를 삭제할까요?`}
-              desc={`${located ? "남긴 후기와 사진도 함께 지워져요. " : ""}${partnerName ? "상대의 목록에서도 사라지고 " : ""}되돌릴 수 없어요.`}
+              desc={`${meta.shared ? "남긴 후기와 사진도 함께 지워져요. " : ""}${partnerName ? "상대의 목록에서도 사라지고 " : ""}되돌릴 수 없어요.`}
               disabled={pending}
               onConfirm={remove}
               className={cx(undone.length === 0 && "ml-auto", "!py-2.5")}

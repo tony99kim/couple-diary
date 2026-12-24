@@ -8,7 +8,9 @@ import { PhotoGrid } from "@/components/photo-grid";
 import { WishList } from "@/components/wish-list";
 import { WishAdd } from "@/components/wish-add";
 import { linkLabel } from "@/lib/link-label";
-import { PRICES, WISH_KINDS, isPrice, isWishKind, type WishKind } from "@/lib/wish";
+import { PERSONAL_KINDS, PRICES, WISH_KINDS, isBuiltinWishKind, isPrice, wishMeta } from "@/lib/wish";
+import { getWishTabs } from "@/lib/wish-tabs";
+import { WishKindsButton } from "@/components/wish-kinds";
 import { Badge, Card, Empty, LinkButton, Loading, PageHeader } from "@/components/ui";
 import { Segments } from "@/components/segments";
 import { cleanItems, dayDate, daysLabel, planRoute } from "@/lib/plan";
@@ -17,19 +19,28 @@ import { PlanMonth } from "@/components/plan-calendar";
 import { Tip } from "@/components/tip";
 import { Stars } from "@/components/stars";
 
-const KINDS = WISH_KINDS;
-type Kind = WishKind;
-type Tab = Kind | "plan" | "memories";
-
 export default function WishPage(props: PageProps<"/wish">) {
   return (
     <>
-      <PageHeader subtitle="까먹지 말자" title="우리 위시리스트" />
+      <PageHeader
+        subtitle="까먹지 말자"
+        title="우리 위시리스트"
+        action={
+          <Suspense fallback={null}>
+            <KindsButton />
+          </Suspense>
+        }
+      />
       <Suspense fallback={<Loading />}>
         <Wishes {...props} />
       </Suspense>
     </>
   );
+}
+
+async function KindsButton() {
+  const { tabs } = await getWishTabs();
+  return <WishKindsButton tabs={tabs} />;
 }
 
 type Wish = {
@@ -50,10 +61,14 @@ type Wish = {
 
 async function Wishes({ searchParams }: PageProps<"/wish">) {
   const { kind: raw } = await searchParams;
-  if (raw === "memories") return <Memories />;
-  if (raw === "plan") return <Plans />;
-  const kind: Kind = isWishKind(raw) ? raw : "place";
-  const meta = KINDS[kind];
+  const { custom, tabs } = await getWishTabs();
+  // 고른 탭이 없거나 그사이 지워진 분류면 내 첫 번째 탭을 열어요
+  const known = typeof raw === "string" && tabs.some((t) => t.key === raw);
+  const kind = known ? raw : (tabs.find((t) => !t.hidden) ?? tabs[0]).key;
+  if (kind === "memories") return <Memories />;
+  if (kind === "plan") return <Plans />;
+  const meta = wishMeta(kind, custom) ?? WISH_KINDS.place;
+  const located = kind === "place" || kind === "food";
   const { user, partner, supabase } = await getPeople();
   const partnerName = displayName(partner);
 
@@ -74,7 +89,7 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
   const groups: { title: string; items: Wish[]; hideEmpty?: boolean }[] = meta.shared
     ? [
         { title: "", items: wishes.filter((w) => !w.done).sort(liked) },
-        { title: kind === "food" ? "🔁 또 먹고 싶어요" : "🔁 또 가고 싶어요", items: wishes.filter((w) => w.done && w.again), hideEmpty: true },
+        { title: `🔁 또 ${meta.want} 싶어요`, items: wishes.filter((w) => w.done && w.again), hideEmpty: true },
         { title: `✅ ${meta.done}`, items: wishes.filter((w) => w.done && !w.again), hideEmpty: true },
       ]
     : [
@@ -86,9 +101,9 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
     <>
       <WishTabs active={kind} />
 
-      <WishAdd key={kind} kind={kind} />
+      <WishAdd key={kind} kind={kind} meta={meta} />
 
-      {(kind === "place" || kind === "food") && (
+      {located && (
         <Tip id="wish-share" androidApp>
           인스타나 지도 앱에서 공유를 누르고 &lsquo;오늘의 우리&rsquo;를 고르면 여기에 바로 담겨요.
         </Tip>
@@ -100,14 +115,15 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
       {wishes.length === 0 && (
         <Empty
           emoji={meta.emoji}
-          title={`아직 ${meta.label}이 없어요`}
-          desc={kind === "place" || kind === "food" ? "인스타에서 본 곳, DM 대신 여기 적어 두세요." : `${josa(partner ? partnerName : "상대방", "이/가")} 볼 수 있게 적어 두세요.`}
+          title={isBuiltinWishKind(kind) ? `아직 ${meta.label}이 없어요` : "아직 담은 게 없어요"}
+          desc={located ? "인스타에서 본 곳, DM 대신 여기 적어 두세요." : meta.shared ? "같이 하고 싶은 걸 여기 모아 두세요." : `${josa(partner ? partnerName : "상대방", "이/가")} 볼 수 있게 적어 두세요.`}
         />
       )}
 
       {wishes.length > 0 && (
         <WishList
           kind={kind}
+          meta={meta}
           partnerName={partner ? partnerName : null}
           groups={groups.map((g) => ({
             ...g,
@@ -135,20 +151,14 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
   );
 }
 
-function WishTabs({ active }: { active: Tab }) {
-  const [place, ...others] = (Object.keys(KINDS) as Kind[]).map((k) => ({
-    href: `/wish?kind=${k}`,
-    label: `${KINDS[k].emoji} ${KINDS[k].label}`,
-    active: k === active,
-  }));
+/** 내가 정한 순서의 탭. 숨긴 탭도 알림이나 링크로 열었으면 그동안은 보여 줘요. */
+async function WishTabs({ active }: { active: string }) {
+  const { tabs } = await getWishTabs();
   return (
     <Segments
-      items={[
-        place,
-        { href: "/wish?kind=plan", label: "🗓 일정", active: active === "plan" },
-        ...others,
-        { href: "/wish?kind=memories", label: "📸 우리 추억", active: active === "memories" },
-      ]}
+      items={tabs
+        .filter((t) => !t.hidden || t.key === active)
+        .map((t) => ({ href: `/wish?kind=${t.key}`, label: `${t.emoji} ${t.label}`, active: t.key === active }))}
     />
   );
 }
@@ -213,10 +223,11 @@ async function Plans() {
 
 async function Memories() {
   const { supabase } = await getPeople();
+  const { custom } = await getWishTabs();
   const { data } = await supabase
     .from("wishes")
     .select("id, kind, title, url, review, photos, visited_on, done_at, rating, again")
-    .in("kind", ["place", "food"])
+    .not("kind", "in", PERSONAL_KINDS)
     .eq("done", true)
     .order("visited_on", { ascending: false, nullsFirst: false })
     .order("done_at", { ascending: false });
@@ -241,21 +252,21 @@ async function Memories() {
           <section key={m.label} className="flex flex-col gap-3">
             <h2 className="flex items-baseline gap-2 px-1 text-sm font-bold text-stone-500">
               {m.label}
-              <span className="text-xs font-semibold text-stone-400">{m.items.length}곳</span>
+              <span className="text-xs font-semibold text-stone-400">{m.items.length}개</span>
             </h2>
             <ul className="flex flex-col gap-4">
               {m.items.map((w) => (
                 <li key={w.id}>
                   <Card className="p-4">
                     <div className="mb-2 flex items-center gap-2">
-                      <span className="text-lg">{w.kind === "place" ? "📍" : "🍜"}</span>
+                      <span className="text-lg">{wishMeta(w.kind, custom)?.emoji}</span>
                       <p className="min-w-0 flex-1 truncate font-bold text-stone-900">{w.title}</p>
                       <span className="text-xs text-stone-400">{w.visited_on ? formatDay(w.visited_on) : ""}</span>
                     </div>
                     {(w.rating || w.again) && (
                       <div className="mb-2 flex flex-wrap items-center gap-2">
                         {w.rating ? <Stars value={w.rating} /> : null}
-                        {w.again && <Badge>🔁 또 {w.kind === "food" ? "먹고" : "가고"} 싶어요</Badge>}
+                        {w.again && <Badge>🔁 또 {wishMeta(w.kind, custom)?.want} 싶어요</Badge>}
                       </div>
                     )}
                     <PhotoGrid urls={(w.photos ?? []).map((p: string) => urls[p]).filter(Boolean)} />
