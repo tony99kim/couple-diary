@@ -9,8 +9,8 @@ import { Button, Card, cx, inputClass } from "@/components/ui";
 
 const SHARES = (name: string) =>
   [
-    { key: "dates", title: "생리 날짜만 보여 주기", desc: `${name}에게 생리 기간과 다음 예정일이 보여요` },
-    { key: "all", title: "배란일과 몸 상태까지 보여 주기", desc: "가임기, 배란 예상일, 통증과 아픈 곳도 보여요" },
+    { key: "dates", title: "월경 날짜만 보여 주기", desc: `${name}에게 월경 기간과 다음 예정일이 보여요` },
+    { key: "all", title: "배란 예상일과 몸 상태까지 보여 주기", desc: "가임기, 배란 예상일, 통증과 증상도 보여요" },
     { key: "none", title: "나만 보기", desc: `${name}에게는 이 달력을 쓰는 것도 보이지 않아요` },
   ] as const;
 
@@ -18,7 +18,7 @@ export const periodError = (r: CycleResult) =>
   r.reason === "date"
     ? "날짜를 다시 확인해 주세요. 오늘 이후 날짜는 안 돼요."
     : r.reason === "near"
-      ? "2주 안에 시작한 날이 두 번 있어요. 날짜를 확인해 주세요."
+      ? "2주 안에 시작일이 두 번 있어요. 날짜를 확인해 주세요."
       : r.reason === "gone"
         ? "이미 지운 기록이에요. 화면을 새로 열어 주세요."
         : "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.";
@@ -36,8 +36,8 @@ export function CycleStart({ today, partnerName }: { today: string; partnerName:
   const submit = () => {
     const c = cycle ? Number(cycle) : null;
     const l = length ? Number(length) : 5;
-    if (c !== null && !(Number.isInteger(c) && c >= 15 && c <= 60)) return setError("평소 주기는 15일에서 60일 사이로 적어 주세요.");
-    if (!(Number.isInteger(l) && l >= 1 && l <= 14)) return setError("생리 기간은 1일에서 14일 사이로 적어 주세요.");
+    if (c !== null && !(Number.isInteger(c) && c >= 15 && c <= 60)) return setError("평소 월경 주기는 15일에서 60일 사이로 적어 주세요.");
+    if (!(Number.isInteger(l) && l >= 1 && l <= 14)) return setError("월경 기간은 1일에서 14일 사이로 적어 주세요.");
     if (!share) return setError(`${partnerName}에게 보여 줄 것을 골라 주세요.`);
     if (!agreed) return setError("바로 위 ‘기록 저장 동의’에 체크해 주세요.");
     setError(null);
@@ -49,13 +49,13 @@ export function CycleStart({ today, partnerName }: { today: string; partnerName:
 
   return (
     <>
-      <p className="-mt-3 break-keep text-sm leading-6 text-stone-500">시작한 날만 적으면 다음 생리일과 배란일을 계산해 드려요.</p>
+      <p className="-mt-3 break-keep text-sm leading-6 text-stone-500">월경 시작일만 적으면 다음 월경 예정일과 배란 예상일을 계산해 드려요.</p>
       <Card>
-        <h2 className="text-[15px] font-bold text-stone-800">최근에 생리를 시작한 날</h2>
+        <h2 className="text-[15px] font-bold text-stone-800">최근 월경 시작일</h2>
         <p className="mb-3 mt-0.5 break-keep text-xs leading-5 text-stone-500">세 번쯤 적으면 더 잘 맞아요. 기억나는 것만 적어도 돼요.</p>
         <div className="flex flex-col gap-2">
           {starts.map((s, i) => (
-            <input key={i} type="date" aria-label={`시작한 날 ${i + 1}`} max={today} value={s} onChange={(e) => setStarts(starts.map((x, j) => (j === i ? e.target.value : x)))} className={inputClass} />
+            <input key={i} type="date" aria-label={`월경 시작일 ${i + 1}`} max={today} value={s} onChange={(e) => setStarts(starts.map((x, j) => (j === i ? e.target.value : x)))} className={inputClass} />
           ))}
           {starts.length < 6 && (
             <button type="button" onClick={() => setStarts([...starts, ""])} className="inline-flex items-center justify-center gap-1 rounded-full py-2 text-sm font-semibold text-brand-600">
@@ -69,18 +69,18 @@ export function CycleStart({ today, partnerName }: { today: string; partnerName:
         <p className="mb-3 mt-0.5 break-keep text-xs leading-5 text-stone-500">모르면 비워 두세요. 기록이 쌓이면 저절로 맞춰져요.</p>
         <div className="grid grid-cols-2 gap-3">
           <label className="text-xs font-semibold text-stone-500">
-            <span className="mb-1.5 block px-1">주기 (일)</span>
+            <span className="mb-1.5 block px-1">월경 주기 (일)</span>
             <input type="number" inputMode="numeric" min={15} max={60} placeholder="28" value={cycle} onChange={(e) => setCycle(e.target.value)} className={inputClass} />
           </label>
           <label className="text-xs font-semibold text-stone-500">
-            <span className="mb-1.5 block px-1">생리 기간 (일)</span>
+            <span className="mb-1.5 block px-1">월경 기간 (일)</span>
             <input type="number" inputMode="numeric" min={1} max={14} placeholder="5" value={length} onChange={(e) => setLength(e.target.value)} className={inputClass} />
           </label>
         </div>
       </Card>
       <Card>
         <h2 className="text-[15px] font-bold text-stone-800">{partnerName}에게 보여 줄 것</h2>
-        <p className="mb-3 mt-0.5 text-xs leading-5 text-stone-500">언제든 바꿀 수 있어요. 기분, 생리 양, 메모는 늘 나만 봐요.</p>
+        <p className="mb-3 mt-0.5 text-xs leading-5 text-stone-500">언제든 바꿀 수 있어요. 기분, 월경량, 메모는 늘 나만 봐요.</p>
         <div role="radiogroup" aria-label="보여 줄 것" className="flex flex-col gap-2">
           {SHARES(partnerName).map((o) => (
             <button
@@ -99,7 +99,7 @@ export function CycleStart({ today, partnerName }: { today: string; partnerName:
       </Card>
       <Card>
         <h2 className="mb-2 text-[15px] font-bold text-stone-800">기록 저장 동의</h2>
-        <ConsentCheck text={CYCLE_CONSENT} label="생리 기록을 저장하는 데 동의해요" checked={agreed} onChange={setAgreed} open />
+        <ConsentCheck text={CYCLE_CONSENT} label="월경 기록을 저장하는 데 동의해요" checked={agreed} onChange={setAgreed} open />
       </Card>
       {error && (
         <p role="alert" className="px-1 text-sm font-semibold text-brand-600">

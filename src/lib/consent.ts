@@ -27,10 +27,10 @@ export const SENSITIVE_CONSENT: ConsentText = {
 };
 
 export const CYCLE_CONSENT: ConsentText = {
-  title: "생리 기록 (민감정보)",
+  title: "월경 기록 (민감정보)",
   rows: [
-    { label: "쓰는 이유", text: "다음 생리일과 배란일 계산, 예정일 알림, 내가 고른 것만 상대에게 보여 주기" },
-    { label: "받는 것", text: "생리 시작한 날과 끝난 날, 양, 통증, 아픈 곳, 기분, 메모" },
+    { label: "쓰는 이유", text: "다음 월경 예정일과 배란 예상일 계산, 예정일 알림, 내가 고른 것만 상대에게 보여 주기" },
+    { label: "받는 것", text: "월경 시작일과 종료일, 월경량, 통증, 증상, 기분, 메모" },
     { label: "보관 기간", text: "‘내 기록 모두 지우기’를 누르거나 계정을 지울 때까지" },
     { label: "거부하면", text: "동의하지 않아도 다른 기능은 모두 그대로 쓸 수 있어요" },
   ],

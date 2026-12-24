@@ -523,7 +523,7 @@ export async function saveNickname(formData: FormData) {
   revalidatePath("/", "layout");
 }
 
-/** 성별 고르기. 생리 달력의 화면이 이걸로 나뉘어요. */
+/** 성별 고르기. 월경 달력의 화면이 이걸로 나뉘어요. */
 export async function saveGender(gender: Gender) {
   if (gender !== "f" && gender !== "m") return;
   const { user, supabase } = await getPeople();

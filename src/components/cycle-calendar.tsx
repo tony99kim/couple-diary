@@ -8,13 +8,13 @@ import { formatMonth, shiftMonth } from "@/lib/time";
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 const LOOK: Record<Mark, { cls: string; label: string }> = {
-  period: { cls: "bg-brand-500 text-onbrand", label: "생리" },
-  expected: { cls: "bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-300", label: "생리 예상" },
+  period: { cls: "bg-brand-500 text-onbrand", label: "월경" },
+  expected: { cls: "bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-300", label: "월경 예정" },
   fertile: { cls: "bg-mint-100 text-mint-700", label: "가임기" },
   ovulation: { cls: "bg-mint-600 text-onmint", label: "배란 예상" },
 };
 
-/** 생리 달력 한 달. 예상도 보여야 해서 세 달 뒤까지 넘길 수 있어요. */
+/** 월경 달력 한 달. 예상도 보여야 해서 세 달 뒤까지 넘길 수 있어요. */
 export function CycleCalendar({
   today,
   marks,
@@ -116,5 +116,5 @@ export function CycleCalendar({
 
 /** 두 화면에 똑같이 넣는 안내 */
 export function OvulationNote() {
-  return <p className="break-keep px-2 text-xs leading-5 text-stone-500">배란일과 가임기는 날짜로 어림한 값이에요. 실제와 며칠씩 다를 수 있어서 피임에 쓰면 안 돼요.</p>;
+  return <p className="break-keep px-2 text-xs leading-5 text-stone-500">배란 예상일과 가임기는 날짜로 어림한 값이에요. 실제와 며칠씩 다를 수 있어서 피임에 쓰면 안 돼요.</p>;
 }

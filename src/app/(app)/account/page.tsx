@@ -7,7 +7,7 @@ export default function AccountPage() {
       <PageHeader title="계정 지우기" />
       <Card>
         <ul className="mb-4 flex list-disc flex-col gap-1.5 break-keep pl-5 text-sm leading-6 text-stone-600">
-          <li>내가 쓴 일기, 댓글, 기도, 답, 위시, 일정, 노트, 생리 기록과 올린 사진이 모두 지워져요.</li>
+          <li>내가 쓴 일기, 댓글, 기도, 답, 위시, 일정, 노트, 월경 기록과 올린 사진이 모두 지워져요.</li>
           <li>내 글에 상대가 남긴 댓글과 하트도 함께 지워져요. 상대가 쓴 글은 남아요.</li>
           <li>지운 것은 되돌릴 수 없어요.</li>
         </ul>
