@@ -4,39 +4,64 @@ import { useEffect, useRef, useState } from "react";
 import { ClipboardPaste, ListPlus, MapPinned, Plus, Split } from "lucide-react";
 import { PlanWishes, type PickWish } from "@/components/plan-wishes";
 import { cx } from "@/components/ui";
-import { PLAN_MAX, appendItems, durationLabel, insertItem, newItemId, parsePlan, shiftTime, type ParsedPlan, type PlanItem } from "@/lib/plan";
+import { PLAN_MAX, appendItems, durationLabel, insertItem, isApart, latestEnd, newItemId, optionRuns, parsePlan, shiftTime, type ParsedPlan, type PlanItem, type PlanPerson } from "@/lib/plan";
 
 const DURATIONS = [30, 60, 120, 180];
+const reveal = (el: HTMLElement | null) => el?.scrollIntoView({ block: "center", behavior: "smooth" });
+
+/** 갈린 안이나 따로 보내는 사람의 일정에 바로 이어 넣을 때 */
+export type Into = {
+  option: string;
+  label: string;
+  items: PlanItem[];
+  /** 이 묶음에 이미 있는 일정. 그 옆에 넣어요. */
+  near?: string;
+  /** 아직 일정이 없으면 이 시간부터 */
+  start: string | null;
+};
+export type DraftRow = { items: PlanItem[]; near?: string };
 
 type Props = {
   day: number;
   items: PlanItem[];
   wishes: PickWish[];
+  people: PlanPerson[];
+  into?: Into;
   commit: (next: PlanItem[], days?: number) => Promise<boolean>;
-  onDetail: (option: string | null, start: string | null) => void;
-  onDraft?: (day: number, items: PlanItem[]) => void;
+  onDetail: (start: string | null) => void;
+  /** 여기서부터 나누기 */
+  onSplit?: (apart: boolean) => void;
+  /** 아직 넣지 않고 적는 중인 한 줄. key는 칸마다 달라요. */
+  onDraft?: (key: string, row: DraftRow) => void;
   /** 붙여넣은 글에 "12월 24일"처럼 첫날 날짜가 있을 때 */
   onDate?: (first: ParsedPlan["first"]) => void;
 };
 
 /** 할 일을 적고 엔터를 누르면 한 줄씩 들어가는 칸. 앞 일정이 끝나는 시간이 다음 시작 시간으로 채워져요. */
-export function PlanComposer({ day, items, wishes, commit, onDetail, onDraft, onDate }: Props) {
+export function PlanComposer({ day, items, wishes, people, into, commit, onDetail, onSplit, onDraft, onDate }: Props) {
   const [title, setTitle] = useState("");
   const [picked, setPicked] = useState<string | null | undefined>(undefined); // 직접 고른 시작 시간. undefined면 앞 일정에 이어서
   const [minutes, setMinutes] = useState(60);
   const [picking, setPicking] = useState(false);
+  const [splitting, setSplitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  const last = items.filter((i) => i.day === day).at(-1);
-  const start = picked !== undefined ? picked : last && !last.option ? last.end : null;
+  const today = items.filter((i) => i.day === day);
+  const last = (into?.items ?? today).at(-1);
+  // 나뉜 일정 뒤에는 가장 늦게 끝나는 시간부터 다시 함께
+  const follow = into || !last?.option ? last?.end : latestEnd(optionRuns(today).at(-1) ?? []);
+  const start = picked !== undefined ? picked : (into && !last ? into.start : follow) ?? null;
   const end = start && minutes ? shiftTime(start, minutes) : null;
 
   // 적다 만 한 줄도 만들기를 누르면 같이 담기게 알려 줘요
+  const [option, near] = [into?.option, into?.near];
   useEffect(() => {
-    onDraft?.(day, read(title, day, start, end).items);
-  }, [onDraft, day, title, start, end]);
+    const key = `${day}${option ?? ""}`;
+    onDraft?.(key, { items: read(title, day, start, end, people, option), near });
+    return () => onDraft?.(key, { items: [] });
+  }, [onDraft, day, title, start, end, people, option, near]);
 
   const send = async (next: PlanItem[], text: string, days?: number) => {
     if (next.length > PLAN_MAX.items) {
@@ -54,18 +79,21 @@ export function PlanComposer({ day, items, wishes, commit, onDetail, onDraft, on
     return ok;
   };
   const add = () => {
-    const [item] = read(title, day, start, end).items;
-    if (item) send(insertItem(items, item, item.option ? items.findLast((i) => i.day === day && i.option)?.id : undefined), title);
+    const [item] = read(title, day, start, end, people, option);
+    const beside = near ?? (item?.option ? today.findLast((i) => i.option && isApart(i.option) === isApart(item.option))?.id : undefined);
+    if (item) send(insertItem(items, item, beside), title);
   };
   const paste = async (text: string) => {
-    const res = parsePlan(text, { dates: !!onDate });
+    const res = parsePlan(text, { dates: !!onDate && !into, people });
     if (res.over) return setError(`글이 너무 길어요. 일정은 ${PLAN_MAX.items}개까지 담을 수 있어요.`);
     // "1일차"로 나눈 글이면 그 날에, 아니면 이 칸의 날에
-    const list = res.days > 1 ? res.items : res.items.map((i) => ({ ...i, day }));
+    const list = res.days > 1 && !into ? res.items : res.items.map((i) => ({ ...i, day, ...(into && { option: into.option }) }));
     if (list.length === 0) return;
     if (res.first) onDate?.(res.first);
-    if (await send(appendItems(items, list), title, res.days)) setNotice(`일정 ${list.length}개로 나눴어요. 눌러서 고칠 수 있어요.`);
+    if (await send(into ? addInto(list) : appendItems(items, list), title, into ? undefined : res.days)) setNotice(`일정 ${list.length}개로 나눴어요. 눌러서 고칠 수 있어요.`);
   };
+  /** 여러 개를 이 안(사람)의 일정으로 */
+  const addInto = (list: PlanItem[]) => list.reduce((all, i, n) => insertItem(all, i, near ?? (n > 0 ? list[0].id : undefined)), items);
   /** 복사해 둔 글을 버튼으로 가져와요. 한 줄이면 칸에 채우고, 여러 줄이면 바로 나눠요. */
   const pasteCopied = async () => {
     setError(null);
@@ -87,7 +115,7 @@ export function PlanComposer({ day, items, wishes, commit, onDetail, onDraft, on
       const item: PlanItem = {
         id: newItemId(),
         day,
-        option: null,
+        option: into?.option ?? null,
         start: at,
         end: at && minutes ? shiftTime(at, minutes) : null,
         title: w.title.slice(0, PLAN_MAX.item),
@@ -100,7 +128,7 @@ export function PlanComposer({ day, items, wishes, commit, onDetail, onDraft, on
       return item;
     });
     setPicking(false);
-    send(added.reduce((all, i) => insertItem(all, i), items), title);
+    send(into ? addInto(added) : added.reduce((all, i) => insertItem(all, i), items), title);
   };
 
   const small = "inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-brand-50 px-2.5 py-2 text-[13px] font-semibold text-brand-600 active:bg-brand-100";
@@ -118,7 +146,7 @@ export function PlanComposer({ day, items, wishes, commit, onDetail, onDraft, on
           {start ?? "시간"}
           <input
             type="time"
-            aria-label={`${day}일차 시작 시간`}
+            aria-label={into ? `${into.label} 시작 시간` : `${day}일차 시작 시간`}
             value={start ?? ""}
             onChange={(e) => setPicked(e.target.value || null)}
             onClick={(e) => {
@@ -142,8 +170,9 @@ export function PlanComposer({ day, items, wishes, commit, onDetail, onDraft, on
           maxLength={PLAN_MAX.item + PLAN_MAX.memo}
           enterKeyHint="enter"
           autoComplete="off"
-          aria-label={`${day}일차 할 일`}
-          placeholder="할 일 적고 엔터"
+          aria-label={into ? `${into.label} 할 일` : `${day}일차 할 일`}
+          autoFocus={!!into}
+          placeholder={into ? `${into.label} 할 일 적고 엔터` : last?.option ? "다시 함께 할 일 적고 엔터" : "할 일 적고 엔터"}
           className="min-w-0 flex-1 bg-transparent py-2 text-[15px] text-stone-800 outline-none placeholder:text-stone-400"
         />
         <button
@@ -192,25 +221,39 @@ export function PlanComposer({ day, items, wishes, commit, onDetail, onDraft, on
             <MapPinned className="size-4" /> 위시에서
           </button>
         )}
-        {!last?.option && (
-          <button type="button" onClick={() => onDetail("A", start)} className={small}>
-            <Split className="size-4" /> A안·B안
+        {onSplit && !last?.option && (
+          <button type="button" aria-expanded={splitting} onClick={() => (people.length > 1 ? setSplitting(!splitting) : onSplit(false))} className={small}>
+            <Split className="size-4" /> 나누기
           </button>
         )}
-        <button type="button" onClick={() => onDetail(null, start)} className={small}>
+        <button type="button" onClick={() => onDetail(start)} className={small}>
           <ListPlus className="size-4" /> 자세히
         </button>
       </div>
+      {onSplit && splitting && !last?.option && (
+        // 아래 메뉴에 가려지지 않게 화면 가운데로
+        <div ref={reveal} className="grid grid-cols-2 gap-2">
+          {[
+            { apart: false, title: "둘 중 고르기", hint: "A안·B안을 두고 비교해요" },
+            { apart: true, title: "따로 보내기", hint: "각자 하다가 다시 만나요" },
+          ].map((c) => (
+            <button key={c.title} type="button" onClick={() => onSplit(c.apart)} className="rounded-2xl bg-white p-3 text-left ring-1 ring-brand-200 active:bg-brand-50">
+              <span className="block text-sm font-bold text-stone-800">{c.title}</span>
+              <span className="block text-xs leading-5 text-stone-500">{c.hint}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {picking && <PlanWishes wishes={wishes} used={new Set(items.map((i) => i.title))} onPick={addWishes} onClose={() => setPicking(false)} />}
     </div>
   );
 }
 
 /** 한 줄에 "18:00 저녁 (가게1 / 가게2)"처럼 적어도 알아듣고, 시간을 안 적었으면 고른 시간을 써요 */
-function read(title: string, day: number, start: string | null, end: string | null): { items: PlanItem[] } {
-  if (!title.trim()) return { items: [] };
-  const [item] = parsePlan(title).items;
+function read(title: string, day: number, start: string | null, end: string | null, people: PlanPerson[], option?: string): PlanItem[] {
+  if (!title.trim()) return [];
+  const [item] = parsePlan(title, { people }).items;
   // "1일차"만 적은 것처럼 일정으로 안 읽히면 적은 그대로 할 일로
-  if (!item) return { items: [{ id: newItemId(), day, option: null, start, end, title: title.trim().slice(0, PLAN_MAX.item), picks: [], picked: null, memo: "", fixed: false }] };
-  return { items: [{ ...item, day, ...(!item.start && { start, end }) }] };
+  if (!item) return [{ id: newItemId(), day, option: option ?? null, start, end, title: title.trim().slice(0, PLAN_MAX.item), picks: [], picked: null, memo: "", fixed: false }];
+  return [{ ...item, day, ...(option && { option }), ...(!item.start && { start, end }) }];
 }
