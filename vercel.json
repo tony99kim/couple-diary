@@ -1,6 +1,9 @@
 {
   "regions": ["icn1"],
-  "crons": [{ "path": "/api/cron/reminder", "schedule": "30 12 * * *" }],
+  "crons": [
+    { "path": "/api/cron/reminder", "schedule": "30 12 * * *" },
+    { "path": "/api/cron/cycle", "schedule": "0 0 * * *" }
+  ],
   "headers": [
     {
       "source": "/fonts/(.*)",

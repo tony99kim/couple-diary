@@ -45,6 +45,10 @@ html[data-theme="dark"] {
     --color-amber-100: #57442a;
     --color-amber-600: #f4b860;
     --color-amber-700: #f6c98a;
+    --color-mint-100: #1f3b37;
+    --color-mint-600: #7fd0c2;
+    --color-mint-700: #a5e0d5;
+    --color-onmint: #12211f;
     --color-emerald-500: #4ade80;
     --shadow-soft: 0 10px 30px -14px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.3);
   }
@@ -85,6 +89,10 @@ html[data-theme="dark"] {
     --color-amber-100: #57442a;
     --color-amber-600: #f4b860;
     --color-amber-700: #f6c98a;
+    --color-mint-100: #1f3b37;
+    --color-mint-600: #7fd0c2;
+    --color-mint-700: #a5e0d5;
+    --color-onmint: #12211f;
     --color-emerald-500: #4ade80;
     --shadow-soft: 0 10px 30px -14px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.3);
   }
@@ -99,6 +107,11 @@ html[data-theme="dark"] {
   --color-brand-400: #f87896;
   --color-brand-500: #ec5a7e;
   --color-brand-600: #d43f66;
+  /* 생리 달력의 가임기와 배란 예상일 */
+  --color-mint-100: #dff0ec;
+  --color-mint-600: #2f7f72;
+  --color-mint-700: #25665b;
+  --color-onmint: #ffffff;
 }
 
 @theme inline {

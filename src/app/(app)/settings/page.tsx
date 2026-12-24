@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Bell, BookOpen, CalendarHeart, ChevronRight, MessageCircleHeart, Palette, UserRound } from "lucide-react";
+import { Bell, BookOpen, CalendarHeart, ChevronRight, Flower2, MessageCircleHeart, Palette, UserRound } from "lucide-react";
 import { ThemePicker } from "@/components/theme-picker";
 import { getPeople, displayName } from "@/lib/data";
 import { saveNickname } from "@/app/actions";
@@ -60,6 +60,18 @@ async function Content() {
         {/* 못 불러오면 전부 켜진 것처럼 보이지 않게 감춰요 */}
         {off && <PushKinds off={off.map((o) => o.kind)} />}
       </Card>
+      <Link href="/cycle" className="block">
+        <Card className="flex items-center gap-3">
+          <span className="flex size-7 items-center justify-center rounded-full bg-brand-50 text-brand-500">
+            <Flower2 className="size-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-bold text-stone-800">생리 달력</p>
+            <p className="text-xs text-stone-400">다음 생리일과 배란일을 계산해요</p>
+          </div>
+          <ChevronRight className="size-5 text-stone-300" />
+        </Card>
+      </Link>
       <Link href="/guide" className="block">
         <Card className="flex items-center gap-3">
           <span className="flex size-7 items-center justify-center rounded-full bg-brand-50 text-brand-500">
