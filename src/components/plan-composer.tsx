@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ClipboardPaste, ListPlus, MapPinned, Plus, Split } from "lucide-react";
+import { ChevronDown, ClipboardPaste, ListPlus, MapPinned, Plus, Split } from "lucide-react";
 import { canFindName, findName } from "@/components/plan-link-input";
 import { PlanWishes, type PickWish } from "@/components/plan-wishes";
 import { cx } from "@/components/ui";
 import { PLAN_MAX, appendItems, durationLabel, foldShared, insertItem, isApart, latestEnd, newItemId, optionRuns, parsePlan, shiftTime, splitLink, type ParsedPlan, type PlanItem, type PlanPerson } from "@/lib/plan";
 
 const MAX = PLAN_MAX.item + PLAN_MAX.memo;
-const DURATIONS = [30, 60, 120, 180];
+const DURATIONS = [30, 60, 90, 120, 180, 240];
 const reveal = (el: HTMLElement | null) => el?.scrollIntoView({ block: "center", behavior: "smooth" });
 
 /** 갈린 안이나 따로 보내는 사람의 일정에 바로 이어 넣을 때 */
@@ -24,11 +24,19 @@ export type Into = {
 export type DraftRow = { items: PlanItem[]; near?: string };
 
 type Props = {
+  /** 적는 칸마다 다른 이름 */
+  slot: string;
   day: number;
   items: PlanItem[];
   wishes: PickWish[];
   people: PlanPerson[];
   into?: Into;
+  /** 적는 칸은 화면에 하나만 펼쳐요. 접혀 있어도 적던 글은 남아 있어요. */
+  open: boolean;
+  /** 눌러서 펼쳤으면 바로 적을 수 있게 커서를 둬요 */
+  focus?: boolean;
+  onOpen: () => void;
+  onClose: () => void;
   commit: (next: PlanItem[], days?: number) => Promise<boolean>;
   onDetail: (start: string | null) => void;
   /** 여기서부터 나누기 */
@@ -40,12 +48,14 @@ type Props = {
 };
 
 /** 할 일을 적고 엔터를 누르면 한 줄씩 들어가는 칸. 앞 일정이 끝나는 시간이 다음 시작 시간으로 채워져요. */
-export function PlanComposer({ day, items, wishes, people, into, commit, onDetail, onSplit, onDraft, onDate }: Props) {
+export function PlanComposer({ slot, day, items, wishes, people, into, open, focus, onOpen, onClose, commit, onDetail, onSplit, onDraft, onDate }: Props) {
   const [title, setTitle] = useState("");
   const [picked, setPicked] = useState<string | null | undefined>(undefined); // 직접 고른 시작 시간. undefined면 앞 일정에 이어서
   const [minutes, setMinutes] = useState(60);
   const [picking, setPicking] = useState(false);
   const [splitting, setSplitting] = useState(false);
+  // 처음에는 어떻게 넣을 수 있는지 다 보여 주고, 하나라도 있으면 접어 둬요
+  const [more, setMore] = useState(!into && items.length === 0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -60,10 +70,9 @@ export function PlanComposer({ day, items, wishes, people, into, commit, onDetai
   // 적다 만 한 줄도 만들기를 누르면 같이 담기게 알려 줘요
   const [option, near] = [into?.option, into?.near];
   useEffect(() => {
-    const key = `${day}${option ?? ""}`;
-    onDraft?.(key, { items: read(title, day, start, end, people, option), near });
-    return () => onDraft?.(key, { items: [] });
-  }, [onDraft, day, title, start, end, people, option, near]);
+    onDraft?.(slot, { items: read(title, day, start, end, people, option), near });
+    return () => onDraft?.(slot, { items: [] });
+  }, [onDraft, slot, day, title, start, end, people, option, near]);
 
   const send = async (next: PlanItem[], text: string, days?: number) => {
     if (next.length > PLAN_MAX.items) {
@@ -152,7 +161,31 @@ export function PlanComposer({ day, items, wishes, people, into, commit, onDetai
     send(into ? addInto(added) : added.reduce((all, i) => insertItem(all, i), items), title);
   };
 
-  const small = "inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-brand-50 px-2.5 py-2 text-[13px] font-semibold text-brand-600 active:bg-brand-100";
+  if (!open) {
+    const kept = title.trim();
+    // 안이나 사람의 칸은 이름 옆 버튼으로 펼쳐서, 적던 글이 있을 때만 보여요
+    if (into && !kept) return null;
+    return (
+      <button
+        type="button"
+        onClick={onOpen}
+        className={cx("flex w-full items-center gap-1.5 rounded-2xl px-3.5 py-3 text-left text-sm font-semibold text-brand-600 ring-1 ring-brand-200 active:bg-brand-50", !kept && "justify-center")}
+      >
+        {kept ? (
+          <span className="min-w-0 truncate">
+            {into && `${into.label} `}적던 일정: <span className="text-stone-600">{kept}</span>
+          </span>
+        ) : (
+          <>
+            <Plus className="size-4" /> {last?.option ? "다시 함께 할 일 추가" : "일정 추가"}
+          </>
+        )}
+      </button>
+    );
+  }
+
+  const chip = "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-2 text-[13px] font-semibold";
+  const small = cx(chip, "bg-brand-50 text-brand-600 active:bg-brand-100");
   return (
     <div className="flex flex-col gap-2.5">
       <form
@@ -192,7 +225,7 @@ export function PlanComposer({ day, items, wishes, people, into, commit, onDetai
           enterKeyHint="enter"
           autoComplete="off"
           aria-label={into ? `${into.label} 할 일` : `${day}일차 할 일`}
-          autoFocus={!!into}
+          autoFocus={focus}
           placeholder={into ? `${into.label} 할 일 적고 엔터` : last?.option ? "다시 함께 할 일 적고 엔터" : "할 일 적고 엔터"}
           className="min-w-0 flex-1 bg-transparent py-2 text-[15px] text-stone-800 outline-none placeholder:text-stone-400"
         />
@@ -207,22 +240,6 @@ export function PlanComposer({ day, items, wishes, people, into, commit, onDetai
           <Plus className="size-5" />
         </button>
       </form>
-      {start && (
-        <div className="flex flex-wrap gap-1" role="group" aria-label="걸리는 시간">
-          {[...DURATIONS, 0].map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={m === minutes}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => setMinutes(m)}
-              className={cx("whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-semibold transition", m === minutes ? "bg-brand-500 text-onbrand" : "bg-stone-100 text-stone-500")}
-            >
-              {m ? durationLabel(m) : "안 정함"}
-            </button>
-          ))}
-        </div>
-      )}
       {only && (
         <p role="status" className="px-1 text-[13px] leading-5 text-stone-500">
           {finding ? "가게 이름 찾는 중…" : "링크 앞에 이름을 적으면 이름으로 보여요. 그대로 넣어도 돼요."}
@@ -238,24 +255,46 @@ export function PlanComposer({ day, items, wishes, people, into, commit, onDetai
           {notice}
         </p>
       )}
-      <div className="flex flex-wrap gap-1.5">
-        <button type="button" onClick={pasteCopied} className={small}>
-          <ClipboardPaste className="size-4" /> 글 붙여넣기
-        </button>
-        {wishes.length > 0 && (
-          <button type="button" onClick={() => setPicking(true)} className={small}>
-            <MapPinned className="size-4" /> 위시에서
-          </button>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {start && (
+          <span className={cx(chip, "relative bg-stone-100 text-stone-600")}>
+            {minutes ? `${durationLabel(minutes)} 동안` : "끝 시간 없음"} <ChevronDown className="size-3.5" />
+            <select aria-label="걸리는 시간" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className="absolute inset-0 size-full cursor-pointer opacity-0">
+              {[...DURATIONS, 0].map((m) => (
+                <option key={m} value={m}>
+                  {m ? durationLabel(m) : "안 정함"}
+                </option>
+              ))}
+            </select>
+          </span>
         )}
         {onSplit && !last?.option && (
           <button type="button" aria-expanded={splitting} onClick={() => (people.length > 1 ? setSplitting(!splitting) : onSplit(false))} className={small}>
             <Split className="size-4" /> 나누기
           </button>
         )}
-        <button type="button" onClick={() => onDetail(start)} className={small}>
-          <ListPlus className="size-4" /> 자세히
+        <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className={small}>
+          더보기 <ChevronDown className={cx("size-3.5 transition", more && "rotate-180")} />
+        </button>
+        <button type="button" onClick={onClose} className="ml-auto px-1.5 py-2 text-[13px] font-semibold text-stone-500">
+          닫기
         </button>
       </div>
+      {more && (
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" onClick={pasteCopied} className={small}>
+            <ClipboardPaste className="size-4" /> 글 붙여넣기
+          </button>
+          {wishes.length > 0 && (
+            <button type="button" onClick={() => setPicking(true)} className={small}>
+              <MapPinned className="size-4" /> 위시에서
+            </button>
+          )}
+          <button type="button" onClick={() => onDetail(start)} className={small}>
+            <ListPlus className="size-4" /> 자세히
+          </button>
+        </div>
+      )}
       {onSplit && splitting && !last?.option && (
         // 아래 메뉴에 가려지지 않게 화면 가운데로
         <div ref={reveal} className="grid grid-cols-2 gap-2">
