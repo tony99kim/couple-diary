@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { BookHeart, ChevronRight, HandHeart, MessageCircleHeart, PenLine } from "lucide-react";
+import { BookHeart, CalendarDays, ChevronRight, HandHeart, MessageCircleHeart, PenLine } from "lucide-react";
 import { getPeople, displayName, type Profile } from "@/lib/data";
 import { daysAgoISO, formatDate, timeAgo, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
@@ -10,7 +10,6 @@ import { questionFor } from "@/lib/questions";
 import { HeartButton } from "@/components/heart-button";
 import { TodayStamps, type StampKey } from "@/components/today-stamps";
 import { Badge, Card, Loading, SectionTitle, cx } from "@/components/ui";
-import { CycleCard } from "@/components/cycle-card";
 import { InviteCard } from "@/components/invite-card";
 import { MoodActions } from "@/components/mood-actions";
 import { MoodCard } from "@/components/mood-card";
@@ -107,7 +106,16 @@ async function HomeContent() {
 
   return (
     <>
-      <header className="pt-2">
+      {/* 오른쪽 위 종 바로 밑, 같은 모양. 홈은 휴대폰에 저장되는 화면이라 달력 내용은 여기에 넣지 않아요. */}
+      <Link
+        href="/cycle"
+        aria-label="생리 달력"
+        className="absolute right-5 top-[calc(max(1.5rem,env(safe-area-inset-top))+3rem)] z-10 flex size-10 items-center justify-center rounded-full bg-white/80 text-stone-500 shadow-soft ring-1 ring-brand-100 backdrop-blur transition active:scale-[0.95] md:right-8 md:top-[5.5rem]"
+      >
+        <CalendarDays className="size-5" strokeWidth={2.2} />
+      </Link>
+
+      <header className="pr-14 pt-2">
         <p className="text-sm font-medium text-brand-500">{formatDate(new Date().toISOString())}</p>
         <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-stone-900">
           {greeting},<br />
@@ -141,8 +149,6 @@ async function HomeContent() {
           </div>
         )}
       </section>
-
-      <CycleCard />
 
       <TodayStamps
         rows={[

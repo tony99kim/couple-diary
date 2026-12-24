@@ -14,15 +14,17 @@ export async function GET(request: Request) {
   if (!admin) return Response.json({ skipped: "no secret key" });
 
   const today = todayKST();
-  const [{ data: profiles }, { data: settings, error }, { data: periods }] = await Promise.all([
-    admin.from("profiles").select("id, nickname"),
+  const [{ data: profiles, error: noProfiles }, { data: settings, error }, { data: periods }] = await Promise.all([
+    admin.from("profiles").select("id, nickname, gender"),
     admin.from("cycle_settings").select("user_id, usual_cycle, usual_period, track_ovulation, share_dates"),
     admin.from("cycle_periods").select("user_id, start_on, end_on").order("start_on", { ascending: false }).limit(1000),
   ]);
-  if (error) return Response.json({ skipped: "no tables" });
+  if (error || noProfiles) return Response.json({ skipped: "no tables" });
 
   let sent = 0;
   for (const s of settings ?? []) {
+    // 남자를 고른 사람은 보기만 해요. 전에 잘못 켠 기록으로는 알리지 않아요.
+    if (profiles?.find((p) => p.id === s.user_id)?.gender === "m") continue;
     const own = (periods ?? []).filter((p) => p.user_id === s.user_id) as Period[];
     const { daysLeft, next } = buildCycle({ periods: own, usual_cycle: s.usual_cycle, usual_period: s.usual_period, ovulation: s.track_ovulation }, today);
     if (!next || daysLeft === null || !REMIND_DAYS.includes(daysLeft)) continue;

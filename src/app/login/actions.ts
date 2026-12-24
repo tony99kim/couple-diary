@@ -34,6 +34,10 @@ export async function signup(
   const password = String(formData.get("password") ?? "");
   const nickname = String(formData.get("nickname") ?? "").trim();
 
+  const gender = String(formData.get("gender") ?? "");
+  if (gender !== "f" && gender !== "m") {
+    return { error: "성별을 골라 주세요." };
+  }
   if (password.length < 6) {
     return { error: "비밀번호는 6자 이상으로 정해 주세요." };
   }
@@ -42,7 +46,7 @@ export async function signup(
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { nickname } },
+    options: { data: { nickname, gender } },
   });
   if (error) {
     // 어떤 이유로 막혔는지 맞게 알려 줘요 (예전엔 모든 오류가 "이미 두 사람" 문구로 나왔어요)

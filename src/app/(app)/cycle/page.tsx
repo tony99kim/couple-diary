@@ -1,12 +1,14 @@
 import { Suspense } from "react";
-import { getPeople, displayName } from "@/lib/data";
+import { getPeople, displayName, getGenders } from "@/lib/data";
+import { josa } from "@/lib/josa";
 import { todayKST } from "@/lib/time";
 import type { CycleLog, CycleSettings, Period, SharedCycle } from "@/lib/cycle";
 import { CycleMine } from "@/components/cycle-mine";
 import { CyclePartner } from "@/components/cycle-partner";
 import { CycleStart } from "@/components/cycle-start";
+import { GenderPicker } from "@/components/gender-picker";
 import { RefreshOnFocus } from "@/components/refresh-on-focus";
-import { Empty, Loading, PageHeader, Segments } from "@/components/ui";
+import { Card, Empty, Loading, PageHeader, Segments } from "@/components/ui";
 
 export default function CyclePage(props: PageProps<"/cycle">) {
   return (
@@ -18,7 +20,8 @@ export default function CyclePage(props: PageProps<"/cycle">) {
 
 async function Content({ searchParams }: PageProps<"/cycle">) {
   const [{ user, partner, supabase }, { who }] = await Promise.all([getPeople(), searchParams]);
-  const [settings, periods, logs, shared] = await Promise.all([
+  const [genders, settings, periods, logs, shared] = await Promise.all([
+    getGenders(),
     supabase.from("cycle_settings").select("usual_cycle, usual_period, track_ovulation, share_dates, share_ovulation, share_symptoms").eq("user_id", user.id).maybeSingle(),
     supabase.from("cycle_periods").select("id, start_on, end_on").eq("user_id", user.id).order("start_on", { ascending: false }).limit(500),
     supabase.from("cycle_logs").select("day, flow, pain, symptoms, moods, memo, updated_at").eq("user_id", user.id).order("day", { ascending: false }).limit(1000),
@@ -35,15 +38,41 @@ async function Content({ searchParams }: PageProps<"/cycle">) {
   const today = todayKST();
   const partnerName = displayName(partner);
   const mine = settings.data as CycleSettings | null;
-  const theirs = shared.data as SharedCycle | null;
-  // 상대가 공개했으면 상대 달력부터, 내 기록도 켰으면 내 달력부터 보여요
-  const showMine = who === "me" || (who !== "partner" && !!mine) || !theirs;
+  // 남자를 고른 사람은 보기만 해요. 전에 잘못 켠 기록이 있어도 상대에게 보여 주지 않아요.
+  const theirs = genders.partner === "m" ? null : (shared.data as SharedCycle | null);
+  if (genders.mine === null) {
+    return (
+      <>
+        <PageHeader title="생리 달력" />
+        <Card>
+          <h2 className="text-[15px] font-bold text-stone-800">성별을 골라 주세요</h2>
+          <p className="mb-3 mt-0.5 break-keep text-xs leading-5 text-stone-500">여자는 기록하는 화면, 남자는 {partnerName}의 달력을 보는 화면이 나와요. 설정에서 바꿀 수 있어요.</p>
+          <GenderPicker value={null} />
+        </Card>
+      </>
+    );
+  }
+  if (genders.mine === "m") {
+    return (
+      <>
+        <RefreshOnFocus />
+        <PageHeader title={`${partnerName} 달력`} />
+        {theirs ? (
+          <CyclePartner shared={theirs} today={today} name={partnerName} />
+        ) : (
+          <Empty emoji="🌷" title="아직 볼 수 있는 날짜가 없어요" desc={`${josa(partnerName, "이/가")} 자기 휴대폰에서 달력을 켜고 보여 주기로 하면, 다음 생리일과 챙길 것이 여기에 나와요.`} />
+        )}
+      </>
+    );
+  }
+  // 둘 다 기록하면 내 달력부터 보여요
+  const showMine = who !== "partner" || !theirs;
 
   return (
     <>
       <RefreshOnFocus />
       <PageHeader title={showMine ? "내 달력" : `${partnerName} 달력`} />
-      {mine && theirs && (
+      {theirs && (
         <Segments
           items={[
             { href: "/cycle?who=me", label: "내 달력", active: showMine },
