@@ -206,14 +206,32 @@ export type ParsedPlan = {
 
 const URLS = /https?:\/\/[^\s<>"'()]*[^\s<>"'().,]/gi;
 
-/** 지도 앱에서 공유한 글("[네이버 지도]", 이름, 주소, 링크가 한 줄씩)을 "이름 링크" 한 줄로 */
+const SHARED = String.raw`\[(?:네이버 ?지도|카카오맵)\]`;
+const ADDRESS = /\s+(?:서울|경기|인천|부산|대구|대전|광주|울산|강원|충청?[북남]|충청[북남]|전라?[북남]|전북|경상?[북남]|제주)(?:특별시|광역시|특별자치도|특별자치시|도)?\s+\S+[시군구](?=\s|$).*$|\s+세종(?:특별자치시|시)?\s+\S.*$/;
+
+/** "[네이버지도] 가게 서울 마포구 …"처럼 한 줄로 붙은 공유 글에서 가게 이름만 */
+export const shopName = (text: string) => {
+  const name = text.replace(new RegExp(`^\\s*${SHARED}\\s*`), "");
+  return name === text ? text : name.replace(ADDRESS, "").trim();
+};
+
+/** 지도 앱에서 공유한 글(머리말, 이름, 주소, 링크)을 "이름 링크"로. 휴대폰 키보드로 붙여넣으면 줄바꿈이 빠져서 한 줄로도 와요. */
 export const foldShared = (raw: string) =>
-  raw.replace(/^[^\S\n]*\[(?:네이버 ?지도|카카오맵)\][^\S\n]*\r?\n?([^\r\n]+)\r?\n(?:(?![^\S\n]*(?:\[|https?:))[^\n]*\n){0,4}[^\S\n]*(https?:\/\/\S+)/gim, "$1 $2");
+  raw
+    .replace(new RegExp(String.raw`^[^\S\n]*${SHARED}[^\S\n]*\r?\n?([^\r\n]+)\r?\n(?:(?![^\S\n]*(?:\[|https?:))[^\n]*\n){0,4}[^\S\n]*(https?:\/\/\S+)`, "gim"), "$1 $2")
+    .replace(new RegExp(String.raw`${SHARED}(?:(?!https?:)[^\n])*(?=https?:\/\/)`, "gi"), (m) => `${shopName(m.trim())} `);
 
 /** 글에서 첫 링크와 나머지 글을 나눠요 */
 export function splitLink(text: string): { text: string; url: string } {
   const url = text.match(URLS)?.[0] ?? "";
   return { url, text: (url ? text.replace(url, " ") : text).replace(/\s+/g, " ").trim() };
+}
+
+/** 링크 칸에 적은 것을 열 수 있는 주소로. 주소가 아니면 빈 값 */
+export function asLink(raw: string): string {
+  const s = raw.trim();
+  const url = splitLink(s).url || (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(s) ? `https://${s}` : "");
+  return url.length <= PLAN_MAX.link ? url : "";
 }
 
 type ParseOptions = { dates?: boolean; people?: PlanPerson[] };
@@ -619,7 +637,7 @@ const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\s
 
 /** 후보에 있는 장소의 http(s) 링크만 */
 function cleanLinks(raw: unknown, picks: string[]): Record<string, string> {
-  const from = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const from = Object.fromEntries(Object.entries(raw && typeof raw === "object" ? raw : {}).map(([p, u]) => [shopName(p), u as unknown]));
   const ok = (u: unknown): u is string => typeof u === "string" && u.length <= PLAN_MAX.link && /^https?:\/\/[^\s<>"']+$/i.test(u);
   return Object.fromEntries(picks.flatMap((p) => (Object.hasOwn(from, p) && ok(from[p]) ? [[p, from[p]]] : [])));
 }
@@ -632,10 +650,10 @@ export function cleanItems(raw: unknown): PlanItem[] {
   for (const r of raw.slice(0, PLAN_MAX.items) as Record<string, unknown>[]) {
     if (!r || typeof r !== "object") continue;
     const id = String(r.id ?? "");
-    const title = str(r.title, PLAN_MAX.item);
+    const title = shopName(str(r.title, PLAN_MAX.item));
     if (!/^[a-z0-9]{6,20}$/.test(id) || seen.has(id) || !title) continue;
     seen.add(id);
-    const picks = [...new Set((Array.isArray(r.picks) ? r.picks : []).map((p) => str(p, PLAN_MAX.pick)).filter(Boolean))].slice(0, PLAN_MAX.picks);
+    const picks = [...new Set((Array.isArray(r.picks) ? r.picks : []).map((p) => shopName(str(p, PLAN_MAX.pick))).filter(Boolean))].slice(0, PLAN_MAX.picks);
     const start = isTime(r.start) ? r.start : null;
     items.push({
       id,
@@ -645,7 +663,7 @@ export function cleanItems(raw: unknown): PlanItem[] {
       end: start && isTime(r.end) ? r.end : null,
       title,
       picks,
-      picked: typeof r.picked === "string" && picks.includes(r.picked) ? r.picked : null,
+      picked: typeof r.picked === "string" && picks.includes(shopName(r.picked)) ? shopName(r.picked) : null,
       links: cleanLinks(r.links, picks),
       memo: str(r.memo, PLAN_MAX.memo),
       fixed: !!start && r.fixed === true,
