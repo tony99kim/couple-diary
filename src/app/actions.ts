@@ -600,6 +600,24 @@ export async function readAllNotices() {
   ]);
 }
 
+/** 받은 알림 하나 지우기. 내 알림함에서만 사라지고 일기·댓글 같은 원래 글은 그대로예요. */
+export async function deleteNotice(id: string): Promise<{ ok: boolean }> {
+  const { user, supabase } = await getPeople();
+  const { error } = await supabase.from("notices").delete().eq("to_id", user.id).eq("id", id);
+  if (error) return { ok: false };
+  revalidatePath("/notices");
+  return { ok: true };
+}
+
+/** 받은 알림 모두 지우기. upTo(화면 맨 위 알림의 시각)보다 나중에 온 건 아직 못 봤으니 남겨요. */
+export async function clearNotices(upTo: string): Promise<{ ok: boolean }> {
+  const { user, supabase } = await getPeople();
+  const { error } = await supabase.from("notices").delete().eq("to_id", user.id).lte("created_at", upTo);
+  if (error) return { ok: false };
+  revalidatePath("/notices");
+  return { ok: true };
+}
+
 export async function savePushSubscription(sub: {
   endpoint: string;
   keys: { p256dh: string; auth: string };
