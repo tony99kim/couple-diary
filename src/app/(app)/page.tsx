@@ -10,6 +10,7 @@ import { questionFor } from "@/lib/questions";
 import { HeartButton } from "@/components/heart-button";
 import { TodayStamps, type StampKey } from "@/components/today-stamps";
 import { Badge, Card, Loading, SectionTitle, cx } from "@/components/ui";
+import { CycleCard } from "@/components/cycle-card";
 import { InviteCard } from "@/components/invite-card";
 import { MoodActions } from "@/components/mood-actions";
 import { MoodCard } from "@/components/mood-card";
@@ -140,6 +141,8 @@ async function HomeContent() {
           </div>
         )}
       </section>
+
+      <CycleCard />
 
       <TodayStamps
         rows={[

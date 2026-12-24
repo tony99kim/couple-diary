@@ -1,0 +1,253 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { ChevronRight, Trash2 } from "lucide-react";
+import { clearCycle, deletePeriod, savePeriod, saveCycleSettings, type CycleResult } from "@/app/cycle-actions";
+import { CycleCalendar, OvulationNote } from "@/components/cycle-calendar";
+import { CycleLogForm } from "@/components/cycle-log";
+import { periodError } from "@/components/cycle-start";
+import { NoteSheet } from "@/components/note-sheet";
+import { Button, Card, cx, inputClass } from "@/components/ui";
+import { addDays, buildCycle, daysBetween, headline, monthDay, type CycleLog, type CycleSettings, type Period } from "@/lib/cycle";
+
+type Saved = Period & { id: string };
+type Sheet = { kind: "period"; period: Saved | null; start: string; end: string } | { kind: "day"; day: string } | { kind: "history" } | null;
+const FAIL: CycleResult = { ok: false, reason: "failed" };
+
+/** 기록하는 사람 화면 */
+export function CycleMine({ settings, periods, logs, today, partnerName }: { settings: CycleSettings; periods: Saved[]; logs: CycleLog[]; today: string; partnerName: string }) {
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const view = buildCycle({ periods, usual_cycle: settings.usual_cycle, usual_period: settings.usual_period, ovulation: settings.track_ovulation }, today);
+  const byDay = new Map(logs.map((l) => [l.day, l]));
+  const h = headline(view, true);
+  const last = view.last as (Saved & { end: string }) | null;
+  // 끝난 날을 아직 안 적었고, 시작한 지 오래되지 않았으면 "끝났어요"를 보여요
+  const open = last && !last.end_on && daysBetween(last.start_on, today) < 14 ? last : null;
+  const newPeriod = (start: string): Sheet => ({ kind: "period", period: null, start, end: "" });
+  const edit = (p: Saved, end = p.end_on ?? ""): Sheet => ({ kind: "period", period: p, start: p.start_on, end });
+  const day = sheet?.kind === "day" ? sheet.day : null;
+  const dayPeriod = day ? periods.find((p) => p.start_on <= day && day <= (p.end_on ?? addDays(p.start_on, view.periodLength - 1))) : undefined;
+
+  return (
+    <>
+      <Card>
+        <p className="text-[13px] font-semibold text-stone-500">{h.label}</p>
+        <p className="text-[34px] font-extrabold leading-tight tracking-tight text-brand-600">{h.big}</p>
+        <p className="mt-1 break-keep text-[13px] leading-5 text-stone-500">{h.sub}</p>
+        <div className="mt-4 flex gap-2">
+          {open && (
+            <Button type="button" variant={view.periodDay ? "primary" : "soft"} className="flex-1" onClick={() => setSheet(edit(open, today))}>
+              생리 끝났어요
+            </Button>
+          )}
+          {!view.periodDay && (
+            <Button type="button" className="flex-1" onClick={() => setSheet(newPeriod(today))}>
+              생리 시작했어요
+            </Button>
+          )}
+        </div>
+      </Card>
+
+      <CycleCalendar
+        today={today}
+        marks={view.marks}
+        dots={new Set(byDay.keys())}
+        dotLabel="기록한 날"
+        ovulation={settings.track_ovulation}
+        onDay={{ open: (d) => setSheet({ kind: "day", day: d }), canOpen: (d) => d <= today }}
+      />
+      {settings.track_ovulation && <OvulationNote />}
+
+      <Card>
+        <h2 className="mb-3 text-[15px] font-bold text-stone-800">오늘 기록</h2>
+        <CycleLogForm key={`${today}:${byDay.get(today)?.updated_at ?? ""}`} day={today} log={byDay.get(today) ?? null} partnerName={partnerName} />
+      </Card>
+
+      <button type="button" onClick={() => setSheet({ kind: "history" })} className="text-left">
+        <Card className="flex items-center gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-bold text-stone-800">지난 기록</span>
+            <span className="block break-keep text-xs leading-5 text-stone-500">
+              {view.measured ? `평균 주기 ${view.cycle}일 · 생리 기간 ${view.periodLength}일` : `아직은 ${view.cycle}일 주기로 계산해요. 두 번 이상 적으면 내 주기에 맞춰져요`}
+            </span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-stone-400" />
+        </Card>
+      </button>
+
+      <Sharing settings={settings} partnerName={partnerName} />
+
+      {sheet?.kind === "period" && <PeriodSheet key={sheet.period?.id ?? "new"} {...sheet} today={today} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "history" && (
+        <NoteSheet title="지난 기록" onClose={() => setSheet(null)}>
+          {periods.length === 0 && <p className="py-4 text-center text-sm text-stone-500">아직 적은 날짜가 없어요.</p>}
+          <ul className="flex flex-col">
+            {periods.map((p, i) => {
+              const older = periods[i + 1];
+              return (
+                <li key={p.id}>
+                  <button type="button" onClick={() => setSheet(edit(p))} className="flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-left active:bg-brand-50/60">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-semibold text-stone-800">
+                        {p.start_on.slice(0, 4) !== today.slice(0, 4) && `${p.start_on.slice(0, 4)}년 `}
+                        {monthDay(p.start_on)}
+                        {p.end_on ? ` ~ ${monthDay(p.end_on)}` : " 시작"}
+                      </span>
+                      <span className="block text-xs leading-5 text-stone-500">
+                        {[p.end_on ? `${daysBetween(p.start_on, p.end_on) + 1}일 동안` : "끝난 날을 안 적었어요", older && `앞 생리에서 ${daysBetween(older.start_on, p.start_on)}일 만`].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    <ChevronRight className="size-4 text-stone-300" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <Button type="button" variant="soft" onClick={() => setSheet(newPeriod(""))}>
+            빠진 날짜 적기
+          </Button>
+        </NoteSheet>
+      )}
+      {day && (
+        <NoteSheet title={`${monthDay(day)} 기록`} closeOnBackdrop={false} onClose={() => setSheet(null)}>
+          {dayPeriod ? (
+            <Button type="button" variant="soft" size="sm" onClick={() => setSheet(edit(dayPeriod, dayPeriod.end_on ?? day))}>
+              생리 날짜 고치기
+            </Button>
+          ) : (
+            <Button type="button" variant="soft" size="sm" onClick={() => setSheet(newPeriod(day))}>
+              이날 생리 시작했어요
+            </Button>
+          )}
+          <CycleLogForm key={`${day}:${byDay.get(day)?.updated_at ?? ""}`} day={day} log={byDay.get(day) ?? null} partnerName={partnerName} onSaved={() => setSheet(null)} />
+        </NoteSheet>
+      )}
+    </>
+  );
+}
+
+function PeriodSheet({ period, start: s0, end: e0, today, onClose }: { period: Saved | null; start: string; end: string; today: string; onClose: () => void }) {
+  const [start, setStart] = useState(s0);
+  const [end, setEnd] = useState(e0);
+  const [armed, setArmed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, run] = useTransition();
+  const go = (job: () => Promise<CycleResult>) =>
+    run(async () => {
+      setError(null);
+      const r = await job().catch(() => FAIL);
+      if (r.ok) onClose();
+      else setError(periodError(r));
+    });
+  return (
+    <NoteSheet title={period ? "생리 날짜 고치기" : "생리 시작한 날"} onClose={onClose}>
+      <label className="text-xs font-semibold text-stone-500">
+        <span className="mb-1.5 block px-1">시작한 날</span>
+        <input type="date" max={today} value={start} onChange={(e) => setStart(e.target.value)} className={inputClass} />
+      </label>
+      <label className="text-xs font-semibold text-stone-500">
+        <span className="mb-1.5 block px-1">끝난 날 (아직이면 비워 두세요)</span>
+        <input type="date" min={start || undefined} max={today} value={end} onChange={(e) => setEnd(e.target.value)} className={inputClass} />
+      </label>
+      {error && (
+        <p role="alert" className="px-1 text-xs font-semibold text-brand-600">
+          {error}
+        </p>
+      )}
+      <Button type="button" disabled={pending || !start} aria-busy={pending} onClick={() => go(() => savePeriod({ id: period?.id, start, end: end || null }))}>
+        {pending ? "저장하는 중…" : "저장하기"}
+      </Button>
+      {period && (
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => (armed ? go(() => deletePeriod(period.id)) : setArmed(true))}
+          className={cx("inline-flex items-center justify-center gap-1.5 py-2 text-sm font-semibold", armed ? "text-brand-600" : "text-stone-500")}
+        >
+          <Trash2 className="size-4" /> {armed ? "한 번 더 누르면 지워요" : "이 기록 지우기"}
+        </button>
+      )}
+    </NoteSheet>
+  );
+}
+
+function Sharing({ settings, partnerName }: { settings: CycleSettings; partnerName: string }) {
+  const [busy, run] = useTransition();
+  const [error, setError] = useState(false);
+  const [armed, setArmed] = useState(false);
+  // 누르자마자 바뀌어 보이고, 저장에 실패하면 되돌려요
+  const [local, setLocal] = useState<Partial<CycleSettings>>({});
+  const now = { ...settings, ...local };
+  const change = (patch: Partial<CycleSettings>) => {
+    if (busy) return;
+    setError(false);
+    setLocal(patch);
+    run(async () => {
+      const r = await saveCycleSettings(patch).catch(() => FAIL);
+      if (!r.ok) setError(true);
+      setLocal({});
+    });
+  };
+  const rows: { field: keyof CycleSettings; label: string; desc: string; on: boolean; off?: boolean }[] = [
+    { field: "share_dates", label: "생리 기간과 다음 예정일", desc: "예정일 전에 알림도 가요", on: now.share_dates },
+    {
+      field: "share_ovulation",
+      label: "배란일과 가임기",
+      desc: !now.track_ovulation ? "아래에서 배란일 계산을 켜면 고를 수 있어요" : now.share_dates ? "계산한 예상 날짜가 보여요" : "생리 날짜를 보여 줄 때만 켤 수 있어요",
+      on: now.share_dates && now.track_ovulation && now.share_ovulation,
+      off: !now.share_dates || !now.track_ovulation,
+    },
+    { field: "share_symptoms", label: "통증과 아픈 곳", desc: "기분, 생리 양, 메모는 보이지 않아요", on: now.share_symptoms },
+  ];
+  return (
+    <Card>
+      <h2 className="text-[15px] font-bold text-stone-800">{partnerName}에게 보이는 것</h2>
+      <ul className="mt-1">
+        {rows.map(({ field, ...r }) => (
+          <Switch key={field} {...r} onClick={() => change({ [field]: !now[field] })} />
+        ))}
+      </ul>
+      <div className="mt-2 border-t border-brand-100 pt-2">
+        <ul>
+          <Switch label="배란일 계산하기" desc="피임약을 먹는 중이면 맞지 않으니 꺼 두세요" on={now.track_ovulation} onClick={() => change({ track_ovulation: !now.track_ovulation })} />
+        </ul>
+      </div>
+      {error && (
+        <p role="alert" className="px-1 text-xs font-semibold text-brand-600">
+          바꾸지 못했어요. 다시 눌러 주세요.
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          if (!armed) return setArmed(true);
+          run(async () => {
+            const r = await clearCycle().catch(() => FAIL);
+            if (!r.ok) setError(true);
+            setArmed(false);
+          });
+        }}
+        className={cx("mt-2 w-full py-2 text-center text-xs font-semibold", armed ? "text-brand-600" : "text-stone-500")}
+      >
+        {armed ? "한 번 더 누르면 모든 기록이 지워지고 되돌릴 수 없어요" : "내 기록 모두 지우기"}
+      </button>
+    </Card>
+  );
+}
+
+function Switch({ label, desc, on, off, onClick }: { label: string; desc: string; on: boolean; off?: boolean; onClick: () => void }) {
+  return (
+    <li>
+      <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={off} onClick={onClick} className="flex w-full items-center gap-3 rounded-2xl px-1 py-2.5 text-left disabled:opacity-50">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold text-stone-800">{label}</span>
+          <span className="block break-keep text-xs leading-5 text-stone-500">{desc}</span>
+        </span>
+        <span aria-hidden className={cx("flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition", on ? "bg-brand-500" : "bg-stone-200")}>
+          <span className={cx("size-6 rounded-full bg-[#fff] shadow transition", on && "translate-x-5")} />
+        </span>
+      </button>
+    </li>
+  );
+}
