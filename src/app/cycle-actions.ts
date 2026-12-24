@@ -6,7 +6,7 @@ import { CONSENT_VERSION } from "@/lib/consent";
 import { todayKST } from "@/lib/time";
 import { CYCLE_MOODS, MEMO_MAX, MIN_GAP, SYMPTOMS, addDays, daysBetween, isDay, type CycleSettings } from "@/lib/cycle";
 
-// 월경 달력. 여기서는 상대에게 알림(notifyPartner)을 보내지 않아요. 공개 범위는 DB의 partner_cycle()이 지켜요.
+// 챙김 달력(월경 기록). 여기서는 상대에게 알림(notifyPartner)을 보내지 않아요. 공개 범위는 DB의 partner_cycle()이 지켜요.
 
 export type CycleResult = { ok: boolean; reason?: "gone" | "stale" | "failed" | "date" | "near" };
 const FAILED: CycleResult = { ok: false, reason: "failed" };

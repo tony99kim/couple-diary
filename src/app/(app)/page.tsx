@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { BookHeart, CalendarDays, ChevronRight, HandHeart, MessageCircleHeart, PenLine } from "lucide-react";
+import { BookHeart, ChevronRight, Flower2, HandHeart, MessageCircleHeart, PenLine } from "lucide-react";
 import { getPeople, displayName, type Profile } from "@/lib/data";
 import { daysAgoISO, formatDate, timeAgo, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
@@ -106,13 +106,13 @@ async function HomeContent() {
 
   return (
     <>
-      {/* 오른쪽 위 종 바로 밑, 같은 모양. 홈은 휴대폰에 저장되는 화면이라 달력 내용은 여기에 넣지 않아요. */}
+      {/* 오른쪽 위 종 바로 밑, 같은 모양. 홈은 휴대폰에 저장되는 화면이라 챙김 달력 내용은 여기에 넣지 않아요. */}
       <Link
         href="/cycle"
-        aria-label="월경 달력"
+        aria-label="챙김 달력"
         className="absolute right-5 top-[calc(max(1.5rem,env(safe-area-inset-top))+3rem)] z-10 flex size-10 items-center justify-center rounded-full bg-white/80 text-stone-500 shadow-soft ring-1 ring-brand-100 backdrop-blur transition active:scale-[0.95] md:right-8 md:top-[5.5rem]"
       >
-        <CalendarDays className="size-5" strokeWidth={2.2} />
+        <Flower2 className="size-5" strokeWidth={2.2} />
       </Link>
 
       <header className="pr-14 pt-2">

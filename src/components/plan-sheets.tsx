@@ -6,6 +6,7 @@ import { savePlanItems, updatePlan, type PlanResult } from "@/app/actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { NoteSheet } from "@/components/note-sheet";
 import { DaysPicker } from "@/components/plan-add";
+import { PlanDatePicker } from "@/components/plan-calendar";
 import { LinkInput, PickInputs, type Linked } from "@/components/plan-link-input";
 import { PlanGuide } from "@/components/plan-guide";
 import { PlanTextarea } from "@/components/plan-textarea";
@@ -13,6 +14,7 @@ import { Button, cx, inputClass } from "@/components/ui";
 import { josa } from "@/lib/josa";
 import { linkName } from "@/lib/link-label";
 import { keepVotes, OPTIONS, PLAN_MAX, addPick, asLink, delayOf, durationLabel, durationOf, followers, insertItem, isApart, moveItem, optionLabel, personOption, planToText, reparsePlan, replaceItem, shiftTime, splitLink, type Plan, type PlanItem, type PlanPerson } from "@/lib/plan";
+import { todayKST } from "@/lib/time";
 
 const failText = (reason?: PlanResult["reason"]) =>
   reason === "gone"
@@ -325,10 +327,18 @@ export function PlanInfoSheet({ plan, onClose }: { plan: Plan; onClose: () => vo
   return (
     <NoteSheet title="이름과 날짜" onClose={sheet.close} closeOnBackdrop={!changed}>
       <input aria-label="이름" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={PLAN_MAX.title} className={inputClass} />
-      <label className={labelClass} htmlFor="info-date">
-        날짜
-      </label>
-      <input id="info-date" type="date" value={startOn} onChange={(e) => setStartOn(e.target.value)} className={cx(inputClass, "min-h-12")} />
+      <p className={labelClass}>날짜</p>
+      <PlanDatePicker
+        today={todayKST()}
+        value={startOn}
+        days={days}
+        min={min}
+        onChange={(day, n) => {
+          setStartOn(day);
+          setDays(n);
+        }}
+        onClear={startOn ? () => setStartOn("") : undefined}
+      />
       <p className={labelClass}>기간</p>
       <DaysPicker value={days} min={min} onChange={setDays} />
       {min > 1 && <p className="px-1 text-xs text-stone-500">{min}일차에 일정이 있어서 그보다 짧게는 줄일 수 없어요.</p>}

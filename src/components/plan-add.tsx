@@ -4,6 +4,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, us
 import { useRouter } from "next/navigation";
 import { addPlan } from "@/app/actions";
 import type { DraftRow } from "@/components/plan-composer";
+import { PlanDatePicker, type PlanDates } from "@/components/plan-calendar";
 import { PlanDays } from "@/components/plan-days";
 import { PlanGuide } from "@/components/plan-guide";
 import { PlanTextarea } from "@/components/plan-textarea";
@@ -73,14 +74,26 @@ const TABS: { mode: Mode; label: string }[] = [
   { mode: "text", label: "글로" },
 ];
 
-export function PlanAdd({ userId, people: given, wish, wishes }: { userId: string; people: PlanPerson[]; wish: { id: string; title: string; trip: boolean } | null; wishes: PickWish[] }) {
+type AddProps = {
+  userId: string;
+  people: PlanPerson[];
+  wish: { id: string; title: string; trip: boolean } | null;
+  wishes: PickWish[];
+  today: string;
+  /** 달력에서 날짜를 눌러 들어왔을 때 그 날 */
+  on: string;
+  /** 이미 잡아 둔 일정. 날짜를 고를 때 겹치는지 보여 줘요. */
+  plans: PlanDates[];
+};
+
+export function PlanAdd({ userId, people: given, wish, wishes, today, on, plans }: AddProps) {
   const router = useRouter();
   // 화면이 새로 그려져도 적던 글을 다시 불러오지 않게, 처음 받은 이름을 계속 써요
   const [people] = useState(given);
   const draftKey = `plan-draft:${userId}`;
   const [id, setId] = useState(() => crypto.randomUUID());
   const [title, setTitle] = useState(wish?.title ?? "");
-  const [startOn, setStartOn] = useState("");
+  const [startOn, setStartOn] = useState(on);
   const [days, setDays] = useState(wish?.trip ? 2 : 1);
   const [mode, setMode] = useState<Mode>("rows");
   const [items, setItems] = useState<PlanItem[]>([]);
@@ -107,13 +120,14 @@ export function PlanAdd({ userId, people: given, wish, wishes }: { userId: strin
       setItems(list.length > 0 ? list : parsePlan(raw, { dates: true, people }).items);
       setText(raw || planToText(list, Math.max(1, ...list.map((i) => i.day)), people));
       if (!fromWish && typeof d.title === "string") setTitle(d.title);
-      if (isDate(d.startOn)) setStartOn(d.startOn);
+      if (on) setStartOn(on);
+      else if (isDate(d.startOn)) setStartOn(d.startOn);
       if (Number.isInteger(d.days) && d.days! >= 1 && d.days! <= PLAN_MAX.days) setDays((now) => (fromWish ? Math.max(now, d.days!) : d.days!));
       if (localStorage.getItem("plan-mode") === "text") setMode("text");
     } catch {}
     setReady(true);
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [draftKey, fromWish, people]);
+  }, [draftKey, fromWish, people, on]);
 
   const slow = useDeferredValue(text);
   const parsed = useMemo(() => (mode === "text" ? parsePlan(slow, { dates: true, people }) : { first: null, items, days: Math.max(1, ...items.map((i) => i.day)), over: false }), [mode, slow, items, people]);
@@ -185,7 +199,7 @@ export function PlanAdd({ userId, people: given, wish, wishes }: { userId: strin
         typing.current.clear();
         setId(crypto.randomUUID());
         setTitle("");
-        setStartOn("");
+        setStartOn(on);
         setDays(1);
         setItems([]);
         setText("");
@@ -200,10 +214,21 @@ export function PlanAdd({ userId, people: given, wish, wishes }: { userId: strin
         이름
       </label>
       <input id="plan-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={PLAN_MAX.title} placeholder="예: 명동 데이트" className={inputClass} />
-      <label className="mt-2 px-1 text-sm font-semibold text-stone-600" htmlFor="plan-date">
+      <p className="mt-2 px-1 text-sm font-semibold text-stone-600">
         날짜 <span className="font-normal text-stone-500">(나중에 정해도 돼요)</span>
-      </label>
-      <input id="plan-date" type="date" value={date} onChange={(e) => setStartOn(e.target.value)} className={cx(inputClass, "min-h-12")} />
+      </p>
+      <PlanDatePicker
+        today={today}
+        value={date}
+        days={total}
+        min={parsed.days}
+        plans={plans}
+        onChange={(day, n) => {
+          setStartOn(day);
+          setDays(n);
+        }}
+        onClear={startOn ? () => setStartOn("") : undefined}
+      />
       <p className="mt-2 px-1 text-sm font-semibold text-stone-600">기간</p>
       <DaysPicker value={total} min={parsed.days} onChange={setDays} />
       <div className="mt-2 flex items-center justify-between gap-2">
