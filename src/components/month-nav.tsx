@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
 import { formatMonth, shiftMonth, todayKST } from "@/lib/time";
 import { cx } from "@/components/ui";
 
@@ -18,8 +18,8 @@ export function MonthNav({ month, href }: { month: string; href: (month: string)
       <div className="flex items-center gap-2">
         <span className="text-[15px] font-bold text-stone-800">{formatMonth(month)}</span>
         {month !== cur && (
-          <Link href={href(cur)} className="rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-600">
-            이번 달
+          <Link href={href(cur)} className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-600">
+            <Undo2 className="size-3" strokeWidth={2.5} /> 이번 달로
           </Link>
         )}
       </div>

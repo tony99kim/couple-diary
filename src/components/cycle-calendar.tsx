@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
 import { Card, cx } from "@/components/ui";
 import { monthDay, type Mark } from "@/lib/cycle";
 import { formatMonth, shiftMonth } from "@/lib/time";
@@ -53,8 +53,8 @@ export function CycleCalendar({
             {formatMonth(month)}
           </h2>
           {month !== cur && (
-            <button type="button" onClick={() => setMonth(cur)} className="rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-600">
-              이번 달
+            <button type="button" onClick={() => setMonth(cur)} className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-600">
+              <Undo2 className="size-3" strokeWidth={2.5} /> 이번 달로
             </button>
           )}
         </div>
