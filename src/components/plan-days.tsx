@@ -10,6 +10,7 @@ import { PlanComposer, type DraftRow, type Into } from "@/components/plan-compos
 import { PlanItemSheet } from "@/components/plan-sheets";
 import type { PickWish } from "@/components/plan-wishes";
 import { Tip } from "@/components/tip";
+import { ScrollRow } from "@/components/scroll-row";
 import { Card, cx } from "@/components/ui";
 import { linkLabel, linkName } from "@/lib/link-label";
 import { dayBlocks, dayLabel, durationLabel, lateGroups, latestEnd, newItemId, nextOption, optionLabel, overlapOf, personOption, reorderItems, type ParsedPlan, type PlanGroup, type PlanItem, type PlanPerson } from "@/lib/plan";
@@ -221,7 +222,7 @@ function OptionBlock({ id, groups, onAdd, composer, writing, onWrite, ...rows }:
   const shown = tabs.find((g) => g.option === option) ?? tabs[0];
   return (
     <div>
-      <div className="mb-4 flex gap-1 overflow-x-auto rounded-full bg-brand-50 p-1 [scrollbar-width:none]">
+      <ScrollRow className="mb-4" rowClassName="flex gap-1 rounded-full bg-brand-50 p-1">
         {tabs.map((g) => (
           <button
             key={g.option}
@@ -241,7 +242,7 @@ function OptionBlock({ id, groups, onAdd, composer, writing, onWrite, ...rows }:
             <Plus className="size-4" />
           </button>
         )}
-      </div>
+      </ScrollRow>
       <Rows id={`${id}-${shown.option}`} items={shown.items} {...rows} />
       <div className="flex flex-col gap-2">
         {tabs.map((g) => composer(g.option))}

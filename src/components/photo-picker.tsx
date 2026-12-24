@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { discardUploads } from "@/app/actions";
+import { ScrollRow } from "@/components/scroll-row";
 import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/image";
 import { thumbPath, thumbSrc } from "@/lib/photo-path";
@@ -75,7 +76,7 @@ export function PhotoPicker({ value, onChange, max = 6, onBusy }: Props) {
 
   return (
     <div>
-      <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+      <ScrollRow rowClassName="flex gap-2 pb-1">
         {value.map((p) => (
           <div key={p} className="relative size-20 shrink-0 overflow-hidden rounded-2xl bg-brand-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -107,7 +108,7 @@ export function PhotoPicker({ value, onChange, max = 6, onBusy }: Props) {
             </span>
           </button>
         )}
-      </div>
+      </ScrollRow>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
       {error && <p className="mt-1 text-xs text-danger-600">{error}</p>}
     </div>

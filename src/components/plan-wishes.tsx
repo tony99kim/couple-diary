@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { NoteSheet } from "@/components/note-sheet";
+import { ScrollRow } from "@/components/scroll-row";
 import { Button, cx } from "@/components/ui";
 
 export type PickWish = { id: string; kind: "place" | "food"; title: string; url: string | null; area: string | null };
@@ -16,7 +17,7 @@ export function PlanWishes({ wishes, used, onPick, onClose }: { wishes: PickWish
   return (
     <NoteSheet title="위시에서 고르기" onClose={onClose} closeOnBackdrop={chosen.length === 0}>
       {areas.length > 0 && (
-        <div className="flex shrink-0 gap-1.5 overflow-x-auto [scrollbar-width:none]">
+        <ScrollRow className="shrink-0" rowClassName="flex gap-1.5">
           {[null, ...areas].map((a) => (
             <button
               key={a ?? ""}
@@ -28,7 +29,7 @@ export function PlanWishes({ wishes, used, onPick, onClose }: { wishes: PickWish
               {a ?? "전체"}
             </button>
           ))}
-        </div>
+        </ScrollRow>
       )}
       <ul className="min-h-24 divide-y divide-brand-100/60 overflow-y-auto">
         {wishes
