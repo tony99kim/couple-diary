@@ -7,7 +7,7 @@ import type { PickWish } from "@/components/plan-wishes";
 import { todayKST } from "@/lib/time";
 import { Loading, PageHeader } from "@/components/ui";
 
-export default function NewPlanPage(props: PageProps<"/wish/plan/new">) {
+export default function NewPlanPage(props: PageProps<"/plan/new">) {
   return (
     <>
       <PageHeader subtitle="데이트도 여행도" title="일정 만들기" />
@@ -18,7 +18,7 @@ export default function NewPlanPage(props: PageProps<"/wish/plan/new">) {
   );
 }
 
-async function NewPlan({ searchParams }: PageProps<"/wish/plan/new">) {
+async function NewPlan({ searchParams }: PageProps<"/plan/new">) {
   const { wish, date } = await searchParams;
   const { user, me, partner, supabase } = await getPeople();
   const [{ data }, { data: wishes }, { data: plans }] = await Promise.all([

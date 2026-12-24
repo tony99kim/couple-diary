@@ -5,18 +5,21 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { leaveOrAsk } from "@/lib/leave-guard";
 
-function parentOf(pathname: string): { href: string; label: string } {
+function parentOf(pathname: string, from: string | null): { href: string; label: string } {
   if (pathname.startsWith("/diary/")) return { href: "/diary", label: "일기 목록" };
   if (pathname.startsWith("/mood/")) return { href: "/mood", label: "지금 내 마음은?" };
-  if (pathname.startsWith("/wish/plan/")) return { href: "/wish?kind=plan", label: "일정 목록" };
+  if (pathname.startsWith("/plan/")) return { href: "/plan", label: "일정 목록" };
   if (pathname.startsWith("/wish/")) return { href: "/wish", label: "위시리스트" };
+  // 사용설명서는 ☰에서도 바로 열 수 있어서, 설정에서 들어왔을 때만 설정으로 돌아가요
+  if (pathname === "/guide" && from !== "settings") return { href: "/", label: "홈" };
   if (["/guide", "/connect", "/account", "/feedback", "/operator"].includes(pathname)) return { href: "/settings", label: "설정" };
   return { href: "/", label: "홈" };
 }
 
 export function BackBar() {
   const pathname = usePathname();
-  const query = useSearchParams().toString();
+  const params = useSearchParams();
+  const query = params.toString();
   const router = useRouter();
   const url = query ? `${pathname}?${query}` : pathname;
   // 바로 전에 보던 화면. 목록에서 들어왔으면 그 탭, 그 달, 보던 자리로 그대로 돌아가요.
@@ -39,7 +42,7 @@ export function BackBar() {
   }, [url]);
 
   if (pathname === "/") return null;
-  const { href, label } = parentOf(pathname);
+  const { href, label } = parentOf(pathname, params.get("from"));
   const goBack = () => {
     if (before.current?.split("?")[0] === href.split("?")[0]) router.back();
     else router.push(href);

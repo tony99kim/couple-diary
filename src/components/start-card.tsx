@@ -129,7 +129,7 @@ export function StartCard({ hasMood }: { hasMood: boolean }) {
         })}
       </ul>
       <Link href="/guide" className="mt-1 block px-2 py-1 text-xs font-semibold text-stone-500">
-        사용설명서는 설정에서 언제든 볼 수 있어요
+        사용설명서는 오른쪽 위 ☰에서 언제든 볼 수 있어요
       </Link>
     </Card>
   );

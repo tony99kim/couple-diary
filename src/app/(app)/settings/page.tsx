@@ -80,7 +80,7 @@ async function Content() {
       </Section>
       <Section title="도움말과 의견">
         <Rows>
-          <LinkRow href="/guide" icon={<BookOpen className="size-4" />} title="앱 사용설명서" desc="화면마다 할 수 있는 것을 모아 뒀어요" />
+          <LinkRow href="/guide?from=settings" icon={<BookOpen className="size-4" />} title="앱 사용설명서" desc="화면마다 할 수 있는 것을 모아 뒀어요" />
           <LinkRow href="/feedback" icon={<MessageCircleHeart className="size-4" />} title="의견 보내기" desc="바라는 점, 불편한 점, 후기를 남겨 주세요" />
           {operator === true && (
             <LinkRow href="/operator" icon={<ClipboardList className="size-4" />} title="운영자 화면" desc="받은 의견, 가입 인원, 메일을 관리해요. 나에게만 보여요" />

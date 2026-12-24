@@ -9,7 +9,7 @@ import { PlanBoard } from "@/components/plan-board";
 import type { PickWish } from "@/components/plan-wishes";
 import { Loading } from "@/components/ui";
 
-export default function PlanPage(props: PageProps<"/wish/plan/[id]">) {
+export default function PlanPage(props: PageProps<"/plan/[id]">) {
   return (
     <Suspense fallback={<Loading />}>
       <Detail {...props} />
@@ -17,7 +17,7 @@ export default function PlanPage(props: PageProps<"/wish/plan/[id]">) {
   );
 }
 
-async function Detail({ params }: PageProps<"/wish/plan/[id]">) {
+async function Detail({ params }: PageProps<"/plan/[id]">) {
   const { id } = await params;
   const { me, partner, supabase } = await getPeople();
   const [{ data, error }, { data: wishes }] = await Promise.all([
