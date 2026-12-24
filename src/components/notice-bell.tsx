@@ -26,12 +26,14 @@ export function NoticeBell() {
     // 새 알림이 오면 바로 숫자를 바꿔요 (Supabase 실시간). 실시간이 끊겼을 때를 위해 5분마다 한 번 더 확인해요.
     const supabase = createClient();
     let debounce: ReturnType<typeof setTimeout> | undefined;
+    const onNotice = () => {
+      clearTimeout(debounce);
+      debounce = setTimeout(() => document.visibilityState === "visible" && refresh(), 300);
+    };
     const channel = supabase
       .channel(`notices-${Math.random().toString(36).slice(2)}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "notices" }, () => {
-        clearTimeout(debounce);
-        debounce = setTimeout(() => document.visibilityState === "visible" && refresh(), 300);
-      })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notices" }, onNotice)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "notices" }, onNotice)
       .subscribe();
     const timer = setInterval(() => document.visibilityState === "visible" && refresh(), 5 * 60_000);
     return () => {

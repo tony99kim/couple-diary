@@ -546,6 +546,39 @@ export async function saveTogetherSince(_prev: SaveState, formData: FormData): P
   return { ok: true, msg: `저장했어요! 오늘이 함께한 지 ${daysTogether(d, today).toLocaleString("ko-KR")}일째예요 💕`, at: Date.now() };
 }
 
+// ── 커플 연결 ───────────────────────────────────────
+export type ConnectResult = "ok" | "invalid" | "self" | "already" | "taken" | "limit" | "failed";
+
+/** 상대의 초대 코드로 연결해요. 규칙은 DB의 connect_couple()에 있어요. */
+export async function connectCouple(code: string): Promise<ConnectResult> {
+  const { user, me, supabase } = await getPeople();
+  const { data, error } = await supabase.rpc("connect_couple", { invite: String(code ?? "").slice(0, 40) });
+  if (error) return "failed";
+  if (data === "ok") {
+    const { data: other } = await supabase.from("profiles").select("id").neq("id", user.id).maybeSingle();
+    notifyPartner(other?.id, `💞 ${josa(displayName(me), "과/와")} 연결됐어요`, "이제 둘만의 공간을 함께 써요", "/", "couple");
+    revalidatePath("/", "layout");
+  }
+  return data as ConnectResult;
+}
+
+/** 내 초대 코드를 새로 만들어요. 예전 코드는 바로 못 쓰게 돼요. */
+export async function renewInviteCode() {
+  const { supabase } = await getPeople();
+  const { error } = await supabase.rpc("my_invite_code", { renew: true });
+  if (error) throw new Error("코드를 새로 만들지 못했어요.");
+  revalidatePath("/connect");
+}
+
+/** 연결 끊기. 함께 쓴 기록은 지우지 않고 숨겨요. */
+export async function leaveCouple(): Promise<{ ok: boolean }> {
+  const { supabase } = await getPeople();
+  const { error } = await supabase.rpc("leave_couple");
+  if (error) return { ok: false };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
 // ── 알림함 ─────────────────────────────────────────
 /** 안 읽은 알림 수. path를 주면 그 화면으로 가는 알림은 읽음으로 바꿔요 (홈 제외). */
 export async function noticeCount(path?: string): Promise<number> {

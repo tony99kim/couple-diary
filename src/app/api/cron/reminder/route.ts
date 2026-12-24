@@ -1,4 +1,4 @@
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient, readAll } from "@/lib/supabase/admin";
 import { sendPush } from "@/lib/push";
 import { todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
@@ -14,18 +14,19 @@ export async function GET(request: Request) {
   if (!admin) return Response.json({ skipped: "no secret key" });
 
   const today = todayKST();
-  const [{ data: profiles }, { data: prayers }] = await Promise.all([
-    admin.from("profiles").select("id, nickname"),
-    admin.from("prayers").select("author_id").eq("for_date", today),
+  const [{ data: all }, { data: prayers }] = await Promise.all([
+    readAll((from, to) => admin.from("profiles").select("id, nickname, couple_id").order("id").range(from, to)),
+    readAll((from, to) => admin.from("prayers").select("author_id").eq("for_date", today).order("id").range(from, to)),
   ]);
-  const done = new Set((prayers ?? []).map((p) => p.author_id));
-  const all = profiles ?? [];
+  // 못 읽었는데 보내면 이미 쓴 사람에게도 가요
+  if (!all || !prayers) return Response.json({ skipped: "read failed" }, { status: 500 });
+  const done = new Set(prayers.map((p) => p.author_id));
 
   await Promise.all(
     all
       .filter((p) => !done.has(p.id))
       .map((p) => {
-        const partner = all.find((o) => o.id !== p.id);
+        const partner = all.find((o) => o.id !== p.id && o.couple_id === p.couple_id);
         return sendPush([p.id], {
           title: "🙏 오늘 하루 마무리",
           body: `${josa(partner?.nickname || "우리", "을/를")} 위한 기도 한 줄 남겨 줄래요?`,

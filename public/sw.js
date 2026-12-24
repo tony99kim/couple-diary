@@ -69,8 +69,8 @@ self.addEventListener("fetch", (event) => {
 
   // 페이지 이동: 네트워크 우선. 받은 화면은 저장해 두고, 끊기면 마지막으로 본 화면을 보여 줘요.
   if (req.mode === "navigate") {
-    // 상대방 노트와 생리 달력은 민감한 기록이라 이 기기에 화면을 저장해 두지 않아요
-    if (url.pathname === "/note" || url.pathname === "/cycle") {
+    // 상대방 노트, 생리 달력, 초대 코드는 민감해서 이 기기에 화면을 저장해 두지 않아요
+    if (["/note", "/cycle", "/connect"].includes(url.pathname)) {
       event.respondWith(fetch(req).catch(() => caches.match("/offline.html")));
       return;
     }

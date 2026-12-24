@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 // 모든 요청에서 로그인 세션을 갱신하고, 로그인 안 했으면 /login으로 보내요.
-// (가입은 DB에서 먼저 가입한 두 사람까지만 허용돼요: supabase/schema.sql)
+// (가입은 DB에서 app_config.signup_limit 명까지만 허용돼요: supabase/schema.sql)
 export async function proxy(request: NextRequest) {
   // 100일 편지(/100)는 QR 코드로 로그인 없이 여는 페이지라 그냥 통과시켜요
   if (request.nextUrl.pathname === "/100") return NextResponse.next();
@@ -38,7 +38,7 @@ export async function proxy(request: NextRequest) {
   const user = data?.claims?.sub ? data.claims : null;
 
   const path = request.nextUrl.pathname;
-  const isLoginPage = path.startsWith("/login") || path.startsWith("/signup");
+  const isLoginPage = ["/login", "/signup", "/forgot"].some((p) => path.startsWith(p));
   const allowed = !!user;
 
   if (!allowed && !isLoginPage) {
@@ -48,7 +48,8 @@ export async function proxy(request: NextRequest) {
   }
   if (allowed && isLoginPage) {
     const url = request.nextUrl.clone();
-    url.pathname = "/";
+    // 이미 가입한 사람이 초대 링크를 열면 연결 화면으로
+    url.pathname = url.searchParams.get("code") ? "/connect" : "/";
     return NextResponse.redirect(url);
   }
   return response;

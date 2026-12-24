@@ -15,7 +15,10 @@ export async function signPhotos(_supabase: SupabaseClient, paths: string[]): Pr
 
 /** 더 이상 안 쓰는 사진 파일을 저장소에서 지워요 (무료 1GB 아끼기). 실패해도 조용히 넘어가요. */
 export async function removePhotos(supabase: SupabaseClient, paths: (string | null | undefined)[]) {
-  const originals = paths.filter((p): p is string => !!p);
+  // 관리자 키는 모든 사진을 지울 수 있으니, 나와 상대의 폴더(uid/...)에 있는 것만 골라요
+  const { data: people } = await supabase.from("profiles").select("id");
+  const folders = new Set((people ?? []).map((p) => p.id as string));
+  const originals = paths.filter((p): p is string => !!p && folders.has(p.split("/")[0]) && !p.includes(".."));
   // 미리보기 파일도 같이 지워요 (없으면 그냥 넘어가요)
   const list = [...new Set([...originals, ...originals.map(thumbPath)])];
   if (list.length === 0) return;

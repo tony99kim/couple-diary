@@ -259,7 +259,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
       {/* 공개 범위 */}
       <div className="grid grid-cols-2 gap-1 rounded-full bg-white/80 p-1 ring-1 ring-brand-100">
         {[
-          { v: false, label: `${josa(partnerName, "와/과")} 함께 보기`, Icon: Users },
+          { v: false, label: `${josa(partnerName, "과/와")} 함께 보기`, Icon: Users },
           { v: true, label: "나만 보기", Icon: Lock },
         ].map(({ v, label, Icon }) => (
           <button
