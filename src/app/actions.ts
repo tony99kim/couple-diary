@@ -4,14 +4,15 @@ import { validBirthday } from "@/lib/special";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { getDots, getPeople, displayName, type Gender } from "@/lib/data";
+import { getDots, getMe, getPeople, displayName, type Gender } from "@/lib/data";
 import { sendPush } from "@/lib/push";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isPushKind } from "@/lib/push-kinds";
+import { MAX } from "@/lib/limits";
 import { todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { removePhotos } from "@/lib/photos";
-import { countPings, countReacts } from "@/lib/pings";
+import { todayPings } from "@/lib/pings";
 import { careWords, findReact, isStale, level, moodVersion, needActive, parseNeeds, REACTS, TAP_BATCH_MAX } from "@/lib/mood";
 import {
   AREA_MAX,
@@ -39,9 +40,6 @@ import { PLAN_MAX, cleanItems, isDate, mergeItems, type PlanItem } from "@/lib/p
 /** 폼 값 꺼내기. 실수로 아주 긴 글을 붙여넣어도 앱이 무거워지지 않게 길이를 잘라요. */
 const text = (fd: FormData, key: string, max = 300) => String(fd.get(key) ?? "").trim().slice(0, max);
 
-/** 글자 수 상한 */
-const MAX = { title: 100, diary: 20000, comment: 2000, prayer: 1000, mood: 100, answer: 2000, memo: 500, review: 3000 } as const;
-
 /** tag가 같은 알림은 쌓이지 않고 최신 것 하나로 바뀌어요. */
 /** 위시와 일정은 서로의 내용을 보여 줘서(담은 곳, 넣은 일정) 같이 새로 그려요 */
 function refreshWishAndPlan() {
@@ -51,18 +49,18 @@ function refreshWishAndPlan() {
 
 function notifyPartner(partnerId: string | undefined, title: string, body: string, url: string, tag?: string, quiet = false) {
   if (!partnerId) return;
-  const people = getPeople();
-  after(() => Promise.all([sendPush([partnerId], { title, body, url, tag, quiet }), recordNotice(people, partnerId, { title, body, url, tag })]));
+  const me = getMe();
+  after(() => Promise.all([sendPush([partnerId], { title, body, url, tag, quiet }), recordNotice(me, partnerId, { title, body, url, tag })]));
 }
 
 /** 앱 안 알림함에도 남겨요. 같은 tag의 안 읽은 알림이 있으면 새것으로 바꿔요 (푸시와 같은 방식). */
 async function recordNotice(
-  people: ReturnType<typeof getPeople>,
+  me: ReturnType<typeof getMe>,
   to: string,
   n: { title: string; body: string; url: string; tag?: string },
 ) {
   try {
-    const { supabase } = await people;
+    const { supabase } = await me;
     const row = { to_id: to, title: n.title.slice(0, 200), body: n.body.slice(0, 300), url: n.url, tag: n.tag ?? null, created_at: new Date().toISOString() };
     if (n.tag) {
       const { data: prev } = await supabase.from("notices").select("id").eq("to_id", to).eq("tag", n.tag).is("read_at", null).limit(1).maybeSingle();
@@ -88,7 +86,7 @@ export type DraftInput = { id?: string | null; title: string; content: string; i
 
 /** 임시저장: 처음이면 새 초안을 만들고, 이후엔 같은 초안을 덮어써요. */
 export async function saveDraft(input: DraftInput): Promise<{ id: string; savedAt: string }> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const row = {
     title: input.title.trim().slice(0, MAX.title) || null,
     content: input.content.slice(0, MAX.diary),
@@ -177,14 +175,14 @@ async function clearDiaryNotices(from: string, id: string) {
 
 /** 일기 쓰다 나갈 때 "지우고 나가기"를 고르면 임시저장본을 지워요. 올린 일기는 건드리지 않아요. */
 export async function discardDraft(id: string) {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const { data } = await supabase.from("diaries").delete().eq("id", id).eq("author_id", user.id).eq("is_draft", true).select("photos");
   await removePhotos(supabase, (data ?? []).flatMap((d) => d.photos ?? []));
   revalidatePath("/", "layout");
 }
 
 export async function deleteDiary(formData: FormData) {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const id = text(formData, "id");
   const { data } = await supabase.from("diaries").delete().eq("id", id).eq("author_id", user.id).select("photos");
   if (data?.length) await clearDiaryNotices(user.id, id);
@@ -206,7 +204,7 @@ export async function addComment(formData: FormData) {
 
 /** 내 댓글 고치기. 상대에게 알림은 다시 보내지 않아요. */
 export async function updateComment(formData: FormData): Promise<{ gone?: boolean }> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const content = text(formData, "content", MAX.comment);
   if (!content) return {};
   const { data, error } = await supabase
@@ -222,7 +220,7 @@ export async function updateComment(formData: FormData): Promise<{ gone?: boolea
 }
 
 export async function deleteComment(formData: FormData) {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   await supabase.from("comments").delete().eq("id", text(formData, "id"));
   revalidatePath(`/diary/${text(formData, "diary_id")}`);
 }
@@ -361,7 +359,7 @@ export async function sendMoodPing(
     const quiet = await sentRecently(supabase, user.id, "react");
     const { error } = await save({ kind, value: r.key });
     if (error) throw new Error("반응을 보내지 못했어요.");
-    const counts = await countReacts(supabase, user.id);
+    const counts = (await todayPings(supabase)).reacts(user.id);
     const n = counts[r.key];
     const summary = REACTS.filter((x) => counts[x.key])
       .map((x) => `${x.emoji} ${counts[x.key]}`)
@@ -389,7 +387,7 @@ export async function sendMoodPing(
     const quiet = await sentRecently(supabase, user.id, "poke");
     const { error } = await save({ kind: "poke" });
     if (error) throw new Error("보내지 못했어요.");
-    const count = await countPings(supabase, user.id, "poke");
+    const count = (await todayPings(supabase)).pokes(user.id);
     notifyPartner(partner.id, `🥺 ${josa(name, "이/가")} 보고 싶대요`, `오늘 ${count || 1}번째 콕`, "/", "poke", quiet);
     revalidatePath("/", "layout");
     return { count: count || undefined };
@@ -424,7 +422,7 @@ export async function addWish(formData: FormData) {
 }
 
 export async function toggleWish(formData: FormData) {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   // 화면이 예전 상태여도 누른 버튼대로 바뀌게, "바꿀 값"을 받아요 (예전 화면은 "지금 값"을 보내요)
   const to = formData.get("to");
   const done = typeof to === "string" ? to === "true" : formData.get("done") !== "true";
@@ -437,7 +435,7 @@ export async function toggleWish(formData: FormData) {
 }
 
 export async function deleteWish(formData: FormData) {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const { data } = await supabase.from("wishes").delete().eq("id", text(formData, "id")).select("photos, kind");
   await removePhotos(supabase, (data ?? []).flatMap((w) => w.photos ?? []));
   revalidatePath("/wish");
@@ -446,7 +444,7 @@ export async function deleteWish(formData: FormData) {
 
 /** 여러 개 한꺼번에 지우기 (둘 다 지울 수 있어요) */
 export async function deleteWishes(ids: string[]) {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const list = ids.filter((id) => typeof id === "string").slice(0, 200);
   if (list.length === 0) return;
   const { data, error } = await supabase.from("wishes").delete().in("id", list).select("photos");
@@ -457,7 +455,7 @@ export async function deleteWishes(ids: string[]) {
 
 /** 목록에서 고른 것들을 한꺼번에 "다녀왔어요"로. 이미 표시된 것(날짜·후기가 있는 것)은 건드리지 않아요. */
 export async function markWishesDone(ids: string[]) {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const list = ids.filter((id) => typeof id === "string").slice(0, 200);
   if (list.length === 0) return;
   const done = { done: true, done_at: new Date().toISOString() };
@@ -471,7 +469,7 @@ export async function markWishesDone(ids: string[]) {
 
 /** 이름·링크·메모 고치기 */
 export async function updateWish(formData: FormData): Promise<{ gone?: boolean }> {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const id = text(formData, "id");
   const title = text(formData, "title", MAX.title);
   if (!id || !title) return {};
@@ -503,7 +501,7 @@ export async function updateWish(formData: FormData): Promise<{ gone?: boolean }
 
 /** 다녀온 기록을 "아직 안 가봤어요"로 되돌리기 (사진·후기는 남겨 둬요) */
 export async function unvisitWish(formData: FormData) {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const id = text(formData, "id");
   const { error } = await supabase.from("wishes").update({ done: false, done_at: null, visited_on: null }).eq("id", id);
   if (error) throw new Error("되돌리지 못했어요.");
@@ -540,7 +538,7 @@ export async function likeWish(id: string, want: boolean): Promise<{ gone?: bool
 
 /** 상대의 받고 싶은 선물을 "내가 준비할게"로 몰래 찜해요. 찜한 사람에게만 보여요 (알림도 안 가요). */
 export async function reserveGift(id: string, want: boolean): Promise<{ gone?: boolean }> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   if (typeof id !== "string" || !id) return {};
   const { data: w } = await supabase.from("wishes").select("author_id, kind").eq("id", id).maybeSingle();
   if (!w) return { gone: true };
@@ -566,7 +564,7 @@ export type WishTabsInput = {
 
 /** 위시 분류 바꾸기 저장. 지우기를 먼저 해서, 위시가 담긴 분류가 있으면 아무것도 바꾸지 않고 알려 줘요 (used). */
 export async function saveWishTabs(input: WishTabsInput): Promise<{ ok: boolean; reason?: "used" | "full" | "failed" }> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const clean = (rows: WishKindRow[]) =>
     rows.slice(0, CUSTOM_KINDS_MAX).flatMap(({ key, label, emoji }) => {
       const name = String(label ?? "").trim().slice(0, WISH_LABEL_MAX);
@@ -604,16 +602,16 @@ export async function saveWishTabs(input: WishTabsInput): Promise<{ ok: boolean;
 
 /** 네이버 지도 링크에서 가게 이름 찾기 (이름 칸이 비어 있을 때 채워 주기용) */
 export async function linkTitle(raw: string): Promise<string> {
-  await getPeople();
+  await getMe();
   return findLinkTitle(String(raw ?? ""));
 }
 
 // ── 설정 ──────────────────────────────────────────
 export async function saveNickname(formData: FormData) {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const nickname = text(formData, "nickname");
   if (!nickname) return;
-  const { error } = await supabase.from("profiles").update({ nickname: nickname.slice(0, 20) }).eq("id", user.id);
+  const { error } = await supabase.from("profiles").update({ nickname: nickname.slice(0, MAX.nickname) }).eq("id", user.id);
   if (error) throw new Error("이름을 저장하지 못했어요.");
   revalidatePath("/", "layout");
 }
@@ -621,7 +619,7 @@ export async function saveNickname(formData: FormData) {
 /** 성별 고르기. 챙김 달력의 화면이 이걸로 나뉘어요. */
 export async function saveGender(gender: Gender) {
   if (gender !== "f" && gender !== "m") return;
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const { error } = await supabase.from("profiles").update({ gender }).eq("id", user.id);
   if (error) throw new Error("성별을 저장하지 못했어요.");
   revalidatePath("/", "layout");
@@ -630,7 +628,7 @@ export async function saveGender(gender: Gender) {
 /** 내 생일 저장. "MM-DD"나 "YYYY-MM-DD"만 받고, null이면 지워요. */
 export async function saveBirthday(birthday: string | null): Promise<boolean> {
   if (birthday !== null && !validBirthday(birthday, todayKST())) return false;
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const { error } = await supabase.from("profiles").update({ birthday }).eq("id", user.id);
   if (error) return false;
   revalidatePath("/", "layout");
@@ -640,7 +638,7 @@ export async function saveBirthday(birthday: string | null): Promise<boolean> {
 export type SaveState = { ok: boolean; msg: string; at: number } | null;
 
 export async function saveTogetherSince(_prev: SaveState, formData: FormData): Promise<SaveState> {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const v = text(formData, "together_since", 10);
   const today = todayKST();
   const d = /^\d{4}-\d{2}-\d{2}$/.test(v) && v <= today && v >= "1950-01-01" ? v : null;
@@ -670,7 +668,7 @@ export async function connectCouple(code: string): Promise<ConnectResult> {
 
 /** 내 초대 코드를 새로 만들어요. 예전 코드는 바로 못 쓰게 돼요. */
 export async function renewInviteCode() {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const { error } = await supabase.rpc("my_invite_code", { renew: true });
   if (error) throw new Error("코드를 새로 만들지 못했어요.");
   revalidatePath("/connect");
@@ -678,7 +676,7 @@ export async function renewInviteCode() {
 
 /** 연결 끊기. 함께 쓴 기록은 지우지 않고 숨겨요. */
 export async function leaveCouple(): Promise<{ ok: boolean }> {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const { error } = await supabase.rpc("leave_couple");
   if (error) return { ok: false };
   revalidatePath("/", "layout");
@@ -688,7 +686,7 @@ export async function leaveCouple(): Promise<{ ok: boolean }> {
 // ── 알림함 ─────────────────────────────────────────
 /** 안 읽은 알림 수. path를 주면 그 화면으로 가는 알림은 읽음으로 바꿔요 (홈 제외). */
 export async function noticeCount(path?: string): Promise<number> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   if (path && path !== "/" && path.startsWith("/")) {
     await supabase.from("notices").update({ read_at: new Date().toISOString() }).eq("to_id", user.id).eq("url", path).is("read_at", null);
   }
@@ -698,7 +696,7 @@ export async function noticeCount(path?: string): Promise<number> {
 
 /** 알림함을 열면 모두 읽음. 30일 지난 알림은 정리해요. */
 export async function readAllNotices() {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   await Promise.all([
     supabase.from("notices").update({ read_at: new Date().toISOString() }).eq("to_id", user.id).is("read_at", null),
     supabase.from("notices").delete().eq("to_id", user.id).lt("created_at", new Date(Date.now() - 30 * 86400000).toISOString()),
@@ -707,7 +705,7 @@ export async function readAllNotices() {
 
 /** 받은 알림 하나 지우기. 내 알림함에서만 사라지고 일기·댓글 같은 원래 글은 그대로예요. */
 export async function deleteNotice(id: string): Promise<{ ok: boolean }> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const { error } = await supabase.from("notices").delete().eq("to_id", user.id).eq("id", id);
   if (error) return { ok: false };
   revalidatePath("/notices");
@@ -716,7 +714,7 @@ export async function deleteNotice(id: string): Promise<{ ok: boolean }> {
 
 /** 받은 알림 모두 지우기. upTo(화면 맨 위 알림의 시각)보다 나중에 온 건 아직 못 봤으니 남겨요. */
 export async function clearNotices(upTo: string): Promise<{ ok: boolean }> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const { error } = await supabase.from("notices").delete().eq("to_id", user.id).lte("created_at", upTo);
   if (error) return { ok: false };
   revalidatePath("/notices");
@@ -727,7 +725,7 @@ export async function savePushSubscription(sub: {
   endpoint: string;
   keys: { p256dh: string; auth: string };
 }) {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const { error } = await supabase.from("push_subscriptions").upsert({
     endpoint: sub.endpoint,
     user_id: user.id,
@@ -738,14 +736,14 @@ export async function savePushSubscription(sub: {
 }
 
 export async function removePushSubscription(endpoint: string) {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
 }
 
 /** 알림 종류 하나를 켜거나 꺼요. 끈 것만 한 줄씩 남겨서, 두 기기에서 따로 바꿔도 서로 덮어쓰지 않아요. */
 export async function setPushKind(kind: string, on: boolean) {
   if (!isPushKind(kind)) return;
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const { error } = on
     ? await supabase.from("push_off").delete().eq("user_id", user.id).eq("kind", kind)
     : await supabase.from("push_off").upsert({ user_id: user.id, kind });
@@ -754,7 +752,7 @@ export async function setPushKind(kind: string, on: boolean) {
 }
 
 export async function sendTestPush() {
-  const { user } = await getPeople();
+  const { user } = await getMe();
   await sendPush([user.id], { title: "💌 알림 테스트", body: "알림이 잘 와요!", url: "/settings" });
 }
 
@@ -823,7 +821,7 @@ export async function recordVisit(input: {
   again?: boolean;
   base?: VisitBase;
 }): Promise<{ gone?: boolean }> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const { data: prev } = await supabase.from("wishes").select("photos, kind, visited_on, review, rating, again").eq("id", input.id).maybeSingle();
   if (!prev) {
     // 그사이 상대가 이 위시를 지웠어요. 방금 올린 내 사진이 저장소에 주인 없이 남지 않게 정리해요.
@@ -884,7 +882,7 @@ export async function recordVisit(input: {
  * 내가 올린 사진 중 어디에도(위시·일기·의견) 쓰이지 않은 것만 지워요.
  */
 export async function discardUploads(paths: string[]) {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const mine = (Array.isArray(paths) ? paths : [])
     .filter((p): p is string => typeof p === "string" && p.startsWith(`${user.id}/`) && !p.includes(".."))
     .slice(0, 12);
@@ -925,7 +923,7 @@ export async function addFeedback(input: { kind: string; content: string; photos
 
 /** 운영자: 상태 바꾸기 (접수됨 / 고치는 중 / 반영 완료) + 반영 완료 때 한 줄 답장. 운영자가 아니면 DB가 막아요. */
 export async function updateFeedback(formData: FormData) {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const id = text(formData, "id");
   const status = text(formData, "status");
   if (!id || !FEEDBACK_STATUS.includes(status as (typeof FEEDBACK_STATUS)[number])) return;
@@ -945,7 +943,7 @@ export async function updateFeedback(formData: FormData) {
 
 /** 운영자: 앱 설정 바꾸기. 보낸 칸만 바꾸고, 운영자가 아니면 DB가 막아요. */
 export async function saveAppConfig(formData: FormData) {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const patch: Record<string, unknown> = {};
   const limit = formData.get("limit");
   if (limit !== null) {
@@ -962,7 +960,7 @@ export async function saveAppConfig(formData: FormData) {
 
 /** 운영자: 메일 연결이 됐는지 내 이메일로 비밀번호 번호를 보내 봐요 */
 export async function sendTestMail(): Promise<string> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const { data: ok } = await supabase.rpc("is_operator");
   if (!ok) return "운영자만 보낼 수 있어요.";
   const { error } = await supabase.auth.resetPasswordForEmail(user.email);
@@ -971,7 +969,7 @@ export async function sendTestMail(): Promise<string> {
 }
 
 export async function deleteFeedback(formData: FormData) {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const { data } = await supabase.from("feedback").delete().eq("id", text(formData, "id")).eq("author_id", user.id).select("photos");
   await removePhotos(supabase, (data ?? []).flatMap((f) => f.photos ?? []));
   revalidatePath("/feedback");
@@ -987,7 +985,7 @@ export type NoteResult = { ok: boolean; reason?: "gone" | "stale" | "failed" };
 const noteLabel = (label: unknown) => (typeof label === "string" ? label.trim().slice(0, NOTE_LABEL_MAX) || null : null);
 
 export async function addNotes(input: NewNotes): Promise<NoteResult> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const { kind } = input;
   if (!isNoteKind(kind)) return { ok: false, reason: "failed" };
   const pill = typeof input.pill === "boolean" ? input.pill : defaultForm(kind) === "pill";
@@ -1011,7 +1009,7 @@ export async function addNotes(input: NewNotes): Promise<NoteResult> {
 
 /** base는 고치기 창을 열 때의 updated_at. 다른 기기에서 먼저 고쳤으면 덮어쓰지 않아요. */
 export async function updateNote(id: string, base: string, input: NoteInput): Promise<NoteResult> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const content = String(input.content ?? "").trim().slice(0, NOTE_MAX);
   if (!content || !isNoteKind(input.kind)) return { ok: false, reason: "failed" };
   const { data, error } = await supabase
@@ -1030,7 +1028,7 @@ export async function updateNote(id: string, base: string, input: NoteInput): Pr
 
 /** 고정, 해줬어요 표시. 누른 뒤의 값을 받아요. */
 export async function markNote(id: string, mark: { pinned?: boolean; done?: boolean }): Promise<NoteResult> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const patch: { pinned?: boolean; done_at?: string | null } = {};
   if (typeof mark.pinned === "boolean") patch.pinned = mark.pinned;
   if (typeof mark.done === "boolean") patch.done_at = mark.done ? new Date().toISOString() : null;
@@ -1043,7 +1041,7 @@ export async function markNote(id: string, mark: { pinned?: boolean; done?: bool
 
 /** 꾹 눌러 옮긴 순서. 한 분류의 노트 번호를 위에서부터 받아요. */
 export async function reorderNotes(ids: string[]): Promise<NoteResult> {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const list = [...new Set(ids.filter((id) => typeof id === "string"))].slice(0, 1000);
   if (list.length < 2) return { ok: false, reason: "failed" };
   const { error } = await supabase.rpc("reorder_partner_notes", { ids: list });
@@ -1053,7 +1051,7 @@ export async function reorderNotes(ids: string[]): Promise<NoteResult> {
 }
 
 export async function deleteNote(id: string): Promise<NoteResult> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const { error } = await supabase.from("partner_notes").delete().eq("id", String(id)).eq("author_id", user.id);
   if (error) return { ok: false, reason: "failed" };
   revalidatePath("/note");
@@ -1062,7 +1060,7 @@ export async function deleteNote(id: string): Promise<NoteResult> {
 
 /** 분류의 이름·형식·순서·숨김. base는 화면을 열 때의 updated_at (저장한 적이 없으면 null). */
 export async function saveNoteKinds(base: string | null, input: KindItem[]): Promise<NoteResult> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const kinds = cleanKinds(input);
   if (!kinds.some((k) => !k.hidden)) return { ok: false, reason: "failed" };
   if (base === null) {
@@ -1085,7 +1083,7 @@ export async function saveNoteKinds(base: string | null, input: KindItem[]): Pro
 
 /** 옮기지 못했을 때: 그 사이 지워졌는지(이미 옮겼는지), 고쳐졌는지 알려 줘요 */
 async function whyNotMoved(id: string): Promise<NoteResult> {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const { data: still } = await supabase.from("partner_notes").select("id").eq("id", id).maybeSingle();
   revalidatePath("/note");
   return { ok: false, reason: still ? "stale" : "gone" };
@@ -1123,7 +1121,7 @@ export async function moveNoteToWish(
 
 /** 노트를 임시저장 일기로 옮겨요. 일기를 직접 올리기 전에는 상대에게 보이지 않아요. */
 export async function moveNoteToDiary(id: string, base: string): Promise<NoteResult & { diaryId?: string }> {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const { data, error } = await supabase.rpc("move_note_to_diary", { note_id: String(id), base: String(base) });
   if (error) return { ok: false, reason: "failed" };
   if (!data) return whyNotMoved(String(id));
@@ -1164,7 +1162,7 @@ export async function addPlan(input: { id: string; title: string; startOn: strin
 
 /** 이름·날짜·기간. 바꾼 칸만 받아서, 그 사이 상대가 고친 다른 칸을 되돌리지 않아요. */
 export async function updatePlan(id: string, input: { title?: string; startOn?: string | null; days?: number }): Promise<PlanResult> {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const patch: { title?: string; start_on?: string | null; days?: number } = {};
   if (input.title !== undefined) patch.title = String(input.title).trim().slice(0, PLAN_MAX.title).toWellFormed();
   if (patch.title === "") return { ok: false, reason: "failed" };
@@ -1183,7 +1181,7 @@ export async function updatePlan(id: string, input: { title?: string; startOn?: 
 
 /** base는 고치기 시작할 때 본 목록. 내가 바꾼 것만 지금 목록에 얹어서, 둘이 같이 고쳐도 서로 지우지 않아요. */
 export async function savePlanItems(id: string, base: PlanItem[], next: PlanItem[], days?: number): Promise<PlanResult> {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const [b, n] = [cleanItems(base), cleanItems(next)];
   for (let i = 0; i < 4; i++) {
     const { data: now, error } = await supabase.from("plans").select("items, days, updated_at").eq("id", String(id)).maybeSingle();
@@ -1244,7 +1242,7 @@ export async function votePlan(id: string, itemId: string, place: string | null)
 }
 
 export async function deletePlan(formData: FormData) {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const { error } = await supabase.from("plans").delete().eq("id", text(formData, "id"));
   if (error) throw new Error("지우지 못했어요.");
   refreshWishAndPlan();

@@ -4,14 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { discardUploads } from "@/app/actions";
 import { ScrollRow } from "@/components/scroll-row";
-import { createClient } from "@/lib/supabase/client";
 import { compressImage } from "@/lib/image";
 import { thumbPath, thumbSrc } from "@/lib/photo-path";
 
 type Props = { value: string[]; onChange: (paths: string[]) => void; max?: number; /** 사진을 올리는 중인지 (그동안 저장 버튼을 막아요) */ onBusy?: (busy: boolean) => void };
 
 export function PhotoPicker({ value, onChange, max = 6, onBusy }: Props) {
-  const [supabase] = useState(() => createClient());
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +40,11 @@ export function PhotoPicker({ value, onChange, max = 6, onBusy }: Props) {
   }
 
   async function upload(files: FileList) {
+    // 큰 라이브러리라 사진을 고를 때 받아요
+    const lib = await import("@/lib/supabase/client").catch(() => null);
+    if (!lib) return setError("사진을 올리지 못했어요. 인터넷을 확인하고 다시 골라 주세요.");
+    const { createClient } = lib;
+    const supabase = createClient();
     const { data: auth } = await supabase.auth.getClaims();
     const uid = auth?.claims?.sub;
     if (!uid) return setError("로그인이 필요해요.");

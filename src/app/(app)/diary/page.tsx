@@ -34,12 +34,12 @@ type Filter = (typeof FILTERS)[number];
 
 async function List({ searchParams }: PageProps<"/diary">) {
   const { f, page: pageParam, m } = await searchParams;
+  const { user, partner, supabase } = await getPeople();
   const month = parseMonth(m);
   const isCurMonth = month === todayKST().slice(0, 7);
   const { startISO, endISO } = monthRange(month);
   const page = Math.max(1, Number(pageParam) || 1);
   const filter: Filter = FILTERS.includes(f as Filter) ? (f as Filter) : "all";
-  const { user, partner, supabase } = await getPeople();
   const partnerName = displayName(partner);
 
   let q = supabase

@@ -18,9 +18,9 @@ export default function PrayerPage(props: PageProps<"/prayer">) {
 
 async function PrayerList({ searchParams }: PageProps<"/prayer">) {
   const { m } = await searchParams;
+  const { user, me, partner, supabase } = await getPeople();
   const month = parseMonth(m);
   const { first, next } = monthRange(month);
-  const { user, me, partner, supabase } = await getPeople();
   const [{ data }, { count: allCount }] = await Promise.all([
     supabase
       .from("prayers")

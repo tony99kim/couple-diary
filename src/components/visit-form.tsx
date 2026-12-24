@@ -6,6 +6,7 @@ import { recordVisit, unvisitWish } from "@/app/actions";
 import { PhotoPicker } from "@/components/photo-picker";
 import { mergePhotos } from "@/lib/visit";
 import { useUnsavedUploads } from "@/lib/unsaved-uploads";
+import { MAX } from "@/lib/limits";
 import { Button, Card, cx, inputClass } from "@/components/ui";
 
 type Visit = { done: boolean; visited_on: string | null; review: string | null; photos: string[]; rating: number | null; again: boolean };
@@ -146,6 +147,7 @@ export function VisitForm({ id, kind, today, initial }: Props) {
               value={review}
               onChange={(e) => setReview(e.target.value)}
               rows={3}
+              maxLength={MAX.review}
               placeholder={kind === "place" || kind === "food" ? "분위기, 맛, 다음에 또 올지…" : "어땠는지, 또 하고 싶은지…"}
               className={`${inputClass} resize-none`}
             />

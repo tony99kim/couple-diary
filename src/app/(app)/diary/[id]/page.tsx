@@ -28,11 +28,11 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
   const { edit } = await searchParams;
   const { user, me, partner, supabase } = await getPeople();
 
-  const { data: diary } = await supabase
-    .from("diaries")
-    .select("id, title, content, author_id, is_private, is_draft, created_at, updated_at, photos")
-    .eq("id", id)
-    .maybeSingle();
+  const [{ data: diary }, { data: comments }, { data: reactions }] = await Promise.all([
+    supabase.from("diaries").select("id, title, content, author_id, is_private, is_draft, created_at, updated_at, photos").eq("id", id).maybeSingle(),
+    supabase.from("comments").select("id, content, author_id, created_at, edited_at").eq("diary_id", id).order("created_at"),
+    supabase.from("reactions").select("user_id").eq("target_type", "diary").eq("target_id", id),
+  ]);
   if (!diary) notFound();
   if (diary.is_draft) redirect(`/diary/new?draft=${id}`);
 
@@ -44,11 +44,7 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
     return <DiaryEditor partnerName={partnerName} initial={diary} />;
   }
 
-  const [{ data: comments }, { data: reactions }, photoUrls] = await Promise.all([
-    supabase.from("comments").select("id, content, author_id, created_at, edited_at").eq("diary_id", id).order("created_at"),
-    supabase.from("reactions").select("user_id").eq("target_type", "diary").eq("target_id", id),
-    signPhotos(supabase, diary.photos ?? []),
-  ]);
+  const photoUrls = await signPhotos(supabase, diary.photos ?? []);
   const iLiked = !!reactions?.some((r) => r.user_id === user.id);
   const theyLiked = !!reactions?.some((r) => r.user_id !== user.id);
 

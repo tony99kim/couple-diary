@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Pencil } from "lucide-react";
 import { saveAnswer } from "@/app/actions";
+import { MAX } from "@/lib/limits";
 import { cx, inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
@@ -63,6 +64,7 @@ export function AnswerBox({
       <textarea
         name="content"
         required
+        maxLength={MAX.answer}
         rows={2}
         defaultValue={kept ?? content ?? ""}
         autoFocus={editing}

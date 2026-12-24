@@ -56,7 +56,6 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, tapLabel, 
     let step = 0;
     let raf = 0;
     let last = performance.now();
-    let visible = true;
 
     const paint = (t: number, dt: number) => {
       const { dot: d, emoji: e, outfit: o } = now.current;
@@ -115,14 +114,15 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, tapLabel, 
       const dt = t - last;
       if (dt < FRAME_MS) return;
       last = t;
-      if (visible) paint(t, Math.min(120, dt));
+      paint(t, Math.min(120, dt));
     };
-    const io = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
+    // 화면 밖으로 넘어가면 아예 멈춰서 배터리를 아껴요
+    const io = new IntersectionObserver((entries) => {
+      cancelAnimationFrame(raf);
+      if (entries[entries.length - 1].isIntersecting) raf = requestAnimationFrame(loop);
     });
     io.observe(el);
     paint(last, 0);
-    raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
       io.disconnect();

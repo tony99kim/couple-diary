@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getPeople, displayName, getGenders } from "@/lib/data";
+import { getPeople, displayName } from "@/lib/data";
 import { josa } from "@/lib/josa";
 import { todayKST } from "@/lib/time";
 import type { CycleLog, CycleSettings, Period, SharedCycle } from "@/lib/cycle";
@@ -7,7 +7,6 @@ import { CycleMine } from "@/components/cycle-mine";
 import { CyclePartner } from "@/components/cycle-partner";
 import { CycleStart } from "@/components/cycle-start";
 import { GenderPicker } from "@/components/gender-picker";
-import { RefreshOnFocus } from "@/components/refresh-on-focus";
 import { Card, Empty, Loading, PageHeader } from "@/components/ui";
 import { Segments } from "@/components/segments";
 
@@ -20,9 +19,8 @@ export default function CyclePage(props: PageProps<"/cycle">) {
 }
 
 async function Content({ searchParams }: PageProps<"/cycle">) {
-  const [{ user, partner, supabase }, { who }] = await Promise.all([getPeople(), searchParams]);
-  const [genders, settings, periods, logs, shared, consent] = await Promise.all([
-    getGenders(),
+  const [{ user, me, partner, supabase }, { who }] = await Promise.all([getPeople(), searchParams]);
+  const [settings, periods, logs, shared, consent] = await Promise.all([
     supabase.from("cycle_settings").select("usual_cycle, usual_period, track_ovulation, share_dates, share_ovulation, share_symptoms").eq("user_id", user.id).maybeSingle(),
     supabase.from("cycle_periods").select("id, start_on, end_on").eq("user_id", user.id).order("start_on", { ascending: false }).limit(500),
     supabase.from("cycle_logs").select("day, flow, pain, symptoms, moods, memo, updated_at").eq("user_id", user.id).order("day", { ascending: false }).limit(1000),
@@ -41,8 +39,8 @@ async function Content({ searchParams }: PageProps<"/cycle">) {
   const partnerName = displayName(partner);
   const mine = settings.data as CycleSettings | null;
   // 남자를 고른 사람은 보기만 해요. 전에 잘못 켠 기록이 있어도 상대에게 보여 주지 않아요.
-  const theirs = genders.partner === "m" ? null : (shared.data as SharedCycle | null);
-  if (genders.mine === null) {
+  const theirs = partner?.gender === "m" ? null : (shared.data as SharedCycle | null);
+  if (me.gender === null) {
     return (
       <>
         <PageHeader title="챙김 달력" />
@@ -54,10 +52,9 @@ async function Content({ searchParams }: PageProps<"/cycle">) {
       </>
     );
   }
-  if (genders.mine === "m") {
+  if (me.gender === "m") {
     return (
       <>
-        <RefreshOnFocus />
         <PageHeader title={`${partnerName} 챙김 달력`} />
         {theirs ? (
           <CyclePartner shared={theirs} today={today} name={partnerName} />
@@ -72,7 +69,6 @@ async function Content({ searchParams }: PageProps<"/cycle">) {
 
   return (
     <>
-      <RefreshOnFocus />
       <PageHeader title={showMine ? "내 챙김 달력" : `${partnerName} 챙김 달력`} />
       {theirs && (
         <Segments

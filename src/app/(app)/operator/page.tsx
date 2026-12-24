@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { getPeople } from "@/lib/data";
+import { getMe } from "@/lib/data";
 import { FEEDBACK_COPY_TAG, type FeedbackRow } from "@/lib/feedback";
 import { shortDate } from "@/lib/time";
 import { CopyButton } from "@/components/copy-button";
@@ -22,7 +22,7 @@ export default function OperatorPage() {
 }
 
 async function Content() {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const [{ data: info, error }, { data: list, error: listError }] = await Promise.all([supabase.rpc("operator_info"), supabase.rpc("operator_feedback")]);
   if (error || listError) return <Empty emoji="🛠️" title="불러오지 못했어요" desc="잠시 뒤 다시 열어 주세요." />;
   if (!info) notFound();

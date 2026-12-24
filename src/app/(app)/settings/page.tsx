@@ -2,9 +2,10 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { Bell, BookOpen, CalendarHeart, ChevronRight, ClipboardList, Flower2, HeartHandshake, MessageCircleHeart, Palette, UserRound } from "lucide-react";
 import { ThemePicker } from "@/components/theme-picker";
-import { getPeople, displayName, getBirthdays, getGenders } from "@/lib/data";
+import { getPeople, displayName } from "@/lib/data";
 import { saveNickname } from "@/app/actions";
 import { TogetherForm } from "@/components/together-form";
+import { MAX } from "@/lib/limits";
 import { josa } from "@/lib/josa";
 import { todayKST } from "@/lib/time";
 import { LogoutButton } from "@/components/logout-button";
@@ -28,16 +29,12 @@ export default function Settings() {
 }
 
 async function Content() {
-  const { me, partner, user, supabase } = await getPeople();
-  const [{ data: together }, { data: off }, genders, birthdays, { data: operator }] = await Promise.all([
-    supabase.from("profiles").select("together_since").not("together_since", "is", null).limit(1),
+  const { me, partner, since, user, supabase } = await getPeople();
+  const [{ data: off }, { data: operator }] = await Promise.all([
     supabase.from("push_off").select("kind").eq("user_id", user.id),
-    getGenders(),
-    getBirthdays(),
     supabase.rpc("is_operator"),
   ]);
-  const viewer = genders.mine === "m";
-  const since = (together?.[0]?.together_since as string | undefined) ?? "";
+  const viewer = me.gender === "m";
   return (
     <div className="flex flex-col gap-8">
       <Section title="나와 우리">
@@ -45,24 +42,20 @@ async function Content() {
           <SectionTitle icon={<UserRound className="size-4" />}>내 정보</SectionTitle>
           <SafeForm action={saveNickname} className="flex flex-col gap-1.5" errorText="저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.">
             <div className="flex items-center gap-2">
-              <input name="nickname" aria-label="내 이름" defaultValue={me.nickname ?? ""} required className={inputClass} />
+              <input name="nickname" aria-label="내 이름" defaultValue={me.nickname ?? ""} required maxLength={MAX.nickname} className={inputClass} />
               <SubmitButton pendingText="저장 중…">저장</SubmitButton>
             </div>
           </SafeForm>
           <p className="mt-2 px-1 text-xs text-stone-400">{partner ? `${displayName(partner)}의 화면에 이 이름으로 보여요.` : "상대방 화면에 이 이름으로 보여요."}</p>
-          {birthdays.mine !== undefined && (
-            <div id="birthday" className="mt-4 scroll-mt-6 border-t border-brand-100 pt-4">
-              <p className="mb-2 px-1 text-sm font-semibold text-stone-600">생일</p>
-              <BirthdayForm value={birthdays.mine} partnerName={displayName(partner)} thisYear={Number(todayKST().slice(0, 4))} />
-            </div>
-          )}
-          {genders.mine !== undefined && (
-            <div className="mt-4 border-t border-brand-100 pt-4">
-              <p className="mb-2 px-1 text-sm font-semibold text-stone-600">성별</p>
-              <GenderPicker value={genders.mine} />
-              <p className="mt-2 break-keep px-1 text-xs leading-5 text-stone-500">챙김 달력에서 여자는 기록하는 화면, 남자는 상대의 날짜를 보는 화면이 나와요.</p>
-            </div>
-          )}
+          <div id="birthday" className="mt-4 scroll-mt-6 border-t border-brand-100 pt-4">
+            <p className="mb-2 px-1 text-sm font-semibold text-stone-600">생일</p>
+            <BirthdayForm value={me.birthday} partnerName={displayName(partner)} thisYear={Number(todayKST().slice(0, 4))} />
+          </div>
+          <div className="mt-4 border-t border-brand-100 pt-4">
+            <p className="mb-2 px-1 text-sm font-semibold text-stone-600">성별</p>
+            <GenderPicker value={me.gender} />
+            <p className="mt-2 break-keep px-1 text-xs leading-5 text-stone-500">챙김 달력에서 여자는 기록하는 화면, 남자는 상대의 날짜를 보는 화면이 나와요.</p>
+          </div>
         </Card>
         <Rows>
           <LinkRow href="/connect" icon={<HeartHandshake className="size-4" />} title="커플 연결" desc={partner ? `${josa(displayName(partner), "과/와")} 연결돼 있어요` : "초대 코드로 상대와 이어져요"} />
@@ -71,7 +64,7 @@ async function Content() {
         <Card>
           <div id="together" className="scroll-mt-6" />
           <SectionTitle icon={<CalendarHeart className="size-4" />}>사귄 날</SectionTitle>
-          <TogetherForm since={since} today={todayKST()} />
+          <TogetherForm since={since ?? ""} today={todayKST()} />
         </Card>
       </Section>
       <Section title="알림과 화면">

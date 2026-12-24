@@ -1,8 +1,8 @@
-import { getPeople } from "@/lib/data";
+import { getMe } from "@/lib/data";
 
 // 휴대폰이 알림 구독을 새로 바꿨을 때 서비스워커가 여기로 알려 줘요.
 export async function POST(request: Request) {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const body = (await request.json().catch(() => null)) as {
     oldEndpoint?: string | null;
     subscription?: { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
