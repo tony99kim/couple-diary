@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { leaveOrAsk } from "@/lib/leave-guard";
 import { scrollToTop } from "@/lib/scroll-top";
+import { cx } from "@/components/ui";
 import { BookHeart, CalendarHeart, House, MapPinned, NotebookPen } from "lucide-react";
 
 const tabs = [
@@ -36,7 +37,8 @@ export function NavBar({ pathname }: { pathname: string }) {
     <nav className="fixed inset-x-0 bottom-0 z-20 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <ul className="mx-auto flex max-w-md items-center md:max-w-lg justify-between rounded-full bg-white/90 p-1.5 shadow-soft ring-1 ring-brand-100 backdrop-blur-xl">
         {tabs.map(({ href, label, Icon }) => {
-          const active = href === "/" ? pathname === "/" || pathname.startsWith("/prayer") || pathname.startsWith("/mood") || pathname.startsWith("/cycle") : pathname === href || pathname.startsWith(`${href}/`); // "/note"가 "/notices"에 켜지지 않게
+          const home = href === "/";
+          const active = home ? pathname === "/" || pathname.startsWith("/prayer") || pathname.startsWith("/mood") || pathname.startsWith("/cycle") : pathname === href || pathname.startsWith(`${href}/`); // "/note"가 "/notices"에 켜지지 않게
           return (
             <li key={href} className="flex-1">
               <Link
@@ -48,11 +50,14 @@ export function NavBar({ pathname }: { pathname: string }) {
                   if (pathname === href && window.scrollY > 0) return scrollToTop();
                   leaveOrAsk(() => router.push(href));
                 }}
-                className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[11px] font-semibold leading-4 transition ${
-                  active ? "bg-brand-500 text-onbrand shadow-[0_6px_16px_-6px_rgb(236_90_126/0.6)]" : "text-stone-500"
-                }`}
+                className={cx(
+                  "flex flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold leading-4 transition",
+                  // 가운데 홈은 조금 큰 동그라미로 메뉴 위로 살짝 올라와요
+                  home ? "mx-auto -mt-5 size-[62px] ring-4 ring-white" : "py-1.5",
+                  active ? "bg-brand-500 text-onbrand shadow-[0_6px_16px_-6px_rgb(236_90_126/0.6)]" : home ? "bg-brand-100 text-brand-600" : "text-stone-500",
+                )}
               >
-                <Icon className="size-5" strokeWidth={active ? 2.4 : 2} />
+                <Icon className={home ? "size-6" : "size-5"} strokeWidth={active || home ? 2.4 : 2} />
                 <span className="whitespace-nowrap">{label}</span>
               </Link>
             </li>
