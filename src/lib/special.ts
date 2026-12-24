@@ -99,13 +99,25 @@ function nthOf(d: Day, today: string, since: string | null): string | null {
 }
 const ordinal = (n: number) => (n <= NTH.length ? `${NTH[n - 1]} 번째` : `${n}번째`);
 
-export const BIRTHDAY = /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+/** 저장할 수 있는 생일인지: "MM-DD" 또는 태어난 해까지 "YYYY-MM-DD" (없는 날짜와 오늘 뒤는 안 돼요) */
+export function validBirthday(v: unknown, today: string): v is string {
+  if (typeof v !== "string" || !/^(\d{4}-)?\d{2}-\d{2}$/.test(v)) return false;
+  const full = v.length > 5 ? v : `2028-${v}`; // 해가 없으면 2월 29일도 되게
+  const t = Date.parse(`${full}T00:00:00Z`);
+  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== full) return false;
+  return v.length === 5 || (v >= "1950-01-01" && v <= today);
+}
 
-/** 생일("MM-DD")인지. 2월 29일생은 평년에 2월 28일에 축하해요. */
+/** 오늘로 만 몇 살인지. 태어난 해를 안 넣었으면 null */
+const ageOn = (birthday: string | null | undefined, today: string) =>
+  birthday && birthday.length > 5 ? Number(today.slice(0, 4)) - Number(birthday.slice(0, 4)) : null;
+
+/** 생일("MM-DD"나 "YYYY-MM-DD")인지. 2월 29일생은 평년에 2월 28일에 축하해요. */
 export function isBirthday(birthday: string | null | undefined, today: string) {
   if (!birthday) return false;
+  const md = birthday.slice(-5);
   const leap = new Date(Date.UTC(Number(today.slice(0, 4)), 1, 29)).getUTCMonth() === 1;
-  return (birthday === "02-29" && !leap ? "02-28" : birthday) === today.slice(5);
+  return (md === "02-29" && !leap ? "02-28" : md) === today.slice(5);
 }
 
 type Couple = {
@@ -121,11 +133,12 @@ export function specialFor(today: string, { partnerName, since, myBirthday, part
   const mine = isBirthday(myBirthday, today);
   const theirs = !!partnerName && isBirthday(partnerBirthday, today);
   if (mine || theirs) {
+    const age = ageOn(mine ? myBirthday : partnerBirthday, today);
     const cake = (star: boolean): Outfit => ({ scene: "birthday", wear: star ? "cone" : undefined });
     return {
       emoji: "🎂",
       greeting: mine ? "생일 축하해요" : `오늘은 ${partnerName} 생일이에요`,
-      line: mine && theirs ? "둘이 생일이 같은 날이에요" : mine ? "오늘의 주인공이에요" : "축하 한마디 전해 볼까요?",
+      line: mine && theirs ? "둘이 생일이 같은 날이에요" : `${age ? `오늘로 만 ${age}살! ` : ""}${mine ? "오늘의 주인공이에요" : "축하 한마디 전해 볼까요?"}`,
       mine: cake(mine),
       partner: cake(theirs),
     };

@@ -30,7 +30,7 @@ export const getGenders = cache(async (): Promise<{ mine?: Gender | null; partne
   return { mine: of(user.id), partner: of(partner?.id) };
 });
 
-/** 두 사람의 생일 ("MM-DD"). 생일 열이 아직 없으면 undefined라 설정에도 안 나와요. */
+/** 두 사람의 생일 ("MM-DD"나 "YYYY-MM-DD"). 생일 열이 아직 없으면 undefined라 설정에도 안 나와요. */
 export const getBirthdays = cache(async (): Promise<{ mine?: string | null; partner?: string | null }> => {
   const { user, partner, supabase } = await getPeople();
   const { data, error } = await supabase.from("profiles").select("id, birthday");

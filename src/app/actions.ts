@@ -1,6 +1,6 @@
 "use server";
 
-import { BIRTHDAY } from "@/lib/special";
+import { validBirthday } from "@/lib/special";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -627,9 +627,9 @@ export async function saveGender(gender: Gender) {
   revalidatePath("/", "layout");
 }
 
-/** 내 생일 저장. "MM-DD"만 받고, null이면 지워요. */
+/** 내 생일 저장. "MM-DD"나 "YYYY-MM-DD"만 받고, null이면 지워요. */
 export async function saveBirthday(birthday: string | null): Promise<boolean> {
-  if (birthday !== null && !(typeof birthday === "string" && BIRTHDAY.test(birthday))) return false;
+  if (birthday !== null && !validBirthday(birthday, todayKST())) return false;
   const { user, supabase } = await getPeople();
   const { error } = await supabase.from("profiles").update({ birthday }).eq("id", user.id);
   if (error) return false;
