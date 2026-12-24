@@ -107,7 +107,7 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, tapLabel, 
       });
       if (balloon.current) {
         const left = Math.max(2, Math.min(el.clientWidth - 36, mid * px - 17));
-        balloon.current.style.transform = `translate(${left}px, ${(o?.wear ?? d.prop) === "santa" || o?.wear === "cone" || o?.wear === "halloween" ? 1 : 4}px)`;
+        balloon.current.style.transform = `translate(${left}px, ${(o?.wear ? o.wear !== "hanbok" : d.prop === "santa") ? 1 : 4}px)`;
       }
     };
     const loop = (t: number) => {

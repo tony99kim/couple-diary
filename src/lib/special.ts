@@ -12,7 +12,7 @@ export type SpecialScene =
 /** 그날만 손에 드는 것 */
 export type Hold = "pepero" | "choco" | "candy" | "egg" | "basket" | "bouquet";
 /** 그날만 입거나 쓰는 것 */
-export type Wear = "santa" | "hanbok" | "halloween" | "cone";
+export type Wear = "xmas" | "hanbok" | "halloween" | "cone";
 /** 도트 캐릭터의 그날 모습. bow면 톡 눌렀을 때 폴짝 뛰는 대신 절해요. */
 export type Outfit = { scene?: SpecialScene; wear?: Wear; hold?: Hold; bow?: boolean };
 
@@ -77,8 +77,8 @@ const DAYS: Day[] = [
   { on: every("10-31"), emoji: "🎃", greeting: "해피 할로윈", outfit: { scene: "halloween", wear: "halloween" }, line: together("할로윈"), plain: "사탕 안 주면 장난칠 거예요" },
   { on: every("11-11"), emoji: "🍫", greeting: "오늘은 빼빼로데이예요", outfit: { hold: "pepero" }, line: together("빼빼로데이"), plain: "빼빼로 하나 나눠 먹어요" },
   { on: thanksgivingOn, emoji: "🌾", greeting: "감사한 추수감사절이에요", outfit: { scene: "harvest", hold: "basket" }, line: together("추수감사절"), plain: "고마운 일을 하나씩 떠올려 봐요" },
-  { on: every("12-24"), emoji: "🎄", greeting: "크리스마스이브예요", outfit: { scene: "christmas", wear: "santa" }, eve: true, line: (n) => `내일은 함께 보내는 ${n} 크리스마스예요`, plain: "내일은 크리스마스예요" },
-  { on: every("12-25"), emoji: "🎄", greeting: "메리 크리스마스", outfit: { scene: "christmas", wear: "santa" }, line: together("크리스마스"), plain: "따뜻한 크리스마스 보내요" },
+  { on: every("12-24"), emoji: "🎄", greeting: "크리스마스이브예요", outfit: { scene: "christmas", wear: "xmas" }, eve: true, line: (n) => `내일은 함께 보내는 ${n} 크리스마스예요`, plain: "내일은 크리스마스예요" },
+  { on: every("12-25"), emoji: "🎄", greeting: "메리 크리스마스", outfit: { scene: "christmas", wear: "xmas" }, line: together("크리스마스"), plain: "따뜻한 크리스마스 보내요" },
   { on: every("12-31"), emoji: "🎆", greeting: "올해도 고마웠어요", outfit: { scene: "yearend" }, eve: true, line: (n) => `내일은 함께 맞는 ${n} 새해예요`, plain: "내일은 새해예요" },
 ];
 

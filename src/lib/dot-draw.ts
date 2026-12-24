@@ -40,6 +40,7 @@ const HEAD: Record<string, Art & { x: number; y: number }> = {
   ribbon: { x: 2, y: -2, rows: ["rr..rr", "rRrrRr", "rr..rr"], pal: { r: "#f0638a", R: "#b93a60" } },
   santa: { x: -6, y: -5, rows: ["......rrrr..", "....rrrrrrr.", "...rrrrrrrww", "..rrrrrrrrww", ".wwwwwwwwww.", ".wwwwwwwwww."], pal: { r: "#d63a4a", w: "#fffaf4" } },
   cone: { x: -3, y: -8, rows: ["...y...", "..yyy..", "...p...", "..pwp..", "..ppp..", ".bpppw.", ".ppbpp.", "wppppbp", "yyyyyyy"], pal: { p: "#ff7fa3", w: "#ffffff", b: "#7fd0f5", y: STAR } },
+  antlers: { x: -8, y: -6, rows: ["b..b........b..b", "b..b........b..b", "bbbb........bbbb", "..bb........bb..", "...bb......bb...", "....b......b....", "kk............kk", "kkk..........kkk"], pal: { b: "#8a5a3a", k: "#b07a50" } },
   pumpkin: { x: -5, y: -6, rows: [".....gg....", ".....g.....", "..oOooOoo..", ".oOoooOooo.", "ooOkoOokooo", "ooOooOooooo", ".oOkkkkkoo."], pal: { o: "#f58a2c", O: "#d96f1c", g: "#6a9a4a", k: "#5a2c14" } },
   ghost: { x: -4, y: -7, rows: ["...www...", "..wwwww..", ".wwwwwww.", ".wkwwwkw.", ".wwwwwww.", "wwwwkwwww", "wwwwwwwww", "w.ww.ww.w"], pal: { w: "#fbf7ff", k: "#3b2f4a" } },
   flower: { x: 3, y: -1, rows: [".p.p.", "pp.pp", ".pyp.", "pp.pp", ".p.p."], pal: { p: "#ff9fc0", y: STAR } },
@@ -64,7 +65,7 @@ const HOLD: Record<Hold, Art & { x: number; y: number }> = {
   candy: { x: 6, y: 6, rows: [".ppp.", "pwwwp", "pwpwp", "pwwpp", ".ppp.", "..s..", "..s..", "..s..", "..s.."], pal: { p: "#ff8fb4", w: "#ffffff", s: "#fff3e0" } },
 };
 
-/** 한복. 위 여섯 줄 아래로 캐릭터 키에 맞게 more를 되풀이하고 end로 끝나요. */
+/** 특별한 날 옷 (한복). 위 여섯 줄 아래로 캐릭터 키에 맞게 more를 되풀이하고 end로 끝나요. */
 const CHIMA = {
   top: ["..ojjjwsswjjjo..", ".ojjjjjwwjjjjjo.", "ojjjjjjwtjjjjjjo", "ojjojjjttjjjojjo", "ocoorrrtrtrrooco", "osorrRrtrrRrroso"],
   more: "orrrrRrrrrRrrrro",
@@ -77,7 +78,20 @@ const BAJI = {
   end: ["..obbbo..obbbo..", "..ottto..ottto..", "..oooo....oooo.."],
   pal: { o: INK, j: "#e3eefb", w: "#ffffff", s: "#fde3d5", v: "#4a6db0", y: STAR, c: "#4a6db0", b: "#f1e8da", t: "#4a6db0" } as Pal,
 };
-/** 한복을 입어도 어깨로 내려온 머리카락은 보이게 */
+/** 크리스마스 옷: 산타와 루돌프 */
+const SANTA = {
+  top: ["..orrrwwwwrrro..", ".orrrrrwwrrrrro.", "orrrrrrwwrrrrrro", "orrorrrwwrrrorro", "owwokkkyykkkowwo", "osorrrrwwrrrroso"],
+  more: "orrrrrrwwrrrrrro",
+  end: ["owwwwwwwwwwwwwwo", "...okko..okko..."],
+  pal: { o: INK, r: "#d63a4a", w: "#fffaf4", k: "#3a2a2c", y: STAR, s: "#ffe1cf" } as Pal,
+};
+const RUDOLPH = {
+  top: ["..orrrrrrrrrro..", ".obbbbbyybbbbbo.", "obbbbccccccbbbbo", "obbobccccccbobbo", "okkobccccccbokko", ".ooobccccccbooo."],
+  more: "..obbbboobbbbo..",
+  end: ["..obbbo..obbbo..", "..okkko..okkko..", "..oooo....oooo.."],
+  pal: { o: INK, r: "#d63a4a", b: "#b07a50", c: "#f3dfbd", k: "#5f3d2a", y: STAR } as Pal,
+};
+/** 옷을 갈아입어도 어깨로 내려온 머리카락은 보이게 */
 const HAIR = ["#2e272b", "#2a2224"];
 
 /** 어느 칸이든 같은 자리에 같은 값이 나오는 난수 (0~1) */
@@ -608,9 +622,10 @@ export function drawDot(c: Ctx, o: DotPose) {
   };
 
   const body = s.frames[o.frame];
-  if (o.wear === "hanbok") {
+  const boy = s.key === "tae";
+  const suit = o.wear === "hanbok" ? (boy ? BAJI : CHIMA) : o.wear === "xmas" ? (boy ? RUDOLPH : SANTA) : null;
+  if (suit) {
     const neck = s.mouth[1] + 2;
-    const suit = s.key === "tae" ? BAJI : CHIMA;
     const space = body.length - neck - suit.top.length - suit.end.length;
     const rows = [...suit.top, ...Array<string>(Math.max(0, space)).fill(suit.more), ...suit.end];
     // 걸을 때는 한쪽 발(치마는 끝자락)이 들려요
@@ -659,10 +674,13 @@ export function drawDot(c: Ctx, o: DotPose) {
       if (d) P(x, s.ey + 2 + d, TEAR);
     }
   }
-  const head = HEAD[o.wear === "santa" || o.wear === "cone" ? o.wear : o.wear === "halloween" ? (s.key === "tae" ? "pumpkin" : "ghost") : o.prop];
+  const hat = { hanbok: o.prop, cone: "cone", xmas: boy ? "antlers" : "santa", halloween: boy ? "pumpkin" : "ghost" };
+  const head = HEAD[o.wear ? hat[o.wear] : o.prop];
+  // 루돌프의 빨간 코
+  if (o.wear === "xmas" && boy) for (const x of [0, 1]) for (const y of [-2, -1]) P(mx + x, my + y, y === -2 && !x ? "#ff9a9a" : "#e5263b");
   if (head) outlined(head, mid + head.x, s.top + head.y, P);
   if (o.hold) outlined(HOLD[o.hold], mid + HOLD[o.hold].x, HOLD[o.hold].y, P);
-  if (o.tap && s.tap && !o.hold && o.wear !== "hanbok") art(s.tap, s.tap.x, s.tap.y, P);
+  if (o.tap && s.tap && !o.hold && !suit) art(s.tap, s.tap.x, s.tap.y, P);
 
   // 옆에 떠다니는 것
   const left = ox - 1;
