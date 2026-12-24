@@ -31,7 +31,7 @@ async function Content({ searchParams }: PageProps<"/cycle">) {
   if (settings.error || periods.error || logs.error || shared.error) {
     return (
       <>
-        <PageHeader title="생리 달력" />
+        <PageHeader title="월경 달력" />
         <Empty emoji="🌙" title="달력을 불러오지 못했어요" desc="잠시 뒤 다시 열어 주세요." />
       </>
     );
@@ -44,7 +44,7 @@ async function Content({ searchParams }: PageProps<"/cycle">) {
   if (genders.mine === null) {
     return (
       <>
-        <PageHeader title="생리 달력" />
+        <PageHeader title="월경 달력" />
         <Card>
           <h2 className="text-[15px] font-bold text-stone-800">성별을 골라 주세요</h2>
           <p className="mb-3 mt-0.5 break-keep text-xs leading-5 text-stone-500">여자는 기록하는 화면, 남자는 {partnerName}의 달력을 보는 화면이 나와요. 설정에서 바꿀 수 있어요.</p>
@@ -61,7 +61,7 @@ async function Content({ searchParams }: PageProps<"/cycle">) {
         {theirs ? (
           <CyclePartner shared={theirs} today={today} name={partnerName} />
         ) : (
-          <Empty emoji="🌷" title="아직 볼 수 있는 날짜가 없어요" desc={`${josa(partnerName, "이/가")} 자기 휴대폰에서 달력을 켜고 보여 주기로 하면, 다음 생리일과 챙길 것이 여기에 나와요.`} />
+          <Empty emoji="🌷" title="아직 볼 수 있는 날짜가 없어요" desc={`${josa(partnerName, "이/가")} 자기 휴대폰에서 달력을 켜고 보여 주기로 하면, 다음 월경 예정일과 챙길 것이 여기에 나와요.`} />
         )}
       </>
     );

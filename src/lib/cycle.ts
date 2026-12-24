@@ -1,4 +1,4 @@
-/** 생리 달력의 날짜 계산과 목록 (서버·브라우저 둘 다 써요). 날짜는 모두 YYYY-MM-DD예요. */
+/** 월경 달력의 날짜 계산과 목록 (서버·브라우저 둘 다 써요). 날짜는 모두 YYYY-MM-DD예요. */
 
 export type Period = { id?: string; start_on: string; end_on: string | null };
 export type CycleSettings = {
@@ -30,8 +30,11 @@ export type SharedCycle = {
 };
 
 export const FLOWS = ["적음", "보통", "많음"] as const; // 1~3
-export const PAINS = ["없음", "조금", "많이", "너무 아파"] as const; // 0~3
+export const PAINS = ["없음", "약함", "심함", "매우 심함"] as const; // 0~3
 export const SYMPTOMS = ["배", "허리", "머리", "가슴", "붓기", "여드름", "소화불량", "식욕", "피로"] as const;
+/** 화면에 보이는 증상 이름. DB에는 위의 짧은 이름으로 저장돼 있어서 그대로 두고 보여 줄 때만 바꿔요. */
+const SYMPTOM_NAME: Record<string, string> = { 배: "아랫배 통증", 허리: "허리 통증", 머리: "두통", 가슴: "가슴 통증", 식욕: "식욕 변화" };
+export const symptomName = (s: string) => SYMPTOM_NAME[s] ?? s;
 export const CYCLE_MOODS = ["평온", "좋음", "예민", "우울", "불안", "무기력"] as const;
 export const MEMO_MAX = 500;
 
@@ -45,7 +48,7 @@ export const isDay = (d: unknown): d is string => typeof d === "string" && /^\d{
 /** 2026-12-09 → 12월 9일 */
 export const monthDay = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일`;
 
-/** 이 간격 안에 다른 시작일이 있으면 같은 생리를 두 번 적은 걸로 봐요 */
+/** 이 간격 안에 다른 시작일이 있으면 같은 월경을 두 번 적은 걸로 봐요 */
 export const MIN_GAP = 15;
 /** 이보다 길면 중간 기록을 빠뜨린 걸로 보고 평균에 넣지 않아요 */
 const MAX_GAP = 60;
@@ -70,7 +73,7 @@ export type CycleView = {
   next: string | null;
   /** 다음 예정일까지. 지났으면 음수 */
   daysLeft: number | null;
-  /** 생리 며칠째 */
+  /** 월경 며칠째 */
   periodDay: number | null;
   ovulation: string | null;
   phase: Phase;
@@ -95,7 +98,7 @@ export function buildCycle(
   const lengths = periods.filter((p) => p.end_on).map((p) => daysBetween(p.start_on, p.end_on!) + 1).slice(-6);
   const periodLength = lengths.length ? Math.round(mean(lengths)) : (input.usual_period ?? 5);
 
-  // 끝난 날을 안 적었으면 평소 길이만큼으로 봐요 (다음 생리와 겹치지 않게)
+  // 종료일을 안 적었으면 평소 길이만큼으로 봐요 (다음 월경과 겹치지 않게)
   const filled = periods.map((p, i) => {
     let end = p.end_on ?? addDays(p.start_on, periodLength - 1);
     const following = periods[i + 1]?.start_on;
@@ -108,7 +111,7 @@ export function buildCycle(
   const put = (from: string, to: string, m: Mark) => {
     for (let d = from; d <= to; d = addDays(d, 1)) marks[d] = m;
   };
-  // 생리 시작일(start)과 그다음 시작일(next) 사이의 배란 예상일. 주기가 너무 짧으면 어림하지 않아요.
+  // 월경 시작일(start)과 그다음 시작일(next) 사이의 배란 예상일. 주기가 너무 짧으면 어림하지 않아요.
   const ovulationOf = (end: string, next: string) => {
     const o = addDays(next, -LUTEAL);
     return input.ovulation && o > addDays(end, 1) ? o : null;
@@ -168,34 +171,34 @@ export function buildCycle(
 /** 상대 화면의 "지금은 이런 때예요". 기분을 단정하지 않고, 그런 사람이 많다는 정도로만 써요. */
 export const PHASE_TEXT: Record<Exclude<Phase, "none">, { title: string; body: string; care: string[] }> = {
   period: {
-    title: "생리 중이에요",
-    body: "처음 하루 이틀이 가장 힘든 사람이 많아요. 배나 허리가 아프고 쉽게 지칠 수 있어요.",
+    title: "월경 중이에요",
+    body: "시작하고 하루 이틀은 아랫배나 허리가 아프고 피로한 사람이 많아요.",
     care: ["배를 따뜻하게 해 줄 핫팩 챙기기", "오래 걷는 일정은 줄이고 쉴 곳 정해 두기", "“뭐 필요한 거 있어?” 하고 먼저 물어보기"],
   },
   after: {
-    title: "생리가 끝난 뒤예요",
-    body: "몸이 가벼워지는 사람이 많아요.",
-    care: ["미뤄 둔 산책이나 나들이 데이트 잡기", "생리 때 고생했다고 한마디 해 주기"],
+    title: "월경이 끝난 시기예요",
+    body: "컨디션이 한결 나아지는 사람이 많아요.",
+    care: ["미뤄 둔 산책이나 나들이 데이트 잡기", "요즘 컨디션은 어떤지 안부 묻기"],
   },
   fertile: {
-    title: "배란일 즈음이에요",
-    body: "컨디션이 좋은 사람도 있고, 아랫배가 콕콕 아픈 사람도 있어요. 임신이 될 수 있는 때이기도 해요.",
-    care: ["오늘 컨디션이 어떤지 물어보기", "배가 불편하다고 하면 쉬어 가기"],
+    title: "배란 예상일 즈음이에요",
+    body: "컨디션이 좋은 사람도 있고, 아랫배가 불편한 사람도 있어요. 임신 가능성이 높은 시기예요.",
+    care: ["오늘 컨디션이 어떤지 물어보기", "불편하다고 하면 쉬어 가기"],
   },
   middle: {
-    title: "평소와 비슷한 때예요",
-    body: "몸의 변화가 크지 않은 사람이 많아요.",
+    title: "특별한 변화가 적은 시기예요",
+    body: "컨디션이 평소와 비슷한 사람이 많아요.",
     care: ["다음 데이트 같이 정하기", "핫팩이 떨어졌으면 미리 사 두기"],
   },
   before: {
-    title: "예정일이 가까워요",
-    body: "몸이 붓거나 피곤하고 마음이 예민해지는 사람이 많아요.",
+    title: "월경 예정일이 가까워요",
+    body: "몸이 붓거나 피로하고, 평소보다 휴식이 더 필요한 사람이 많아요.",
     care: ["핫팩과 좋아하는 간식 미리 준비하기", "많이 걷는 데이트는 며칠 피하기", "피곤해 보이면 일찍 들어가 쉬게 하기"],
   },
   due: {
-    title: "예정일 즈음이에요",
+    title: "월경 예정일 즈음이에요",
     body: "예정일은 며칠씩 달라지는 게 흔해요.",
-    care: ["핫팩과 간식 가까이 두기", "날짜를 캐묻지 말고 컨디션만 물어보기"],
+    care: ["핫팩과 간식 가까이 두기", "날짜보다 컨디션을 먼저 물어보기"],
   },
   lost: {
     title: "새 기록을 기다리고 있어요",
@@ -211,15 +214,15 @@ export const REMIND_DAYS = [3, 1];
 export const viewShared = (s: SharedCycle, today: string) =>
   buildCycle({ periods: s.periods, usual_cycle: s.usual_cycle, usual_period: s.usual_period, ovulation: s.ovulation }, today);
 
-/** 큰 글씨 한 줄: 다음 생리까지 며칠. 상대 화면에는 며칠 늦었는지 쓰지 않아요. */
+/** 큰 글씨 한 줄: 다음 월경까지 며칠. 상대 화면에는 며칠 늦었는지 쓰지 않아요. */
 export function headline(v: CycleView, mine: boolean): { label: string; big: string; sub: string } {
-  if (v.periodDay) return { label: "생리", big: `${v.periodDay}일째`, sub: v.next ? `다음 예정일은 ${monthDay(v.next)}쯤이에요` : "" };
-  if (v.phase === "none") return { label: "다음 생리까지", big: "기록을 기다려요", sub: mine ? "최근에 시작한 날을 적으면 계산해 드려요" : "아직 적은 날짜가 없어요" };
-  if (v.phase === "lost") return { label: "다음 생리", big: "새 기록이 필요해요", sub: mine ? "최근에 시작한 날을 적으면 다시 계산해 드려요" : "새로 적으면 다시 계산돼요" };
+  if (v.periodDay) return { label: "월경", big: `${v.periodDay}일째`, sub: v.next ? `다음 예정일은 ${monthDay(v.next)}쯤이에요` : "" };
+  if (v.phase === "none") return { label: "다음 월경까지", big: "기록을 기다려요", sub: mine ? "최근 월경 시작일을 적으면 계산해 드려요" : "아직 적은 날짜가 없어요" };
+  if (v.phase === "lost") return { label: "다음 월경", big: "새 기록이 필요해요", sub: mine ? "최근 월경 시작일을 적으면 다시 계산해 드려요" : "새로 적으면 다시 계산돼요" };
   const about = `${monthDay(v.next!)}쯤 · 앞뒤 ${v.spread}일 정도 다를 수 있어요`;
-  if (v.daysLeft! > 0) return { label: "다음 생리까지", big: `${v.daysLeft}일`, sub: about };
-  if (!mine) return { label: "다음 생리", big: "예정일 즈음", sub: "며칠씩 달라질 수 있어요" };
+  if (v.daysLeft! > 0) return { label: "다음 월경까지", big: `${v.daysLeft}일`, sub: about };
+  if (!mine) return { label: "다음 월경", big: "예정일 즈음", sub: "며칠씩 달라질 수 있어요" };
   return v.daysLeft === 0
-    ? { label: "다음 생리", big: "오늘 예정", sub: about }
-    : { label: "예정일에서", big: `${-v.daysLeft!}일 지났어요`, sub: "잠이나 스트레스로도 늦어질 수 있어요. 오래 이어지면 병원에서 확인해 보세요." };
+    ? { label: "다음 월경", big: "오늘 예정", sub: about }
+    : { label: "월경 예정일에서", big: `${-v.daysLeft!}일 지났어요`, sub: "수면이나 스트레스에 따라서도 며칠씩 달라져요. 오래 이어지면 산부인과에서 확인해 보세요." };
 }

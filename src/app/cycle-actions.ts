@@ -6,7 +6,7 @@ import { CONSENT_VERSION } from "@/lib/consent";
 import { todayKST } from "@/lib/time";
 import { CYCLE_MOODS, MEMO_MAX, MIN_GAP, SYMPTOMS, addDays, daysBetween, isDay, type CycleSettings } from "@/lib/cycle";
 
-// 생리 달력. 여기서는 상대에게 알림(notifyPartner)을 보내지 않아요. 공개 범위는 DB의 partner_cycle()이 지켜요.
+// 월경 달력. 여기서는 상대에게 알림(notifyPartner)을 보내지 않아요. 공개 범위는 DB의 partner_cycle()이 지켜요.
 
 export type CycleResult = { ok: boolean; reason?: "gone" | "stale" | "failed" | "date" | "near" };
 const FAILED: CycleResult = { ok: false, reason: "failed" };
@@ -48,20 +48,20 @@ export async function startCycle(input: { starts: string[]; usualCycle: number |
   return error ? FAILED : done();
 }
 
-/** 생리 기록 저장에 동의 */
+/** 월경 기록 저장에 동의 */
 export async function agreeCycle(): Promise<CycleResult> {
   const { supabase } = await getPeople();
   const { error } = await supabase.rpc("agree_cycle", { ver: CONSENT_VERSION });
   return error ? FAILED : done();
 }
 
-/** 시작한 날·끝난 날 적기와 고치기. id가 없으면 새로 적어요. */
+/** 시작일·종료일 적기와 고치기. id가 없으면 새로 적어요. */
 export async function savePeriod(input: { id?: string; start: string; end: string | null }): Promise<CycleResult> {
   const { user, supabase } = await getPeople();
   const { start, end } = input;
   if (!isPast(start)) return { ok: false, reason: "date" };
   if (end !== null && (!isPast(end) || end < start || daysBetween(start, end) > 30)) return { ok: false, reason: "date" };
-  // 가까운 날에 이미 있으면 같은 생리를 두 번 적는 걸 막아요
+  // 가까운 날에 이미 있으면 같은 월경을 두 번 적는 걸 막아요
   let near = supabase
     .from("cycle_periods")
     .select("id")

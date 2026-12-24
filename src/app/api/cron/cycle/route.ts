@@ -4,7 +4,7 @@ import { todayKST } from "@/lib/time";
 import { REMIND_DAYS, buildCycle, type Period } from "@/lib/cycle";
 
 // Vercel Cron이 매일 아침 9시대(KST)에 호출해요. 예정일 3일 전과 1일 전에만 알려요.
-// 잠금 화면에 뜨는 글이라 "생리"라는 말은 쓰지 않아요.
+// 잠금 화면에 뜨는 글이라 "월경" 같은 말은 쓰지 않아요.
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {

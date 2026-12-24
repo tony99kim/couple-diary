@@ -5,7 +5,7 @@ import { useState } from "react";
 import { CycleCalendar, OvulationNote } from "@/components/cycle-calendar";
 import { NoteSheet } from "@/components/note-sheet";
 import { Card } from "@/components/ui";
-import { PAINS, PHASE_TEXT, addDays, headline, monthDay, viewShared, type SharedCycle } from "@/lib/cycle";
+import { PAINS, PHASE_TEXT, symptomName, addDays, headline, monthDay, viewShared, type SharedCycle } from "@/lib/cycle";
 import { josa } from "@/lib/josa";
 
 /** 상대 화면: 공개한 것만 보여요 */
@@ -83,7 +83,7 @@ export function CyclePartner({ shared, today, name }: { shared: SharedCycle; tod
 function LogText({ log }: { log: SharedCycle["logs"][number] }) {
   return (
     <p className="mt-1.5 break-keep text-sm leading-6 text-stone-700">
-      {[log.pain !== null && `통증 ${PAINS[log.pain]}`, log.symptoms.join(", ")].filter(Boolean).join(" · ")}
+      {[log.pain !== null && `통증 ${PAINS[log.pain]}`, log.symptoms.map(symptomName).join(", ")].filter(Boolean).join(" · ")}
     </p>
   );
 }

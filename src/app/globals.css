@@ -107,7 +107,7 @@ html[data-theme="dark"] {
   --color-brand-400: #f87896;
   --color-brand-500: #ec5a7e;
   --color-brand-600: #d43f66;
-  /* 생리 달력의 가임기와 배란 예상일 */
+  /* 월경 달력의 가임기와 배란 예상일 */
   --color-mint-100: #dff0ec;
   --color-mint-600: #2f7f72;
   --color-mint-700: #25665b;

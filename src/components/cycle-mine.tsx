@@ -23,7 +23,7 @@ export function CycleMine({ settings, periods, logs, today, partnerName, agreed 
   const byDay = new Map(logs.map((l) => [l.day, l]));
   const h = headline(view, true);
   const last = view.last as (Saved & { end: string }) | null;
-  // 끝난 날을 아직 안 적었고, 시작한 지 오래되지 않았으면 "끝났어요"를 보여요
+  // 종료일을 아직 안 적었고, 시작한 지 오래되지 않았으면 "끝났어요"를 보여요
   const open = last && !last.end_on && daysBetween(last.start_on, today) < 14 ? last : null;
   const newPeriod = (start: string): Sheet => ({ kind: "period", period: null, start, end: "" });
   const edit = (p: Saved, end = p.end_on ?? ""): Sheet => ({ kind: "period", period: p, start: p.start_on, end });
@@ -40,12 +40,12 @@ export function CycleMine({ settings, periods, logs, today, partnerName, agreed 
         <div className="mt-4 flex gap-2">
           {open && (
             <Button type="button" variant={view.periodDay ? "primary" : "soft"} className="flex-1" onClick={() => setSheet(edit(open, today))}>
-              생리 끝났어요
+              월경 끝났어요
             </Button>
           )}
           {!view.periodDay && (
             <Button type="button" className="flex-1" onClick={() => setSheet(newPeriod(today))}>
-              생리 시작했어요
+              월경 시작했어요
             </Button>
           )}
         </div>
@@ -71,7 +71,7 @@ export function CycleMine({ settings, periods, logs, today, partnerName, agreed 
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-bold text-stone-800">지난 기록</span>
             <span className="block break-keep text-xs leading-5 text-stone-500">
-              {view.measured ? `평균 주기 ${view.cycle}일 · 생리 기간 ${view.periodLength}일` : `아직은 ${view.cycle}일 주기로 계산해요. 두 번 이상 적으면 내 주기에 맞춰져요`}
+              {view.measured ? `평균 주기 ${view.cycle}일 · 월경 기간 ${view.periodLength}일` : `아직은 ${view.cycle}일 주기로 계산해요. 두 번 이상 적으면 내 주기에 맞춰져요`}
             </span>
           </span>
           <ChevronRight className="size-5 shrink-0 text-stone-400" />
@@ -97,7 +97,7 @@ export function CycleMine({ settings, periods, logs, today, partnerName, agreed 
                         {p.end_on ? ` ~ ${monthDay(p.end_on)}` : " 시작"}
                       </span>
                       <span className="block text-xs leading-5 text-stone-500">
-                        {[p.end_on ? `${daysBetween(p.start_on, p.end_on) + 1}일 동안` : "끝난 날을 안 적었어요", older && `앞 생리에서 ${daysBetween(older.start_on, p.start_on)}일 만`].filter(Boolean).join(" · ")}
+                        {[p.end_on ? `${daysBetween(p.start_on, p.end_on) + 1}일 동안` : "종료일을 안 적었어요", older && `앞 월경에서 ${daysBetween(older.start_on, p.start_on)}일 만`].filter(Boolean).join(" · ")}
                       </span>
                     </span>
                     <ChevronRight className="size-4 text-stone-300" />
@@ -115,11 +115,11 @@ export function CycleMine({ settings, periods, logs, today, partnerName, agreed 
         <NoteSheet title={`${monthDay(day)} 기록`} closeOnBackdrop={false} onClose={() => setSheet(null)}>
           {dayPeriod ? (
             <Button type="button" variant="soft" size="sm" onClick={() => setSheet(edit(dayPeriod, dayPeriod.end_on ?? day))}>
-              생리 날짜 고치기
+              월경 날짜 고치기
             </Button>
           ) : (
             <Button type="button" variant="soft" size="sm" onClick={() => setSheet(newPeriod(day))}>
-              이날 생리 시작했어요
+              이날 월경 시작했어요
             </Button>
           )}
           <CycleLogForm key={`${day}:${byDay.get(day)?.updated_at ?? ""}`} day={day} log={byDay.get(day) ?? null} partnerName={partnerName} onSaved={() => setSheet(null)} />
@@ -135,7 +135,7 @@ function AskConsent() {
   const [pending, run] = useTransition();
   return (
     <Card>
-      <h2 className="text-[15px] font-bold text-stone-800">생리 기록을 계속 저장해도 될까요?</h2>
+      <h2 className="text-[15px] font-bold text-stone-800">월경 기록을 계속 저장해도 될까요?</h2>
       <p className="mb-3 mt-0.5 break-keep text-xs leading-5 text-stone-500">건강 정보라서 한 번 따로 여쭤봐요. 원하지 않으면 맨 아래 ‘내 기록 모두 지우기’로 지울 수 있어요.</p>
       <ConsentRows text={CYCLE_CONSENT} className="mb-3" />
       {error && (
@@ -175,13 +175,13 @@ function PeriodSheet({ period, start: s0, end: e0, today, onClose }: { period: S
       else setError(periodError(r));
     });
   return (
-    <NoteSheet title={period ? "생리 날짜 고치기" : "생리 시작한 날"} onClose={onClose}>
+    <NoteSheet title={period ? "월경 날짜 고치기" : "월경 시작일"} onClose={onClose}>
       <label className="text-xs font-semibold text-stone-500">
-        <span className="mb-1.5 block px-1">시작한 날</span>
+        <span className="mb-1.5 block px-1">시작일</span>
         <input type="date" max={today} value={start} onChange={(e) => setStart(e.target.value)} className={inputClass} />
       </label>
       <label className="text-xs font-semibold text-stone-500">
-        <span className="mb-1.5 block px-1">끝난 날 (아직이면 비워 두세요)</span>
+        <span className="mb-1.5 block px-1">종료일 (아직이면 비워 두세요)</span>
         <input type="date" min={start || undefined} max={today} value={end} onChange={(e) => setEnd(e.target.value)} className={inputClass} />
       </label>
       {error && (
@@ -224,15 +224,15 @@ function Sharing({ settings, partnerName }: { settings: CycleSettings; partnerNa
     });
   };
   const rows: { field: keyof CycleSettings; label: string; desc: string; on: boolean; off?: boolean }[] = [
-    { field: "share_dates", label: "생리 기간과 다음 예정일", desc: "예정일 전에 알림도 가요", on: now.share_dates },
+    { field: "share_dates", label: "월경 기간과 다음 예정일", desc: "예정일 전에 알림도 가요", on: now.share_dates },
     {
       field: "share_ovulation",
-      label: "배란일과 가임기",
-      desc: !now.track_ovulation ? "아래에서 배란일 계산을 켜면 고를 수 있어요" : now.share_dates ? "계산한 예상 날짜가 보여요" : "생리 날짜를 보여 줄 때만 켤 수 있어요",
+      label: "배란 예상일과 가임기",
+      desc: !now.track_ovulation ? "아래에서 배란 예상일 계산을 켜면 고를 수 있어요" : now.share_dates ? "계산한 예상 날짜가 보여요" : "월경 날짜를 보여 줄 때만 켤 수 있어요",
       on: now.share_dates && now.track_ovulation && now.share_ovulation,
       off: !now.share_dates || !now.track_ovulation,
     },
-    { field: "share_symptoms", label: "통증과 아픈 곳", desc: "기분, 생리 양, 메모는 보이지 않아요", on: now.share_symptoms },
+    { field: "share_symptoms", label: "통증과 증상", desc: "기분, 월경량, 메모는 보이지 않아요", on: now.share_symptoms },
   ];
   return (
     <Card>
@@ -244,7 +244,7 @@ function Sharing({ settings, partnerName }: { settings: CycleSettings; partnerNa
       </ul>
       <div className="mt-2 border-t border-brand-100 pt-2">
         <ul>
-          <Switch label="배란일 계산하기" desc="피임약을 먹는 중이면 맞지 않으니 꺼 두세요" on={now.track_ovulation} onClick={() => change({ track_ovulation: !now.track_ovulation })} />
+          <Switch label="배란 예상일 계산하기" desc="피임약을 먹는 중이면 맞지 않으니 꺼 두세요" on={now.track_ovulation} onClick={() => change({ track_ovulation: !now.track_ovulation })} />
         </ul>
       </div>
       {error && (

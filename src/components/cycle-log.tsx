@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Button, cx, inputClass } from "@/components/ui";
-import { CYCLE_MOODS, FLOWS, MEMO_MAX, PAINS, SYMPTOMS, type CycleLog } from "@/lib/cycle";
+import { CYCLE_MOODS, FLOWS, MEMO_MAX, PAINS, SYMPTOMS, symptomName, type CycleLog } from "@/lib/cycle";
 import { saveCycleLog, type LogInput } from "@/app/cycle-actions";
 
 export function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: string }) {
@@ -58,14 +58,14 @@ export function CycleLogForm({ day, log, partnerName, onSaved }: { day: string; 
           </Chip>
         ))}
       </Row>
-      <Row label="아픈 곳과 몸 상태">
+      <Row label="증상">
         {SYMPTOMS.map((s) => (
           <Chip key={s} on={v.symptoms.includes(s)} onClick={() => setV({ ...v, symptoms: flip(v.symptoms, s) })}>
-            {s}
+            {symptomName(s)}
           </Chip>
         ))}
       </Row>
-      <Row label="생리 양">
+      <Row label="월경량">
         {FLOWS.map((f, i) => (
           <Chip key={f} on={v.flow === i + 1} onClick={() => setV({ ...v, flow: v.flow === i + 1 ? null : i + 1 })}>
             {f}

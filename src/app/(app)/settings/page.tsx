@@ -51,7 +51,7 @@ async function Content() {
           <div className="mt-4 border-t border-brand-100 pt-4">
             <p className="mb-2 px-1 text-sm font-semibold text-stone-600">성별</p>
             <GenderPicker value={genders.mine} />
-            <p className="mt-2 break-keep px-1 text-xs leading-5 text-stone-500">생리 달력에서 여자는 기록하는 화면, 남자는 상대의 달력을 보는 화면이 나와요.</p>
+            <p className="mt-2 break-keep px-1 text-xs leading-5 text-stone-500">월경 달력에서 여자는 기록하는 화면, 남자는 상대의 달력을 보는 화면이 나와요.</p>
           </div>
         )}
       </Card>
@@ -88,8 +88,8 @@ async function Content() {
             <Flower2 className="size-4" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-bold text-stone-800">{viewer ? `${displayName(partner)} 달력` : "생리 달력"}</p>
-            <p className="text-xs text-stone-400">{viewer ? "다음 생리일과 챙길 것을 봐요" : "다음 생리일과 배란일을 계산해요"}</p>
+            <p className="text-[15px] font-bold text-stone-800">{viewer ? `${displayName(partner)} 달력` : "월경 달력"}</p>
+            <p className="text-xs text-stone-400">{viewer ? "다음 월경 예정일과 챙길 것을 봐요" : "다음 월경 예정일과 배란 예상일을 계산해요"}</p>
           </div>
           <ChevronRight className="size-5 text-stone-300" />
         </Card>
