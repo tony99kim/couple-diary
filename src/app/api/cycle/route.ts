@@ -11,7 +11,7 @@ export async function GET() {
   const { user, partner, supabase } = await getPeople();
   const [genders, settings, periods, shared] = await Promise.all([
     getGenders(),
-    supabase.from("cycle_settings").select("usual_cycle, usual_period").eq("user_id", user.id).maybeSingle(),
+    supabase.from("cycle_settings").select("usual_cycle, usual_period, share_dates").eq("user_id", user.id).maybeSingle(),
     supabase.from("cycle_periods").select("start_on, end_on").eq("user_id", user.id).order("start_on", { ascending: false }).limit(500),
     supabase.rpc("partner_cycle"),
   ]);
@@ -19,12 +19,14 @@ export async function GET() {
   const theirs = genders.partner === "m" ? null : (shared.data as SharedCycle | null);
   let view = null;
   let name: string | null = null;
+  let sharedWith: string | null = null;
   if (genders.mine === "f" && settings.data) {
     view = buildCycle({ periods: periods.data ?? [], ...settings.data, ovulation: false }, today);
+    if (settings.data.share_dates && partner) sharedWith = displayName(partner);
   } else if (genders.mine && theirs?.dates) {
     view = viewShared({ ...theirs, ovulation: false }, today);
     name = displayName(partner);
   }
   const days = view ? Object.keys(view.marks).filter((d) => d >= today) : [];
-  return NextResponse.json({ name, days }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ name, sharedWith, days }, { headers: { "Cache-Control": "no-store" } });
 }
