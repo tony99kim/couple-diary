@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { addPlan } from "@/app/actions";
 import type { DraftRow } from "@/components/plan-composer";
 import { PlanDays } from "@/components/plan-days";
+import { PlanGuide } from "@/components/plan-guide";
 import { PlanTextarea } from "@/components/plan-textarea";
 import type { PickWish } from "@/components/plan-wishes";
 import { Button, Card, cx, inputClass } from "@/components/ui";
@@ -156,6 +157,12 @@ export function PlanAdd({ userId, people: given, wish, wishes }: { userId: strin
     } catch {}
   };
 
+  /** 일정표 가이드로 받은 답은 "글로" 칸에 넣어서 보고 고치게 해요. 적던 글은 그대로 두고 그 아래에 붙여요. */
+  const addAnswer = (answer: string) => {
+    choose("text");
+    setText((now) => (now.trim() ? `${now.trimEnd()}\n\n${answer}` : answer));
+  };
+
   const save = () => {
     const all = collect();
     if (!all) return setError(TOO_LONG);
@@ -215,6 +222,7 @@ export function PlanAdd({ userId, people: given, wish, wishes }: { userId: strin
           ))}
         </div>
       </div>
+      <PlanGuide people={people} days={total} startOn={date || null} onPaste={addAnswer} className="self-start" />
       {mode === "text" ? (
         <>
           <p className="px-1 text-xs leading-5 text-stone-500">

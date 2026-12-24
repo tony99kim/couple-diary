@@ -254,7 +254,9 @@ export function parsePlan(raw: string, { dates = false, people = [] }: ParseOpti
     // 주소 속의 "/"나 숫자를 후보나 시간으로 읽지 않게, 링크는 한 글자로 바꿔 두었다가 마지막에 되돌려요
     const urls: string[] = [];
     const show = (s: string) => s.replace(/[\uE100-\uE1FF]/g, (c) => urls[c.charCodeAt(0) - 0xe100] ?? "");
-    let line = full.replace(/[\uE100-\uE1FF]/g, "").replace(URLS, (u) => (urls.length < 200 ? ` ${String.fromCharCode(0xe100 + urls.push(u) - 1)} ` : u)).replace(/\s+/g, " ").trim();
+    // AI가 준 답을 통째로 복사하면 딸려 오는 코드 블록 표시
+    if (/^\s*(?:```|~~~)\s*\w*\s*$/.test(full)) continue;
+    let line = full.replace(/\*\*(\S(?:.*?\S)?)\*\*/g, "$1").replace(/[\uE100-\uE1FF]/g, "").replace(URLS, (u) => (urls.length < 200 ? ` ${String.fromCharCode(0xe100 + urls.push(u) - 1)} ` : u)).replace(/\s+/g, " ").trim();
     if (!line) {
       if (used) option = null;
       continue;

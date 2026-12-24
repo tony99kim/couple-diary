@@ -6,6 +6,7 @@ import { savePlanItems, updatePlan, type PlanResult } from "@/app/actions";
 import { NoteSheet } from "@/components/note-sheet";
 import { DaysPicker } from "@/components/plan-add";
 import { LinkInput, PickInputs, type Linked } from "@/components/plan-link-input";
+import { PlanGuide } from "@/components/plan-guide";
 import { PlanTextarea } from "@/components/plan-textarea";
 import { Button, cx, inputClass } from "@/components/ui";
 import { linkName } from "@/lib/link-label";
@@ -299,7 +300,8 @@ export function PlanTextSheet({ plan, days, people, onClose }: { plan: Plan; day
       <PlanTextarea value={text} onChange={setText} people={people} className="max-h-[50dvh] min-h-40 shrink" />
       {over && <p role="alert" className="text-sm font-semibold text-brand-600">글이 너무 길어요. 일정은 {PLAN_MAX.items}개까지 담을 수 있어요.</p>}
       {sheet.message}
-      <div className="flex justify-end">
+      <div className="flex items-center justify-between">
+        <PlanGuide people={people} days={days} startOn={plan.start_on} onPaste={(answer) => setText((now) => (now.trim() ? `${now.trimEnd()}\n\n${answer}` : answer))} />
         <Button size="sm" disabled={sheet.pending || !changed} onClick={save}>
           {sheet.pending ? "저장 중…" : "저장"}
         </Button>
