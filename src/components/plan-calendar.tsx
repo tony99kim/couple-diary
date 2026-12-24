@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { CareHint, useCareDays } from "@/components/care-days";
 import { MonthCalendar, monthWeeks } from "@/components/month-calendar";
 import { Card, LinkButton, cx } from "@/components/ui";
 import { PLAN_MAX, dayDate, dayLabel, daysLabel } from "@/lib/plan";
@@ -17,6 +18,8 @@ const onDay = (plans: PlanDates[], day: string) => plans.filter((p) => p.start_o
 type Bar = { key: string; label: string; from: string; to: string; love?: boolean };
 /** 한 날에 보여 줄 막대 수. 더 있으면 "+1"로 줄여요. */
 const LANES = 2;
+
+const reveal = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 
 /** 한 주 안에서 겹치지 않게 막대를 줄마다 나눠 담아요 */
 function layout(week: (string | null)[], bars: Bar[]) {
@@ -44,6 +47,7 @@ function layout(week: (string | null)[], bars: Bar[]) {
 export function PlanMonth({ today, plans, milestones }: { today: string; plans: PlanDates[]; milestones: { label: string; date: string }[] }) {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [picked, setPicked] = useState<string | null>(null);
+  const care = useCareDays();
   const bars: Bar[] = [
     ...milestones.map((m) => ({ key: `m:${m.date}:${m.label}`, label: m.label, from: m.date, to: m.date, love: true })),
     ...plans.map((p) => ({ key: p.id, label: p.title, from: p.start_on, to: lastDay(p) })),
@@ -72,17 +76,18 @@ export function PlanMonth({ today, plans, milestones }: { today: string; plans: 
                       key={d}
                       type="button"
                       aria-pressed={d === picked}
-                      aria-label={[dayLabel(d), d === today && "오늘", ...bars.filter((b) => b.from <= d && d <= b.to).map((b) => b.label)].filter(Boolean).join(", ")}
+                      aria-label={[dayLabel(d), d === today && "오늘", care.days.has(d) && "월경 예정", ...bars.filter((b) => b.from <= d && d <= b.to).map((b) => b.label)].filter(Boolean).join(", ")}
                       onClick={() => setPicked(d === picked ? null : d)}
                       className={cx("flex h-[72px] flex-col items-center rounded-xl pt-1 transition active:bg-brand-50", d === picked && "bg-brand-50 ring-1 ring-inset ring-brand-300")}
                     >
                       <span
                         className={cx(
-                          "flex size-6 items-center justify-center rounded-full text-[13px] font-semibold",
+                          "relative flex size-6 items-center justify-center rounded-full text-[13px] font-semibold",
                           d === today ? "bg-ink text-onink" : i === 0 ? "text-brand-500" : "text-stone-700",
                         )}
                       >
                         {Number(d.slice(8))}
+                        {care.days.has(d) && <Tulip className="-right-2 -top-0.5" />}
                       </span>
                       {hidden[d] && <span className="mt-auto text-[10px] font-semibold leading-3 text-stone-500">+{hidden[d]}</span>}
                     </button>
@@ -113,7 +118,8 @@ export function PlanMonth({ today, plans, milestones }: { today: string; plans: 
         })}
       </MonthCalendar>
       {picked ? (
-        <div className="mt-3 flex flex-col gap-2 border-t border-brand-100 px-2 pt-4">
+        // 아래 메뉴에 가려지지 않게 보이는 곳까지 올려요
+        <div key={picked} ref={reveal} className="mt-3 flex scroll-mb-28 flex-col gap-2 border-t border-brand-100 px-2 pt-4">
           <h3 className="text-[15px] font-bold text-stone-800">{dayLabel(picked)}</h3>
           {dayLove.map((m) => (
             <p key={m.label} className="text-sm font-semibold text-amber-700">
@@ -126,17 +132,28 @@ export function PlanMonth({ today, plans, milestones }: { today: string; plans: 
               <span className="shrink-0 text-xs font-semibold text-stone-500">{p.days > 1 ? `${daysLabel(p.days)} 중 ${span(p.start_on, picked)}일차` : daysLabel(p.days)}</span>
             </Link>
           ))}
+          {care.days.has(picked) && <CareHint care={care} />}
           {dayPlans.length === 0 && <p className="text-sm text-stone-500">아직 잡은 일정이 없어요.</p>}
           <LinkButton href={`/wish/plan/new?date=${picked}`} variant="soft" className="self-start">
             + 이날 일정 만들기
           </LinkButton>
         </div>
       ) : (
-        <p className="mt-3 text-center text-xs text-stone-500">날짜를 누르면 그날 일정을 보고 만들 수 있어요.</p>
+        <p className="mt-3 break-keep text-center text-xs leading-5 text-stone-500">
+          날짜를 누르면 그날 일정을 보고 만들 수 있어요.
+          {monthWeeks(month).flat().some((d) => d && care.days.has(d)) && <span className="block">🌷 {care.name ?? "내"} 월경 예정 · 나에게만 보여요</span>}
+        </p>
       )}
     </Card>
   );
 }
+
+/** 월경 예정일 표시. 날짜 오른쪽 위에 작게 */
+const Tulip = ({ className }: { className: string }) => (
+  <span aria-hidden className={cx("absolute text-[9px] leading-none", className)}>
+    🌷
+  </span>
+);
 
 type PickerProps = {
   today: string;
@@ -155,6 +172,7 @@ export function PlanDatePicker({ today, value, days, min, plans = [], onChange, 
   const [month, setMonth] = useState((value || today).slice(0, 7));
   // 방금 첫날을 골라서, 다음에 누르는 날이 끝나는 날인지
   const [ending, setEnding] = useState(false);
+  const care = useCareDays();
   // 글에 적힌 날짜나 적다 만 일정처럼 밖에서 날짜가 바뀌면 그 달로 넘겨요
   const [seen, setSeen] = useState(value);
   if (value !== seen) {
@@ -162,6 +180,7 @@ export function PlanDatePicker({ today, value, days, min, plans = [], onChange, 
     if (value) setMonth(value.slice(0, 7));
   }
   const end = value && dayDate(value, days);
+  const overlap = [...care.days].some((d) => !!value && d >= value && d <= end);
 
   const tap = (d: string) => {
     const n = ending && value && d >= value ? span(value, d) : 0;
@@ -190,7 +209,7 @@ export function PlanDatePicker({ today, value, days, min, plans = [], onChange, 
                   key={d}
                   type="button"
                   aria-pressed={inside}
-                  aria-label={[dayLabel(d), d === today && "오늘", busy.length > 0 && `일정 있음: ${busy.map((p) => p.title).join(", ")}`].filter(Boolean).join(", ")}
+                  aria-label={[dayLabel(d), d === today && "오늘", care.days.has(d) && "월경 예정", busy.length > 0 && `일정 있음: ${busy.map((p) => p.title).join(", ")}`].filter(Boolean).join(", ")}
                   onClick={() => tap(d)}
                   className="relative flex justify-center py-0.5"
                 >
@@ -203,6 +222,7 @@ export function PlanDatePicker({ today, value, days, min, plans = [], onChange, 
                     )}
                   >
                     {Number(d.slice(8))}
+                    {care.days.has(d) && <Tulip className="right-0.5 top-0.5" />}
                     {busy.length > 0 && <span className="absolute bottom-1 size-1 rounded-full bg-current" />}
                   </span>
                 </button>
@@ -236,6 +256,7 @@ export function PlanDatePicker({ today, value, days, min, plans = [], onChange, 
       </div>
       {ending && value && <p className="px-2 text-xs leading-5 text-stone-500">여러 날이면 끝나는 날도 눌러 주세요.</p>}
       {onDay(plans, value).length > 0 && value && <p className="px-2 text-xs leading-5 text-stone-500">이날은 ‘{onDay(plans, value)[0].title}’ 일정이 이미 있어요.</p>}
+      {overlap && <CareHint care={care} />}
     </div>
   );
 }

@@ -52,13 +52,13 @@ async function Content() {
             <div className="mt-4 border-t border-brand-100 pt-4">
               <p className="mb-2 px-1 text-sm font-semibold text-stone-600">성별</p>
               <GenderPicker value={genders.mine} />
-              <p className="mt-2 break-keep px-1 text-xs leading-5 text-stone-500">월경 달력에서 여자는 기록하는 화면, 남자는 상대의 달력을 보는 화면이 나와요.</p>
+              <p className="mt-2 break-keep px-1 text-xs leading-5 text-stone-500">챙김 달력에서 여자는 기록하는 화면, 남자는 상대의 날짜를 보는 화면이 나와요.</p>
             </div>
           )}
         </Card>
         <Rows>
           <LinkRow href="/connect" icon={<HeartHandshake className="size-4" />} title="커플 연결" desc={partner ? `${josa(displayName(partner), "과/와")} 연결돼 있어요` : "초대 코드로 상대와 이어져요"} />
-          <LinkRow href="/cycle" icon={<Flower2 className="size-4" />} title={viewer ? `${displayName(partner)} 달력` : "월경 달력"} desc={viewer ? "다음 월경 예정일과 챙길 것을 봐요" : "다음 월경 예정일과 배란 예상일을 계산해요"} />
+          <LinkRow href="/cycle" icon={<Flower2 className="size-4" />} title={viewer ? `${displayName(partner)} 챙김 달력` : "챙김 달력"} desc={viewer ? "다음 월경 예정일과 챙길 것을 봐요" : "다음 월경 예정일과 배란 예상일을 계산해요"} />
         </Rows>
         <Card>
           <div id="together" className="scroll-mt-6" />

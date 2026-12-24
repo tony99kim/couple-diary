@@ -33,8 +33,8 @@ export async function GET(request: Request) {
     const partner = profiles.find((p) => p.id !== owner.id && p.couple_id === owner.couple_id);
     const name = owner.nickname || "상대방";
     await Promise.all([
-      sendPush([s.user_id], { title: "🌷 내 달력", body: `${when} 예정일이에요. 미리 챙겨 두세요.`, url: "/cycle", tag: "cycle" }),
-      s.share_dates && partner ? sendPush([partner.id], { title: `🌷 ${name} 달력`, body: `${when} 예정일이에요. 챙길 것을 미리 볼까요?`, url: "/cycle", tag: "cycle" }) : null,
+      sendPush([s.user_id], { title: "🌷 내 챙김 달력", body: `${when} 예정일이에요. 미리 챙겨 두세요.`, url: "/cycle", tag: "cycle" }),
+      s.share_dates && partner ? sendPush([partner.id], { title: `🌷 ${name} 챙김 달력`, body: `${when} 예정일이에요. 챙길 것을 미리 볼까요?`, url: "/cycle", tag: "cycle" }) : null,
     ]);
     sent++;
   }

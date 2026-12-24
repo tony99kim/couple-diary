@@ -223,7 +223,7 @@ function Sharing({ settings, partnerName }: { settings: CycleSettings; partnerNa
     });
   };
   const rows: { field: keyof CycleSettings; label: string; desc: string; on: boolean; off?: boolean }[] = [
-    { field: "share_dates", label: "월경 기간과 다음 예정일", desc: "예정일 전에 알림도 가요", on: now.share_dates },
+    { field: "share_dates", label: "월경 기간과 다음 예정일", desc: "예정일 전에 알림이 가고, 상대가 일정을 잡을 때도 보여요", on: now.share_dates },
     {
       field: "share_ovulation",
       label: "배란 예상일과 가임기",
