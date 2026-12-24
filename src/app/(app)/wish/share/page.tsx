@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { parseShared } from "@/lib/wish";
+import { WISH_KINDS, parseShared, wishMeta, type BuiltinWishKind } from "@/lib/wish";
+import { getWishTabs } from "@/lib/wish-tabs";
 import { ShareAdd } from "@/components/share-add";
 import { Loading, PageHeader } from "@/components/ui";
 
@@ -22,5 +23,13 @@ async function Shared({ searchParams }: PageProps<"/wish/share">) {
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
   const { url, title } = parseShared(`${one(sp.text)}\n${one(sp.url)}`, one(sp.title));
-  return <ShareAdd initial={{ title, url }} />;
+  const { custom, tabs } = await getWishTabs();
+  // 내가 정한 순서대로, 숨긴 분류는 빼고 (담을 수 있는 분류를 다 숨겼으면 기본 분류를 보여 줘요)
+  const pick = (keys: string[]) =>
+    keys.flatMap((key) => {
+      const meta = wishMeta(key, custom);
+      return meta ? [{ key, meta }] : [];
+    });
+  const shown = pick(tabs.filter((t) => !t.hidden).map((t) => t.key));
+  return <ShareAdd initial={{ title, url }} kinds={shown.length > 0 ? shown : pick(Object.keys(WISH_KINDS) as BuiltinWishKind[])} />;
 }

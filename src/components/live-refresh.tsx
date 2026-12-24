@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 /** 상대가 쓰거나 바꾼 걸 바로 보여줄 표들 (Supabase 실시간) */
 const TABLES = ["profiles", "prayers", "answers", "diaries", "comments", "reactions", "wishes", "mood_pings"] as const;
 /** 나중에 추가한 표. SQL을 실행하기 전이어도 위 표들의 실시간이 멈추지 않게 따로 구독해요. */
-const EXTRA_TABLES = ["feedback", "plans", "couples", "dot_friends"] as const;
+const EXTRA_TABLES = ["feedback", "plans", "couples", "dot_friends", "wish_kinds"] as const;
 /** "삭제" 신호는 권한과 상관없이 모든 커플에게 와서 듣지 않아요. 지운 건 couples.touched_at이 바뀌는 걸로 알아요. */
 const EVENTS = ["INSERT", "UPDATE"] as const;
 

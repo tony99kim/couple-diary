@@ -6,11 +6,12 @@ import { ClipboardPaste, Plus, X } from "lucide-react";
 import { addWish, linkTitle } from "@/app/actions";
 import { SafeForm } from "@/components/safe-form";
 import { SubmitButton } from "@/components/submit-button";
-import { PRICES, WISH_KINDS, parseShared, type WishKind } from "@/lib/wish";
+import { PRICES, parseShared, type WishKind, type WishKindMeta } from "@/lib/wish";
 import { cx, inputClass } from "@/components/ui";
 
 type Props = {
   kind: WishKind;
+  meta: WishKindMeta;
   /** 다른 앱에서 공유받은 이름·링크 (공유 화면에서 써요) */
   initial?: { title: string; url: string };
   /** 처음부터 펼쳐 두기 */
@@ -23,8 +24,8 @@ type Props = {
  * 추가하면 칸을 비우고 저절로 접혀요.
  * 네이버 지도 링크를 넣으면 이름이 비어 있을 때 가게 이름을 찾아 채워 줘요.
  */
-export function WishAdd({ kind, initial, defaultOpen = false, onAdded }: Props) {
-  const { label, emoji, placeholder } = WISH_KINDS[kind];
+export function WishAdd({ kind, meta, initial, defaultOpen = false, onAdded }: Props) {
+  const { label, emoji, placeholder } = meta;
   const [open, setOpen] = useState(defaultOpen);
   const [error, setError] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
@@ -168,7 +169,7 @@ export function WishAdd({ kind, initial, defaultOpen = false, onAdded }: Props) 
                 inputMode="url"
                 autoCapitalize="off"
                 defaultValue={initial?.url}
-                placeholder="인스타·지도 링크 (선택)"
+                placeholder={located ? "인스타·지도 링크 (선택)" : "링크 (선택)"}
                 onPaste={(e) => {
                   if (fill(e.clipboardData.getData("text"))) e.preventDefault();
                 }}

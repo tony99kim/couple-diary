@@ -12,7 +12,7 @@ type Visit = { done: boolean; visited_on: string | null; review: string | null; 
 
 type Props = {
   id: string;
-  kind: "place" | "food";
+  kind: string;
   today: string;
   initial: Visit;
 };
@@ -22,7 +22,9 @@ export function VisitForm({ id, kind, today, initial }: Props) {
   const words =
     kind === "food"
       ? { not: "아직 안 먹어봤어요", yes: "먹었어요", when: "언제 먹었어요?", undo: "안 먹어본 걸로 바꾸기", again: "또 먹고 싶어요" }
-      : { not: "아직 안 가봤어요", yes: "다녀왔어요", when: "언제 갔어요?", undo: "안 가본 걸로 바꾸기", again: "또 가고 싶어요" };
+      : kind !== "place"
+        ? { not: "아직 안 했어요", yes: "했어요", when: "언제 했어요?", undo: "안 한 걸로 바꾸기", again: "또 하고 싶어요" }
+        : { not: "아직 안 가봤어요", yes: "다녀왔어요", when: "언제 갔어요?", undo: "안 가본 걸로 바꾸기", again: "또 가고 싶어요" };
   const [visited, setVisited] = useState(initial.done);
   const [date, setDate] = useState(initial.visited_on ?? today);
   const [review, setReview] = useState(initial.review ?? "");
@@ -66,7 +68,7 @@ export function VisitForm({ id, kind, today, initial }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <Card>
-        <p className="mb-3 text-sm font-semibold text-stone-600">방문 여부</p>
+        <p className="mb-3 text-sm font-semibold text-stone-600">{kind === "place" || kind === "food" ? "방문 여부" : "해 봤나요?"}</p>
         <div className="grid grid-cols-2 gap-1 rounded-full bg-brand-50/70 p-1">
           {[false, true].map((v) => (
             <button
@@ -84,7 +86,7 @@ export function VisitForm({ id, kind, today, initial }: Props) {
         </div>
         {!visited && !initial.done && (
           <p className="mt-3 px-1 text-sm text-stone-400">
-            다녀오면 &lsquo;{words.yes}&rsquo;를 눌러 날짜와 사진을 남길 수 있어요.
+            {kind === "place" || kind === "food" ? "다녀오면" : "하고 나면"} &lsquo;{words.yes}&rsquo;를 눌러 날짜와 사진을 남길 수 있어요.
           </p>
         )}
       </Card>
@@ -144,7 +146,7 @@ export function VisitForm({ id, kind, today, initial }: Props) {
               value={review}
               onChange={(e) => setReview(e.target.value)}
               rows={3}
-              placeholder="분위기, 맛, 다음에 또 올지…"
+              placeholder={kind === "place" || kind === "food" ? "분위기, 맛, 다음에 또 올지…" : "어땠는지, 또 하고 싶은지…"}
               className={`${inputClass} resize-none`}
             />
             {theirReview && (

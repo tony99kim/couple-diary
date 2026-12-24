@@ -11,7 +11,22 @@ import { todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { removePhotos } from "@/lib/photos";
 import { careWords, findReact, isStale, level, moodVersion, needActive, parseNeeds, REACTS } from "@/lib/mood";
-import { AREA_MAX, WISH_KINDS, isPrice, isWishKind, normalizeUrl } from "@/lib/wish";
+import {
+  AREA_MAX,
+  CUSTOM_KINDS_MAX,
+  PERSONAL_KINDS,
+  WISH_EMOJIS,
+  WISH_KINDS,
+  WISH_LABEL_MAX,
+  cleanTabs,
+  isBuiltinWishKind,
+  isCustomWishKind,
+  isPrice,
+  normalizeUrl,
+  wishMeta,
+  type WishKindRow,
+} from "@/lib/wish";
+import { getWishTabs } from "@/lib/wish-tabs";
 import { isBg, isProp } from "@/lib/dot";
 import { daysTogether } from "@/lib/together";
 import { VISIT_PHOTOS_MAX, mergePhotos, mergeReview } from "@/lib/visit";
@@ -372,7 +387,9 @@ export async function addWish(formData: FormData) {
   const { me, partner, supabase } = await getPeople();
   const kind = text(formData, "kind");
   const title = text(formData, "title", MAX.title);
-  if (!title || !isWishKind(kind)) return;
+  if (!title) return;
+  const k = wishMeta(kind, isBuiltinWishKind(kind) ? [] : (await getWishTabs()).custom);
+  if (!k) throw new Error("그사이 지워진 분류예요.");
   const url = normalizeUrl(text(formData, "url", 2000));
   const price = Number(formData.get("price"));
   const { error } = await supabase.from("wishes").insert({
@@ -386,7 +403,6 @@ export async function addWish(formData: FormData) {
   });
   if (error) throw new Error("위시를 추가하지 못했어요.");
 
-  const k = WISH_KINDS[kind];
   notifyPartner(partner?.id, `${k.emoji} ${k.label} 추가 (${displayName(me)})`, title, `/wish?kind=${kind}`, `wish-${kind}`);
   revalidatePath("/wish");
 }
@@ -430,7 +446,7 @@ export async function markWishesDone(ids: string[]) {
   if (list.length === 0) return;
   const done = { done: true, done_at: new Date().toISOString() };
   const results = await Promise.all([
-    supabase.from("wishes").update({ ...done, visited_on: todayKST() }).in("id", list).in("kind", ["place", "food"]).eq("done", false),
+    supabase.from("wishes").update({ ...done, visited_on: todayKST() }).in("id", list).not("kind", "in", PERSONAL_KINDS).eq("done", false),
     supabase.from("wishes").update(done).in("id", list).eq("kind", "gift").eq("done", false),
   ]);
   if (results.some((r) => r.error)) throw new Error("표시하지 못했어요.");
@@ -488,14 +504,14 @@ export async function likeWish(id: string, want: boolean): Promise<{ gone?: bool
     .update({ liked_at: want ? new Date().toISOString() : null })
     .eq("id", id)
     .neq("author_id", user.id)
-    .in("kind", ["place", "food"]);
+    .not("kind", "in", PERSONAL_KINDS);
   q = want ? q.is("liked_at", null) : q.not("liked_at", "is", null);
   const { data, error } = await q.select("title, kind");
   if (error) throw new Error("저장하지 못했어요.");
   if (want && data?.length) {
     const w = data[0];
-    const k = isWishKind(w.kind) ? WISH_KINDS[w.kind] : WISH_KINDS.place;
-    notifyPartner(partner?.id, `♥ ${displayName(me)}도 ${w.kind === "food" ? "먹고 싶대요" : "가고 싶대요"}`, `${k.emoji} ${w.title}`, `/wish/${id}`, `wish-like-${id}`);
+    const k = wishMeta(w.kind, isBuiltinWishKind(w.kind) ? [] : (await getWishTabs()).custom) ?? WISH_KINDS.place;
+    notifyPartner(partner?.id, `♥ ${displayName(me)}도 ${k.want} 싶대요`, `${k.emoji} ${w.title}`, `/wish/${id}`, `wish-like-${id}`);
   }
   if (!data?.length) {
     const { data: still } = await supabase.from("wishes").select("id").eq("id", id);
@@ -520,6 +536,54 @@ export async function reserveGift(id: string, want: boolean): Promise<{ gone?: b
   revalidatePath("/wish");
   revalidatePath(`/wish/${id}`);
   return {};
+}
+
+export type WishTabsInput = {
+  /** 탭 순서와 숨김 (나에게만) */
+  tabs: { key: string; hidden: boolean }[];
+  /** 새로 만든 분류 (둘 다에게) */
+  added: WishKindRow[];
+  /** 이름이나 그림을 바꾼 분류. 바꾼 것만 보내서 그사이 상대가 바꾼 다른 분류는 그대로 둬요. */
+  changed: WishKindRow[];
+  removed: string[];
+};
+
+/** 위시 분류 바꾸기 저장. 지우기를 먼저 해서, 위시가 담긴 분류가 있으면 아무것도 바꾸지 않고 알려 줘요 (used). */
+export async function saveWishTabs(input: WishTabsInput): Promise<{ ok: boolean; reason?: "used" | "full" | "failed" }> {
+  const { user, supabase } = await getPeople();
+  const clean = (rows: WishKindRow[]) =>
+    rows.slice(0, CUSTOM_KINDS_MAX).flatMap(({ key, label, emoji }) => {
+      const name = String(label ?? "").trim().slice(0, WISH_LABEL_MAX);
+      return isCustomWishKind(key) && name ? [{ key, label: name, emoji: WISH_EMOJIS.find((e) => e === emoji) ?? "⭐" }] : [];
+    });
+  const [added, changed, removed] = [clean(input.added), clean(input.changed), input.removed.filter(isCustomWishKind)];
+  const tabs = cleanTabs(input.tabs);
+  if (!tabs.some((t) => !t.hidden)) return { ok: false, reason: "failed" };
+
+  if (removed.length > 0) {
+    const { error } = await supabase.from("wish_kinds").delete().in("key", removed);
+    // 23503: 아직 위시가 담겨 있어요
+    if (error) return { ok: false, reason: error.code === "23503" ? "used" : "failed" };
+  }
+  if (added.length > 0) {
+    const { count, error: countError } = await supabase.from("wish_kinds").select("key", { count: "exact", head: true }).not("key", "in", `(${added.map((k) => k.key).join(",")})`);
+    if (countError) return { ok: false, reason: "failed" };
+    if ((count ?? 0) + added.length > CUSTOM_KINDS_MAX) return { ok: false, reason: "full" };
+    // 저장하다 끊겨서 다시 눌러도 두 번 만들어지지 않게, 이미 있으면 이름만 맞춰요
+    for (const row of added) {
+      const { error } = await supabase.from("wish_kinds").insert(row);
+      if (error?.code === "23505") changed.push(row);
+      else if (error) return { ok: false, reason: "failed" };
+    }
+  }
+  for (const { key, label, emoji } of changed) {
+    const { error } = await supabase.from("wish_kinds").update({ label, emoji }).eq("key", key);
+    if (error) return { ok: false, reason: "failed" };
+  }
+  const { error } = await supabase.from("wish_settings").upsert({ user_id: user.id, tabs });
+  if (error) return { ok: false, reason: "failed" };
+  revalidatePath("/wish", "layout");
+  return { ok: true };
 }
 
 /** 네이버 지도 링크에서 가게 이름 찾기 (이름 칸이 비어 있을 때 채워 주기용) */
