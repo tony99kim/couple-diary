@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { getPeople, displayName } from "@/lib/data";
+import { getPeople, displayName, isCycleViewer } from "@/lib/data";
+import { josa } from "@/lib/josa";
 import { todayKST } from "@/lib/time";
 import type { CycleLog, CycleSettings, Period, SharedCycle } from "@/lib/cycle";
 import { CycleMine } from "@/components/cycle-mine";
@@ -18,7 +19,8 @@ export default function CyclePage(props: PageProps<"/cycle">) {
 
 async function Content({ searchParams }: PageProps<"/cycle">) {
   const [{ user, partner, supabase }, { who }] = await Promise.all([getPeople(), searchParams]);
-  const [settings, periods, logs, shared] = await Promise.all([
+  const [viewer, settings, periods, logs, shared] = await Promise.all([
+    isCycleViewer(),
     supabase.from("cycle_settings").select("usual_cycle, usual_period, track_ovulation, share_dates, share_ovulation, share_symptoms").eq("user_id", user.id).maybeSingle(),
     supabase.from("cycle_periods").select("id, start_on, end_on").eq("user_id", user.id).order("start_on", { ascending: false }).limit(500),
     supabase.from("cycle_logs").select("day, flow, pain, symptoms, moods, memo, updated_at").eq("user_id", user.id).order("day", { ascending: false }).limit(1000),
@@ -36,6 +38,19 @@ async function Content({ searchParams }: PageProps<"/cycle">) {
   const partnerName = displayName(partner);
   const mine = settings.data as CycleSettings | null;
   const theirs = shared.data as SharedCycle | null;
+  if (viewer) {
+    return (
+      <>
+        <RefreshOnFocus />
+        <PageHeader title={`${partnerName} 달력`} />
+        {theirs ? (
+          <CyclePartner shared={theirs} today={today} name={partnerName} />
+        ) : (
+          <Empty emoji="🌷" title="아직 볼 수 있는 날짜가 없어요" desc={`${josa(partnerName, "이/가")} 자기 휴대폰에서 달력을 켜고 보여 주기로 하면, 다음 생리일과 챙길 것이 여기에 나와요.`} />
+        )}
+      </>
+    );
+  }
   // 상대가 공개했으면 상대 달력부터, 내 기록도 켰으면 내 달력부터 보여요
   const showMine = who === "me" || (who !== "partner" && !!mine) || !theirs;
 

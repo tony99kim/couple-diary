@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Bell, BookOpen, CalendarHeart, ChevronRight, Flower2, MessageCircleHeart, Palette, UserRound } from "lucide-react";
 import { ThemePicker } from "@/components/theme-picker";
-import { getPeople, displayName } from "@/lib/data";
+import { getPeople, displayName, isCycleViewer } from "@/lib/data";
 import { saveNickname } from "@/app/actions";
 import { TogetherForm } from "@/components/together-form";
 import { todayKST } from "@/lib/time";
@@ -27,9 +27,10 @@ export default function Settings() {
 
 async function Content() {
   const { me, partner, user, supabase } = await getPeople();
-  const [{ data: together }, { data: off }] = await Promise.all([
+  const [{ data: together }, { data: off }, viewer] = await Promise.all([
     supabase.from("profiles").select("together_since").not("together_since", "is", null).limit(1),
     supabase.from("push_off").select("kind").eq("user_id", user.id),
+    isCycleViewer(),
   ]);
   const since = (together?.[0]?.together_since as string | undefined) ?? "";
   return (
@@ -66,8 +67,8 @@ async function Content() {
             <Flower2 className="size-4" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-bold text-stone-800">생리 달력</p>
-            <p className="text-xs text-stone-400">다음 생리일과 배란일을 계산해요</p>
+            <p className="text-[15px] font-bold text-stone-800">{viewer ? `${displayName(partner)} 달력` : "생리 달력"}</p>
+            <p className="text-xs text-stone-400">{viewer ? "다음 생리일과 챙길 것을 봐요" : "다음 생리일과 배란일을 계산해요"}</p>
           </div>
           <ChevronRight className="size-5 text-stone-300" />
         </Card>

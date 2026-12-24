@@ -18,6 +18,13 @@ export function displayName(p: Profile | null | undefined) {
   return p?.nickname || "상대방";
 }
 
+/** 생리 달력을 보기만 하는 사람인지. 그러면 기록을 시작하는 화면을 보여 주지 않아요. (열이 아직 없으면 false) */
+export const isCycleViewer = cache(async () => {
+  const { user, supabase } = await getPeople();
+  const { data } = await supabase.from("profiles").select("cycle_view").eq("id", user.id).maybeSingle();
+  return data?.cycle_view === true;
+});
+
 /** 나와 상대방 프로필 */
 export const getPeople = cache(async () => {
   const [user, supabase] = await Promise.all([getCurrentUser(), createClient()]);
