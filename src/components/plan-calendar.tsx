@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CareHint, useCareDays } from "@/components/care-days";
+import { CareHint, careSeen, useCareDays } from "@/components/care-days";
 import { MonthCalendar, monthWeeks } from "@/components/month-calendar";
 import { Card, LinkButton, cx } from "@/components/ui";
 import { PLAN_MAX, dayDate, dayLabel, daysLabel } from "@/lib/plan";
@@ -141,7 +141,7 @@ export function PlanMonth({ today, plans, milestones }: { today: string; plans: 
       ) : (
         <p className="mt-3 break-keep text-center text-xs leading-5 text-stone-500">
           날짜를 누르면 그날 일정을 보고 만들 수 있어요.
-          {monthWeeks(month).flat().some((d) => d && care.days.has(d)) && <span className="block">🌷 {care.name ?? "내"} 월경 예정 · 나에게만 보여요</span>}
+          {monthWeeks(month).flat().some((d) => d && care.days.has(d)) && <span className="block">🌷 {care.name ?? "내"} 월경 예정 · {careSeen(care)}</span>}
         </p>
       )}
     </Card>
