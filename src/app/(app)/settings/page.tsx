@@ -53,7 +53,7 @@ async function Content() {
           {birthdays.mine !== undefined && (
             <div id="birthday" className="mt-4 scroll-mt-6 border-t border-brand-100 pt-4">
               <p className="mb-2 px-1 text-sm font-semibold text-stone-600">생일</p>
-              <BirthdayForm value={birthdays.mine} partnerName={displayName(partner)} />
+              <BirthdayForm value={birthdays.mine} partnerName={displayName(partner)} thisYear={Number(todayKST().slice(0, 4))} />
             </div>
           )}
           {genders.mine !== undefined && (
