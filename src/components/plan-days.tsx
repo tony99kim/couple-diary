@@ -77,7 +77,7 @@ export function PlanDays({ items, days, startOn, wishes, people, me, onPick, com
       {items.some((i) => i.picks.length > 1) ? (
         <PickTip className={card ? undefined : "mb-4"} />
       ) : (
-        items.length > 1 && <Tip id="plan-drag" className={card ? undefined : "mb-4"}>일정을 꾹 눌러 끌면 순서가 바뀌고 시간도 맞춰져요. 살짝 누르면 고칠 수 있어요.</Tip>
+        items.length > 1 && <Tip id="plan-drag" className={card ? undefined : "mb-4"}>일정을 꾹 눌러 끌면 순서가 바뀌고 시간도 맞춰져요. 살짝 누르면 수정할 수 있어요.</Tip>
       )}
       {Array.from({ length: days }, (_, d) => d + 1).map((day) => {
         const today = items.filter((i) => i.day === day);

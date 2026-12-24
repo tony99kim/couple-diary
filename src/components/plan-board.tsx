@@ -12,7 +12,7 @@ import type { PickWish } from "@/components/plan-wishes";
 import { Button, cx } from "@/components/ui";
 import { PLAN_MAX, dayLabel, daysLabel, insertItem, voteItem, type Plan, type PlanItem, type PlanPerson } from "@/lib/plan";
 
-/** 저장된 일정표. 열면 보기만 하고, "고치기"를 눌러야 적는 칸과 버튼이 나와요. 고칠 때마다 바로 저장하고, 상대 화면에도 바로 보여요. */
+/** 저장된 일정표. 열면 보기만 하고, "수정"을 눌러야 적는 칸과 버튼이 나와요. 고칠 때마다 바로 저장하고, 상대 화면에도 바로 보여요. */
 export function PlanBoard({ plan, wishes, people, me, children }: { plan: Plan; wishes: PickWish[]; people: PlanPerson[]; me: string; /** 고칠 때만 맨 아래에 보이는 것 (삭제) */ children?: ReactNode }) {
   const [editing, setEditing] = useState(plan.items.length === 0);
   const [open, setOpen] = useState<"text" | "info" | null>(null);
@@ -26,7 +26,7 @@ export function PlanBoard({ plan, wishes, people, me, children }: { plan: Plan; 
       start(async () => {
         showItems(next);
         const res = await savePlanItems(plan.id, items, next, days).catch(() => null);
-        if (!res?.ok) setError(res?.reason === "stale" ? "그사이 상대가 같은 일정을 고쳤어요. 바뀐 내용을 보고 다시 해 주세요." : "저장하지 못했어요. 다시 해 주세요.");
+        if (!res?.ok) setError(res?.reason === "stale" ? "그사이 상대가 같은 일정을 수정했어요. 바뀐 내용을 보고 다시 해 주세요." : "저장하지 못했어요. 다시 해 주세요.");
         done(!!res?.ok);
       });
     });
@@ -38,11 +38,11 @@ export function PlanBoard({ plan, wishes, people, me, children }: { plan: Plan; 
     start(async () => {
       showItems(items.map((i) => (i.id === item.id ? voted : i)));
       const res = await votePlan(plan.id, item.id, voted.votes[me] ?? null).catch(() => null);
-      if (!res?.ok) setError(res?.reason === "stale" ? "그사이 상대가 이 후보를 고쳤어요. 바뀐 내용을 보고 다시 골라 주세요." : "고른 곳을 저장하지 못했어요. 다시 눌러 주세요.");
+      if (!res?.ok) setError(res?.reason === "stale" ? "그사이 상대가 이 후보를 수정했어요. 바뀐 내용을 보고 다시 골라 주세요." : "고른 곳을 저장하지 못했어요. 다시 눌러 주세요.");
     });
   };
 
-  // 적고 엔터를 안 누른 한 줄도 "다 고쳤어요"를 누르면 같이 담아요
+  // 적고 엔터를 안 누른 한 줄도 "수정 완료"를 누르면 같이 담아요
   const typing = useRef(new Map<string, DraftRow>());
   const onDraft = useCallback((key: string, row: DraftRow) => void typing.current.set(key, row), []);
   const [closing, setClosing] = useState(false);
@@ -89,7 +89,7 @@ export function PlanBoard({ plan, wishes, people, me, children }: { plan: Plan; 
     <>
       <header className="flex items-start gap-3">
         {editing ? (
-          <button type="button" onClick={() => setOpen("info")} className="min-w-0 flex-1 text-left" aria-label="이름과 날짜 고치기">
+          <button type="button" onClick={() => setOpen("info")} className="min-w-0 flex-1 text-left" aria-label="이름과 날짜 수정">
             {heading}
           </button>
         ) : (
@@ -101,7 +101,7 @@ export function PlanBoard({ plan, wishes, people, me, children }: { plan: Plan; 
           onClick={() => (editing ? finish() : setEditing(true))}
           className={cx("mt-1 shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-60", editing ? "bg-brand-500 text-onbrand" : "bg-brand-100 text-brand-600")}
         >
-          {editing ? "완료" : "고치기"}
+          {editing ? "완료" : "수정"}
         </button>
       </header>
 
@@ -132,11 +132,11 @@ export function PlanBoard({ plan, wishes, people, me, children }: { plan: Plan; 
             onDraft={onDraft}
           />
           <Button disabled={closing} onClick={finish}>
-            {closing ? "저장하는 중…" : "다 고쳤어요"}
+            {closing ? "저장하는 중…" : "수정 완료"}
           </Button>
           <div className="flex items-center justify-center gap-2">
             <button type="button" onClick={() => setOpen("text")} className="px-4 py-2 text-sm font-semibold text-brand-600">
-              글로 고치기
+              글로 수정
             </button>
             {children}
           </div>

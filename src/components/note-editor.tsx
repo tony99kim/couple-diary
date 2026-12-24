@@ -73,7 +73,7 @@ export function NoteEditor({ note, kinds, userId, partnerName, onClose }: Props)
       const res = await work().catch(() => ({ ok: false, reason: "failed" }));
       if (res.ok) finish(done);
       else if (res.reason === "gone") setError("이미 지웠거나 옮긴 노트예요. 필요하면 글을 복사해 두세요.");
-      else if (res.reason === "stale") setError("다른 기기에서 먼저 고쳤어요. 글을 복사해 두고 창을 닫았다 다시 열어 주세요.");
+      else if (res.reason === "stale") setError("다른 기기에서 먼저 수정했어요. 글을 복사해 두고 창을 닫았다 다시 열어 주세요.");
       else setError("저장하지 못했어요. 적은 건 그대로 있어요.");
     });
   };
@@ -103,7 +103,7 @@ export function NoteEditor({ note, kinds, userId, partnerName, onClose }: Props)
 
   return (
     <NoteSheet
-      title="노트 고치기"
+      title="노트 수정"
       onClose={close}
       closeOnBackdrop={!changed}
       action={
@@ -120,7 +120,7 @@ export function NoteEditor({ note, kinds, userId, partnerName, onClose }: Props)
         </button>
       }
     >
-      {armed === "close" && <p className="text-xs font-semibold text-danger-600">고친 내용이 저장되지 않았어요. 버리려면 X를 한 번 더 눌러 주세요.</p>}
+      {armed === "close" && <p className="text-xs font-semibold text-danger-600">수정한 내용이 저장되지 않았어요. 버리려면 X를 한 번 더 눌러 주세요.</p>}
       <KindChips kinds={kinds} value={kind} onChange={setKind} />
       {kind === "info" && <LabelPicker value={label} onChange={setLabel} />}
       <textarea

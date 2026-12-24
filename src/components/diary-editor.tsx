@@ -329,9 +329,9 @@ export function DiaryEditor({ partnerName, initial }: Props) {
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] md:items-center" onClick={() => !leaveBusy && setLeaving(null)}>
           <div className="w-full max-w-sm rounded-[28px] bg-white p-6 shadow-soft" onClick={(e) => e.stopPropagation()}>
             <p className="text-center text-3xl">{isDraftMode ? "📝" : "✏️"}</p>
-            <h2 className="mt-2 text-center text-lg font-bold text-stone-900">{isDraftMode ? "쓰던 일기를 저장할까요?" : "고친 내용이 아직 저장 안 됐어요"}</h2>
+            <h2 className="mt-2 text-center text-lg font-bold text-stone-900">{isDraftMode ? "쓰던 일기를 저장할까요?" : "수정한 내용이 아직 저장 안 됐어요"}</h2>
             <p className="mt-1 text-center text-sm text-stone-500">
-              {isDraftMode ? "임시저장하면 나중에 이어서 쓸 수 있어요." : "나가면 고친 내용은 사라지고 원래 일기는 그대로예요."}
+              {isDraftMode ? "임시저장하면 나중에 이어서 쓸 수 있어요." : "나가면 수정한 내용은 사라지고 원래 일기는 그대로예요."}
             </p>
             <div className="mt-5 flex flex-col gap-2">
               {isDraftMode ? (
@@ -345,7 +345,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
                 </>
               ) : (
                 <Button type="button" size="lg" variant="danger" disabled={leaveBusy} onClick={() => leaveWith("drop")}>
-                  고친 내용 버리고 나가기
+                  수정한 내용 버리고 나가기
                 </Button>
               )}
               <Button type="button" size="lg" variant="ghost" disabled={leaveBusy} onClick={() => setLeaving(null)}>
@@ -373,7 +373,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
               "자동으로 임시저장돼요"
             )
           ) : (
-            "고치는 중"
+            "수정 중"
           )}
         </span>
         {isDraftMode && (

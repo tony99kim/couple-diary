@@ -46,7 +46,7 @@ export function CycleLogForm({ day, log, partnerName, onSaved }: { day: string; 
       setError(null);
       const r = await saveCycleLog(day, log?.updated_at ?? null, v).catch(() => ({ ok: false, reason: "failed" as const }));
       if (r.ok) onSaved?.();
-      else setError(r.reason === "stale" ? "다른 기기에서 먼저 고쳤어요. 화면을 새로 열고 다시 적어 주세요." : "저장하지 못했어요. 적은 건 그대로 있어요. 잠시 뒤 다시 눌러 주세요.");
+      else setError(r.reason === "stale" ? "다른 기기에서 먼저 수정했어요. 화면을 새로 열고 다시 적어 주세요." : "저장하지 못했어요. 적은 건 그대로 있어요. 잠시 뒤 다시 눌러 주세요.");
     });
 
   return (

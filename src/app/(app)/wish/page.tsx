@@ -252,7 +252,7 @@ async function Memories() {
                     {w.review && <p className="mt-3 whitespace-pre-wrap text-[15px] leading-6 text-stone-700">{w.review}</p>}
                     <div className="mt-3 flex justify-end">
                       <Link href={`/wish/${w.id}`} className="text-xs font-semibold text-stone-400">
-                        기록 고치기
+                        기록 수정
                       </Link>
                     </div>
                   </Card>

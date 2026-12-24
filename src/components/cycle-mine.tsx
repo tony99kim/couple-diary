@@ -116,7 +116,7 @@ export function CycleMine({ settings, periods, logs, today, partnerName, agreed 
         <NoteSheet title={`${monthDay(day)} 기록`} closeOnBackdrop={false} onClose={() => setSheet(null)}>
           {dayPeriod ? (
             <Button type="button" variant="soft" size="sm" onClick={() => setSheet(edit(dayPeriod, dayPeriod.end_on ?? day))}>
-              월경 날짜 고치기
+              월경 날짜 수정
             </Button>
           ) : (
             <Button type="button" variant="soft" size="sm" onClick={() => setSheet(newPeriod(day))}>
@@ -175,7 +175,7 @@ function PeriodSheet({ period, start: s0, end: e0, today, onClose }: { period: S
       else setError(periodError(r));
     });
   return (
-    <NoteSheet title={period ? "월경 날짜 고치기" : "월경 시작일"} onClose={onClose}>
+    <NoteSheet title={period ? "월경 날짜 수정" : "월경 시작일"} onClose={onClose}>
       <label className="text-xs font-semibold text-stone-500">
         <span className="mb-1.5 block px-1">시작일</span>
         <input type="date" max={today} value={start} onChange={(e) => setStart(e.target.value)} className={inputClass} />
