@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Eye, EyeOff, GripVertical, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Eye, EyeOff, GripVertical, Plus, Trash2 } from "lucide-react";
 import { saveNoteKinds } from "@/app/actions";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, cx, inputClass } from "@/components/ui";
-import { KINDS_MAX, KIND_EMOJIS, KIND_LABEL_MAX, NOTE_KINDS, isBuiltinKind, type KindItem, type NoteKind } from "@/lib/notes";
+import { KINDS_MAX, KIND_EMOJIS, KIND_LABEL_MAX, NOTE_FORMS, NOTE_FORM_KEYS, NOTE_KINDS, isBuiltinKind, type KindItem, type NoteForm, type NoteKind } from "@/lib/notes";
 
 const newKey = () => `c_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+
+type Picking = "emoji" | "form";
 
 type Props = {
   kinds: KindItem[];
@@ -20,13 +22,13 @@ type Props = {
   onClose: () => void;
 };
 
-/** 분류의 이름·그림·순서를 바꾸고, 숨기고, 새로 만드는 창 */
+/** 분류의 이름·그림·형식·순서를 바꾸고, 숨기고, 새로 만드는 창 */
 export function NoteKinds({ kinds, base, counts, onClose }: Props) {
   // 연 뒤에 화면이 새로 그려져도, 열 때 본 목록을 기준으로 저장해요
   const [opened] = useState({ kinds, base });
   const [items, setItems] = useState(kinds);
-  const [picking, setPicking] = useState<NoteKind | null>(null);
-  const [added, setAdded] = useState<NoteKind | null>(null);
+  // 펼쳐 둔 고르기 칸 (한 번에 하나)
+  const [picking, setPicking] = useState<{ key: NoteKind; what: Picking } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
   const [pending, start] = useTransition();
@@ -51,8 +53,9 @@ export function NoteKinds({ kinds, base, counts, onClose }: Props) {
   const create = () => {
     const key = newKey();
     setError(null);
-    setAdded(key);
-    setItems((list) => [...list, { key, label: "", emoji: "⭐", hidden: false }]);
+    // 새 분류는 형식부터 고르게 펼쳐 둬요
+    setPicking({ key, what: "form" });
+    setItems((list) => [...list, { key, label: "", emoji: "⭐", hidden: false, form: "text" }]);
   };
   const remove = (k: KindItem) => {
     const n = counts.get(k.key) ?? 0;
@@ -75,7 +78,9 @@ export function NoteKinds({ kinds, base, counts, onClose }: Props) {
 
   return (
     <NoteSheet title="분류 바꾸기" onClose={close} closeOnBackdrop={!changed}>
-      <p className="text-xs leading-5 text-stone-400">나에게만 적용돼요. 숨겨도 노트는 지워지지 않아요.</p>
+      <p className="text-xs leading-5 text-stone-400">
+        이름 아래의 형식을 누르면 노트가 보이는 모양을 바꿀 수 있어요. 나에게만 적용되고, 숨기거나 형식을 바꿔도 적어 둔 노트는 그대로예요.
+      </p>
       <DndContext
         id="note-kinds"
         sensors={sensors}
@@ -100,9 +105,8 @@ export function NoteKinds({ kinds, base, counts, onClose }: Props) {
               <KindRow
                 key={k.key}
                 item={k}
-                focus={k.key === added}
-                picking={picking === k.key}
-                onPick={() => setPicking((p) => (p === k.key ? null : k.key))}
+                picking={picking?.key === k.key ? picking.what : null}
+                onPick={(what) => setPicking((p) => (p?.key === k.key && p.what === what ? null : { key: k.key, what }))}
                 onPatch={(p) => patch(k.key, p)}
                 onRemove={() => remove(k)}
               />
@@ -129,17 +133,22 @@ export function NoteKinds({ kinds, base, counts, onClose }: Props) {
 
 type RowProps = {
   item: KindItem;
-  focus: boolean;
-  picking: boolean;
-  onPick: () => void;
+  picking: Picking | null;
+  onPick: (what: Picking) => void;
   onPatch: (p: Partial<KindItem>) => void;
   onRemove: () => void;
 };
 
-function KindRow({ item: k, focus, picking, onPick, onPatch, onRemove }: RowProps) {
+function KindRow({ item: k, picking, onPick, onPatch, onRemove }: RowProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: k.key });
   const custom = !isBuiltinKind(k.key);
   const name = k.label || "새 분류";
+  const nameBox = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // 아래쪽 분류를 펼치면 고르는 칸이 화면 밖에 있을 수 있어요
+  useEffect(() => {
+    if (picking) panel.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [picking]);
   return (
     <li
       ref={setNodeRef}
@@ -160,15 +169,15 @@ function KindRow({ item: k, focus, picking, onPick, onPatch, onRemove }: RowProp
         <button
           type="button"
           aria-label={`${name} 그림 바꾸기`}
-          aria-expanded={picking}
-          onClick={onPick}
-          className={cx("flex size-11 shrink-0 items-center justify-center rounded-2xl text-lg", picking ? "bg-brand-100" : "bg-brand-50")}
+          aria-expanded={picking === "emoji"}
+          onClick={() => onPick("emoji")}
+          className={cx("flex size-11 shrink-0 items-center justify-center rounded-2xl text-lg", picking === "emoji" ? "bg-brand-100" : "bg-brand-50")}
         >
           <span className={cx(k.hidden && "opacity-40")}>{k.emoji}</span>
         </button>
         <input
           value={k.label}
-          autoFocus={focus}
+          ref={nameBox}
           maxLength={KIND_LABEL_MAX}
           onChange={(e) => onPatch({ label: e.target.value })}
           aria-label={`${name} 이름`}
@@ -190,8 +199,42 @@ function KindRow({ item: k, focus, picking, onPick, onPatch, onRemove }: RowProp
           {k.hidden ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
         </button>
       </div>
-      {picking && (
-        <div className="grid grid-cols-8 gap-1 py-2">
+      <button
+        type="button"
+        aria-label={`${name} 형식 바꾸기, 지금은 ${NOTE_FORMS[k.form].label}`}
+        aria-expanded={picking === "form"}
+        onClick={() => onPick("form")}
+        className={cx("ml-[4.75rem] flex h-9 items-center gap-1 px-1 text-xs font-semibold", picking === "form" ? "text-brand-600" : "text-stone-500", k.hidden && "opacity-40")}
+      >
+        형식: {NOTE_FORMS[k.form].label}
+        <ChevronDown className={cx("size-3.5 transition-transform", picking === "form" && "rotate-180")} />
+      </button>
+      {picking === "form" && (
+        <div ref={panel} role="group" aria-label={`${name} 형식`} className="flex scroll-mb-20 flex-col gap-1.5 pb-3">
+          {NOTE_FORM_KEYS.map((f) => (
+            <button
+              key={f}
+              type="button"
+              aria-pressed={k.form === f}
+              onClick={() => {
+                onPatch({ form: f });
+                onPick("form");
+                // 새 분류는 형식을 고르면 바로 이름을 적게 해요
+                if (!k.label) nameBox.current?.focus({ preventScroll: true });
+              }}
+              className={cx("flex items-center gap-3 rounded-2xl p-2.5 text-left", k.form === f ? "bg-brand-50 ring-2 ring-brand-300" : "ring-1 ring-brand-100")}
+            >
+              <FormPreview form={f} />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-stone-800">{NOTE_FORMS[f].label}</span>
+                <span className="block text-xs leading-5 text-stone-500">{NOTE_FORMS[f].desc}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      {picking === "emoji" && (
+        <div ref={panel} className="grid scroll-mb-20 grid-cols-8 gap-1 py-2">
           {KIND_EMOJIS.map((e) => (
             <button
               key={e}
@@ -200,7 +243,7 @@ function KindRow({ item: k, focus, picking, onPick, onPatch, onRemove }: RowProp
               aria-pressed={k.emoji === e}
               onClick={() => {
                 onPatch({ emoji: e });
-                onPick();
+                onPick("emoji");
               }}
               className={cx("flex h-10 items-center justify-center rounded-xl text-lg", k.emoji === e && "bg-brand-100")}
             >
@@ -210,5 +253,51 @@ function KindRow({ item: k, focus, picking, onPick, onPatch, onRemove }: RowProp
         </div>
       )}
     </li>
+  );
+}
+
+/** 형식마다 노트가 어떻게 보이는지 작게 그린 그림 */
+function FormPreview({ form }: { form: NoteForm }) {
+  const line = (width: string) => <span className={cx("h-1.5 rounded-full bg-stone-300", width)} />;
+  return (
+    <span aria-hidden className="flex h-12 w-16 shrink-0 flex-col justify-center gap-1.5 rounded-xl bg-white px-2 ring-1 ring-brand-100">
+      {form === "text" && (
+        <>
+          {line("w-full")}
+          {line("w-full")}
+          {line("w-2/3")}
+        </>
+      )}
+      {form === "pill" && (
+        <>
+          <span className="flex gap-1">
+            <span className="h-3 w-5 rounded-full bg-brand-200" />
+            <span className="h-3 w-6 rounded-full bg-brand-200" />
+          </span>
+          <span className="h-3 w-8 rounded-full bg-brand-200" />
+        </>
+      )}
+      {form === "check" &&
+        [true, false].map((on) => (
+          <span key={String(on)} className="flex items-center gap-1.5">
+            <span className={cx("size-3 shrink-0 rounded-full ring-1 ring-brand-400", on && "bg-brand-400")} />
+            {line("flex-1")}
+          </span>
+        ))}
+      {form === "label" && (
+        <>
+          <span className="h-1.5 w-1/2 rounded-full bg-brand-400" />
+          {line("w-full")}
+          {line("w-2/3")}
+        </>
+      )}
+      {form === "date" && (
+        <>
+          {line("w-full")}
+          {line("w-2/3")}
+          <span className="text-[9px] font-semibold leading-none text-stone-400">12월 24일</span>
+        </>
+      )}
+    </span>
   );
 }

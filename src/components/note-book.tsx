@@ -11,7 +11,7 @@ import { NoteList } from "@/components/note-list";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, Card, cx, inputClass } from "@/components/ui";
 import { useBottomBar } from "@/lib/bottom-bar";
-import { NOTE_BATCH_MAX, NOTE_MAX, isNoteKind, placeholderFor, splitNote, splitsByLine, type KindItem, type NoteKind, type PartnerNote } from "@/lib/notes";
+import { NOTE_BATCH_MAX, NOTE_MAX, isNoteKind, placeholderFor, defaultForm, splitNote, type KindItem, type NoteForm, type NoteKind, type PartnerNote } from "@/lib/notes";
 
 type Props = {
   notes: PartnerNote[];
@@ -34,8 +34,8 @@ function applyOrder(notes: PartnerNote[], ids: string[]) {
 }
 
 /** 보낸 글이 이미 노트에 다 담겨 있는지 */
-const allSaved = (notes: PartnerNote[], kind: NoteKind, content: string) => {
-  const pieces = splitNote(kind, content);
+const allSaved = (notes: PartnerNote[], kind: NoteKind, form: NoteForm, content: string) => {
+  const pieces = splitNote(form, content);
   return pieces.length > 0 && pieces.every((p) => notes.some((n) => n.kind === kind && n.content === p));
 };
 
@@ -56,21 +56,24 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
   const box = useRef<HTMLTextAreaElement>(null);
   useBottomBar(true);
 
+  const formOf = (k: NoteKind) => kinds.find((x) => x.key === k)?.form ?? defaultForm(k);
+  const form = formOf(kind);
+
   // 쓰다 만 글은 이 기기에만 보관해요 (로그아웃하면 지워져요)
   const draftKey = `note-draft:${userId}`;
   const ready = useRef(false);
   // 담기를 누른 뒤 결과를 못 본 글. 노트에 담긴 게 보이면 입력칸에서 지워요 (두 번 담지 않게).
-  const unsure = useRef<{ kind: NoteKind; content: string } | null>(null);
+  const unsure = useRef<{ kind: NoteKind; form: NoteForm; content: string } | null>(null);
   useEffect(() => {
     try {
       const d = JSON.parse(localStorage.getItem(draftKey) ?? "null");
       if (d && isNoteKind(d.kind) && kinds.some((k) => k.key === d.kind) && typeof d.content === "string") {
         if (d.sending) {
-          if (allSaved(notes, d.kind, d.content)) {
+          if (allSaved(notes, d.kind, formOf(d.kind), d.content)) {
             localStorage.removeItem(draftKey);
             return;
           }
-          unsure.current = { kind: d.kind, content: d.content };
+          unsure.current = { kind: d.kind, form: formOf(d.kind), content: d.content };
         }
         /* eslint-disable react-hooks/set-state-in-effect -- 한 번만 복원 */
         setKind(d.kind);
@@ -94,12 +97,12 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
   }, [draftKey, kind, label, content]);
   useEffect(() => {
     const u = unsure.current;
-    if (!u || !allSaved(notes, u.kind, u.content)) return;
+    if (!u || !allSaved(notes, u.kind, u.form, u.content)) return;
     unsure.current = null;
     setContent((c) => (c === u.content ? "" : c));
   }, [notes]);
 
-  const pieces = splitNote(kind, content).length;
+  const pieces = splitNote(form, content).length;
   const tooMany = pieces > NOTE_BATCH_MAX;
 
   /** 적는 창을 열어요. 쓰던 글이 있으면 분류만 바꾸고 글은 그대로 둬요. */
@@ -136,7 +139,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
     keep(true);
     start(async () => {
       try {
-        const res = await addNotes({ kind, label, content });
+        const res = await addNotes({ kind, label: form === "label" ? label : "", content, pill: form === "pill" });
         if (!res.ok) throw new Error();
         try {
           localStorage.removeItem(draftKey);
@@ -222,12 +225,12 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
       {!q && notes.length > 0 && <p className="-mt-2 px-2 text-xs text-stone-400">누르면 수정하거나 맨 위에 고정하고, 꾹 눌러 끌면 순서를 바꿔요</p>}
       {q && shown.length === 0 && <p className="py-6 text-center text-sm text-stone-400">찾는 내용이 없어요</p>}
 
-      {(q ? kinds : visible).map(({ key: k, label: name, emoji }) => {
+      {(q ? kinds : visible).map(({ key: k, label: name, emoji, form: shape }) => {
         const all = shown.filter((n) => n.kind === k);
         if (q && all.length === 0) return null;
-        // 해준 건 아래로
-        const list = k === "idea" ? [...all.filter((n) => !n.done_at), ...all.filter((n) => n.done_at)] : all;
-        const limit = splitsByLine(k) ? 20 : PREVIEW;
+        // 체크한 건 아래로
+        const list = shape === "check" ? [...all.filter((n) => !n.done_at), ...all.filter((n) => n.done_at)] : all;
+        const limit = shape === "pill" ? 20 : PREVIEW;
         const open = !!q || expanded.has(k);
         const visible = open ? list : list.slice(0, limit);
         return (
@@ -246,7 +249,15 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
               </button>
             </div>
             {list.length > 0 && (
-              <NoteList kind={k} notes={visible} sortable={!q} onOpen={setEditing} onLift={() => setExpanded((e) => new Set(e).add(k))} onMove={(moved) => move(k, moved, list)} />
+              <NoteList
+                kind={k}
+                form={shape}
+                notes={visible}
+                sortable={!q}
+                onOpen={setEditing}
+                onLift={() => setExpanded((e) => new Set(e).add(k))}
+                onMove={(moved) => move(k, moved, list)}
+              />
             )}
             {moveFailed === k && (
               <p role="alert" className="mt-2 text-xs font-semibold text-danger-600">
@@ -296,7 +307,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
               box.current?.focus({ preventScroll: true });
             }}
           />
-          {kind === "info" && <LabelPicker value={label} onChange={setLabel} />}
+          {form === "label" && <LabelPicker value={label} onChange={setLabel} />}
           <textarea
             ref={box}
             value={content}
@@ -315,7 +326,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
               {tooMany ? `한 번에 ${NOTE_BATCH_MAX}개까지 담을 수 있어요` : (error ?? "나만 볼 수 있고 알림도 가지 않아요")}
             </p>
             <Button size="sm" disabled={pending || pieces === 0 || tooMany} onClick={add}>
-              <Plus className="size-4" /> {pending ? "담는 중…" : splitsByLine(kind) && pieces > 1 ? `${pieces}개 담기` : "담기"}
+              <Plus className="size-4" /> {pending ? "담는 중…" : pieces > 1 ? `${pieces}개 담기` : "담기"}
             </Button>
           </div>
         </NoteSheet>

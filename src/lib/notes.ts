@@ -22,8 +22,31 @@ export function isNoteKind(k: unknown): k is NoteKind {
   return typeof k === "string" && (isBuiltinKind(k) || /^c_[a-z0-9]{8,20}$/.test(k));
 }
 
+/** 분류의 형식: 노트가 어떤 모양으로 보이고 적히는지. 바꿔도 이미 적은 노트의 내용은 그대로예요. */
+export const NOTE_FORMS = {
+  text: { label: "그냥 글", desc: "자유롭게 적는 글" },
+  pill: { label: "짧은 단어", desc: "한 줄에 하나씩, 작은 조각으로 모아요" },
+  check: { label: "체크 목록", desc: "다 한 건 눌러서 체크해요" },
+  label: { label: "제목 붙은 글", desc: "생일, 사이즈처럼 제목을 달아요" },
+  date: { label: "날짜 붙은 글", desc: "적은 날짜가 같이 보여요" },
+} as const;
+
+export type NoteForm = keyof typeof NOTE_FORMS;
+export const NOTE_FORM_KEYS = Object.keys(NOTE_FORMS) as NoteForm[];
+
+function isNoteForm(f: unknown): f is NoteForm {
+  return typeof f === "string" && Object.hasOwn(NOTE_FORMS, f);
+}
+
+const BUILTIN_FORMS: Record<BuiltinKind, NoteForm> = { like: "pill", dislike: "pill", info: "label", moment: "date", idea: "check", promise: "text", letter: "text" };
+
+/** 형식을 고른 적이 없을 때의 형식 */
+export function defaultForm(kind: NoteKind): NoteForm {
+  return isBuiltinKind(kind) ? BUILTIN_FORMS[kind] : "text";
+}
+
 /** 화면에 보이는 분류 하나 */
-export type KindItem = { key: NoteKind; label: string; emoji: string; hidden: boolean };
+export type KindItem = { key: NoteKind; label: string; emoji: string; hidden: boolean; form: NoteForm };
 
 export const KIND_LABEL_MAX = 12;
 export const KINDS_MAX = 30;
@@ -36,7 +59,7 @@ export function cleanKinds(raw: unknown): KindItem[] {
   const out: KindItem[] = [];
   for (const r of raw.slice(0, KINDS_MAX)) {
     if (!r || typeof r !== "object") continue;
-    const { key, label, emoji, hidden } = r as Record<string, unknown>;
+    const { key, label, emoji, hidden, form } = r as Record<string, unknown>;
     if (!isNoteKind(key) || seen.has(key)) continue;
     const name = typeof label === "string" ? label.trim().slice(0, KIND_LABEL_MAX) : "";
     const base = isBuiltinKind(key) ? NOTE_KINDS[key] : null;
@@ -47,6 +70,7 @@ export function cleanKinds(raw: unknown): KindItem[] {
       label: name || base!.label,
       emoji: KIND_EMOJIS.find((e) => e === emoji) ?? base?.emoji ?? "⭐",
       hidden: hidden === true,
+      form: isNoteForm(form) ? form : defaultForm(key),
     });
   }
   return out;
@@ -59,15 +83,15 @@ export function cleanKinds(raw: unknown): KindItem[] {
 export function mergeKinds(saved: unknown, used: NoteKind[]): KindItem[] {
   const kinds = cleanKinds(saved);
   const has = new Set(kinds.map((k) => k.key));
-  for (const key of BUILTIN_KEYS) if (!has.has(key)) kinds.push({ key, label: NOTE_KINDS[key].label, emoji: NOTE_KINDS[key].emoji, hidden: false });
-  for (const key of new Set(used)) if (!has.has(key) && !isBuiltinKind(key)) kinds.push({ key, label: "이름 없는 분류", emoji: "⭐", hidden: false });
+  for (const key of BUILTIN_KEYS) if (!has.has(key)) kinds.push({ key, label: NOTE_KINDS[key].label, emoji: NOTE_KINDS[key].emoji, hidden: false, form: defaultForm(key) });
+  for (const key of new Set(used)) if (!has.has(key) && !isBuiltinKind(key)) kinds.push({ key, label: "이름 없는 분류", emoji: "⭐", hidden: false, form: defaultForm(key) });
   return kinds;
 }
 
-/** 적는 칸의 예시. 이름을 바꾼 분류에는 기본 예시가 안 맞을 수 있어서 이름으로 안내해요. */
+/** 적는 칸의 예시. 이름이나 형식을 바꾼 분류에는 기본 예시가 안 맞을 수 있어서 이름으로 안내해요. */
 export function placeholderFor(kind: KindItem) {
-  if (isBuiltinKind(kind.key) && kind.label === NOTE_KINDS[kind.key].label) return NOTE_KINDS[kind.key].placeholder;
-  return splitsByLine(kind.key) ? `${kind.label}\n한 줄에 하나씩 적으면 따로 담겨요` : `${kind.label}에 담을 이야기`;
+  if (isBuiltinKind(kind.key) && kind.label === NOTE_KINDS[kind.key].label && kind.form === defaultForm(kind.key)) return NOTE_KINDS[kind.key].placeholder;
+  return kind.form === "pill" ? `${kind.label}\n한 줄에 하나씩 적으면 따로 담겨요` : `${kind.label}에 담을 이야기`;
 }
 
 /** 위시·일기로 옮길 수 있는 분류 (직접 만든 분류는 둘 다) */
@@ -90,19 +114,14 @@ export const NOTE_LABEL_MAX = 20;
 /** 한 번에 담을 수 있는 개수 */
 export const NOTE_BATCH_MAX = 50;
 
-/** "알아둘 것"에서 바로 고르는 이름 */
+/** "제목 붙은 글"에서 바로 고르는 제목 */
 export const INFO_LABELS = ["생일", "사이즈", "MBTI", "알레르기", "일정", "건강"] as const;
 
-/** 짧은 말은 한 줄에 하나씩 따로 담아요 */
-export function splitsByLine(kind: NoteKind) {
-  return kind === "like" || kind === "dislike";
-}
-
-/** 적은 글을 담을 조각으로 나눠요. 붙여넣은 목록의 "- ", "1. " 같은 앞머리는 떼요. */
-export function splitNote(kind: NoteKind, raw: string): string[] {
+/** 적은 글을 담을 조각으로 나눠요. "짧은 단어"만 한 줄에 하나씩 나누고, 나머지는 통째로 담아요. 붙여넣은 목록의 "- ", "1. " 같은 앞머리는 떼요. */
+export function splitNote(form: NoteForm, raw: string): string[] {
   const all = raw.trim().slice(0, NOTE_MAX);
   if (!all) return [];
-  if (!splitsByLine(kind)) return [all];
+  if (form !== "pill") return [all];
   const lines = all
     .split(/\r?\n/)
     .map((l) => l.replace(/^\s*(?:[-*•·]\s+|\d{1,2}[.)]\s+)/, "").trim())
