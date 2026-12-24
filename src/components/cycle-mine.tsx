@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ChevronRight, Trash2 } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { agreeCycle, clearCycle, deletePeriod, savePeriod, saveCycleSettings, type CycleResult } from "@/app/cycle-actions";
 import { CycleCalendar, OvulationNote } from "@/components/cycle-calendar";
 import { ConsentRows } from "@/components/consent-check";
 import { CYCLE_CONSENT } from "@/lib/consent";
 import { CycleLogForm } from "@/components/cycle-log";
 import { periodError } from "@/components/cycle-start";
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, Card, cx, inputClass } from "@/components/ui";
 import { addDays, buildCycle, daysBetween, headline, monthDay, type CycleLog, type CycleSettings, type Period } from "@/lib/cycle";
@@ -136,10 +137,10 @@ function AskConsent() {
   return (
     <Card>
       <h2 className="text-[15px] font-bold text-stone-800">월경 기록을 계속 저장해도 될까요?</h2>
-      <p className="mb-3 mt-0.5 break-keep text-xs leading-5 text-stone-500">건강 정보라서 한 번 따로 여쭤봐요. 원하지 않으면 맨 아래 ‘내 기록 모두 지우기’로 지울 수 있어요.</p>
+      <p className="mb-3 mt-0.5 break-keep text-xs leading-5 text-stone-500">건강 정보라서 한 번 따로 여쭤봐요. 원하지 않으면 맨 아래 ‘내 기록 모두 삭제’로 지울 수 있어요.</p>
       <ConsentRows text={CYCLE_CONSENT} className="mb-3" />
       {error && (
-        <p role="alert" className="mb-2 px-1 text-xs font-semibold text-brand-600">
+        <p role="alert" className="mb-2 px-1 text-xs font-semibold text-danger-600">
           저장하지 못했어요. 다시 눌러 주세요.
         </p>
       )}
@@ -164,7 +165,6 @@ function AskConsent() {
 function PeriodSheet({ period, start: s0, end: e0, today, onClose }: { period: Saved | null; start: string; end: string; today: string; onClose: () => void }) {
   const [start, setStart] = useState(s0);
   const [end, setEnd] = useState(e0);
-  const [armed, setArmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, run] = useTransition();
   const go = (job: () => Promise<CycleResult>) =>
@@ -185,7 +185,7 @@ function PeriodSheet({ period, start: s0, end: e0, today, onClose }: { period: S
         <input type="date" min={start || undefined} max={today} value={end} onChange={(e) => setEnd(e.target.value)} className={inputClass} />
       </label>
       {error && (
-        <p role="alert" className="px-1 text-xs font-semibold text-brand-600">
+        <p role="alert" className="px-1 text-xs font-semibold text-danger-600">
           {error}
         </p>
       )}
@@ -193,14 +193,14 @@ function PeriodSheet({ period, start: s0, end: e0, today, onClose }: { period: S
         {pending ? "저장하는 중…" : "저장하기"}
       </Button>
       {period && (
-        <button
-          type="button"
+        <ConfirmDelete
+          label="이 기록 삭제"
+          title="이 월경 기록을 삭제할까요?"
+          desc="다음 예정일도 이 기록 없이 다시 계산돼요. 되돌릴 수 없어요."
           disabled={pending}
-          onClick={() => (armed ? go(() => deletePeriod(period.id)) : setArmed(true))}
-          className={cx("inline-flex items-center justify-center gap-1.5 py-2 text-sm font-semibold", armed ? "text-brand-600" : "text-stone-500")}
-        >
-          <Trash2 className="size-4" /> {armed ? "한 번 더 누르면 지워요" : "이 기록 지우기"}
-        </button>
+          onConfirm={() => go(() => deletePeriod(period.id))}
+          className="self-center"
+        />
       )}
     </NoteSheet>
   );
@@ -209,7 +209,6 @@ function PeriodSheet({ period, start: s0, end: e0, today, onClose }: { period: S
 function Sharing({ settings, partnerName }: { settings: CycleSettings; partnerName: string }) {
   const [busy, run] = useTransition();
   const [error, setError] = useState(false);
-  const [armed, setArmed] = useState(false);
   // 누르자마자 바뀌어 보이고, 저장에 실패하면 되돌려요
   const [local, setLocal] = useState<Partial<CycleSettings>>({});
   const now = { ...settings, ...local };
@@ -248,25 +247,25 @@ function Sharing({ settings, partnerName }: { settings: CycleSettings; partnerNa
         </ul>
       </div>
       {error && (
-        <p role="alert" className="px-1 text-xs font-semibold text-brand-600">
+        <p role="alert" className="px-1 text-xs font-semibold text-danger-600">
           바꾸지 못했어요. 다시 눌러 주세요.
         </p>
       )}
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => {
-          if (!armed) return setArmed(true);
-          run(async () => {
-            const r = await clearCycle().catch(() => FAIL);
-            if (!r.ok) setError(true);
-            setArmed(false);
-          });
-        }}
-        className={cx("mt-2 w-full py-2 text-center text-xs font-semibold", armed ? "text-brand-600" : "text-stone-500")}
-      >
-        {armed ? "한 번 더 누르면 모든 기록과 저장 동의가 지워지고 되돌릴 수 없어요" : "내 기록 모두 지우기"}
-      </button>
+      <div className="mt-3 flex justify-center">
+        <ConfirmDelete
+          label="내 기록 모두 삭제"
+          title="월경 기록을 모두 삭제할까요?"
+          desc="지금까지 적은 날짜와 몸 상태, 저장 동의가 모두 지워지고 되돌릴 수 없어요."
+          confirmLabel="모두 삭제"
+          disabled={busy}
+          onConfirm={() =>
+            run(async () => {
+              const r = await clearCycle().catch(() => FAIL);
+              if (!r.ok) setError(true);
+            })
+          }
+        />
+      </div>
     </Card>
   );
 }

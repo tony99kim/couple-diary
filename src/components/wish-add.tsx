@@ -229,7 +229,7 @@ export function WishAdd({ kind, initial, defaultOpen = false, onAdded }: Props) 
               </div>
             )}
             <input name="memo" maxLength={500} placeholder="메모 (선택)" className={inputClass} />
-            {error && <p className="px-1 text-sm text-brand-600">{error}</p>}
+            {error && <p className="px-1 text-sm text-danger-600">{error}</p>}
             <SubmitButton size="lg" className="mt-1" pendingText="추가하는 중…">
               {emoji} 추가
             </SubmitButton>

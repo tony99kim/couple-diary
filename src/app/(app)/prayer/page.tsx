@@ -96,7 +96,7 @@ function Bubble({ from, text, mine, children }: { from: string; text?: string; m
     <div className={cx("flex items-start gap-2 rounded-2xl px-4 py-3", mine ? "bg-stone-50" : "bg-amber-50/70")}>
       <div className="min-w-0 flex-1">
         <p className={cx("text-[11px] font-semibold", mine ? "text-stone-400" : "text-amber-600")}>{from}</p>
-        <p className={cx("mt-0.5 text-[15px] leading-6", text ? "text-stone-800" : "text-stone-300")}>{text ?? "이 날은 기도가 없어요"}</p>
+        <p className={cx("mt-0.5 text-[15px] leading-6", text ? "text-stone-800" : "text-stone-400")}>{text ?? "이 날은 기도가 없어요"}</p>
       </div>
       {children}
     </div>

@@ -2,8 +2,9 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BookHeart, MapPinned, Pin, Trash2 } from "lucide-react";
+import { BookHeart, MapPinned, Pin } from "lucide-react";
 import { deleteNote, markNote, moveNoteToDiary, updateNote } from "@/app/actions";
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { KindChips, LabelPicker } from "@/components/note-fields";
 import { MoveToWish } from "@/components/note-move";
 import { NoteSheet } from "@/components/note-sheet";
@@ -36,7 +37,7 @@ export function NoteEditor({ note, kinds, userId, partnerName, onClose }: Props)
   const [content, setContent] = useState(first.content);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [armed, setArmed] = useState<"delete" | "close" | "diary" | null>(null);
+  const [armed, setArmed] = useState<"close" | "diary" | null>(null);
   const [toWish, setToWish] = useState(false);
 
   const changed = kind !== note.kind || content !== note.content || (kind === "info" && label !== (note.label ?? ""));
@@ -89,7 +90,7 @@ export function NoteEditor({ note, kinds, userId, partnerName, onClose }: Props)
       <NoteSheet title="위시로 옮기기" onClose={close} closeOnBackdrop={false}>
         <MoveToWish note={note} partnerName={partnerName} pending={pending} run={(work) => run(work, "위시로 옮겼어요")} onBack={() => (setError(null), setToWish(false))} />
         {error && (
-          <p role="alert" className="text-sm font-semibold text-brand-600">
+          <p role="alert" className="text-sm font-semibold text-danger-600">
             {error}
           </p>
         )}
@@ -119,7 +120,7 @@ export function NoteEditor({ note, kinds, userId, partnerName, onClose }: Props)
         </button>
       }
     >
-      {armed === "close" && <p className="text-xs font-semibold text-brand-600">고친 내용이 저장되지 않았어요. 버리려면 X를 한 번 더 눌러 주세요.</p>}
+      {armed === "close" && <p className="text-xs font-semibold text-danger-600">고친 내용이 저장되지 않았어요. 버리려면 X를 한 번 더 눌러 주세요.</p>}
       <KindChips kinds={kinds} value={kind} onChange={setKind} />
       {kind === "info" && <LabelPicker value={label} onChange={setLabel} />}
       <textarea
@@ -131,7 +132,7 @@ export function NoteEditor({ note, kinds, userId, partnerName, onClose }: Props)
         className={cx(inputClass, "field-sizing-content max-h-[45dvh] shrink-0 resize-none leading-6")}
       />
       {error && (
-        <p role="alert" className="text-sm font-semibold text-brand-600">
+        <p role="alert" className="text-sm font-semibold text-danger-600">
           {error}
         </p>
       )}
@@ -158,15 +159,7 @@ export function NoteEditor({ note, kinds, userId, partnerName, onClose }: Props)
         </div>
       )}
       <div className="flex items-center justify-between gap-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={pending}
-          className={cx(armed === "delete" && "!text-brand-600")}
-          onClick={() => (armed === "delete" ? run(() => deleteNote(note.id)) : setArmed("delete"))}
-        >
-          <Trash2 className="size-4" /> {armed === "delete" ? "정말 삭제?" : "삭제"}
-        </Button>
+        <ConfirmDelete disabled={pending} title="이 노트를 삭제할까요?" desc="지운 노트는 되돌릴 수 없어요." onConfirm={() => run(() => deleteNote(note.id))} />
         <Button size="sm" disabled={pending || !changed || !content.trim()} onClick={() => run(() => updateNote(note.id, note.updated_at, { kind, label, content }))}>
           {pending ? "저장 중…" : "저장"}
         </Button>

@@ -69,7 +69,7 @@ export function AnswerBox({
         placeholder="내 답을 적어 주세요"
         className={cx(inputClass, "resize-none")}
       />
-      {error && <p role="alert" className="px-1 text-xs font-semibold text-brand-500">저장하지 못했어요. 쓰던 답은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.</p>}
+      {error && <p role="alert" className="px-1 text-xs font-semibold text-danger-600">저장하지 못했어요. 쓰던 답은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.</p>}
       <div className="flex justify-end gap-2">
         {editing && (
           <button type="button" onClick={() => setEditing(false)} className="rounded-full px-4 text-sm font-semibold text-stone-400">

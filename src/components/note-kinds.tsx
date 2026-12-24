@@ -116,7 +116,7 @@ export function NoteKinds({ kinds, base, counts, onClose }: Props) {
         </Button>
       )}
       <div className="sticky -bottom-5 -mx-5 -mb-5 flex items-center justify-between gap-3 bg-white px-5 pb-5 pt-2">
-        <p role="alert" className="min-w-0 text-xs font-semibold leading-5 text-brand-600">
+        <p role="alert" className="min-w-0 text-xs font-semibold leading-5 text-danger-600">
           {armed ? "저장하지 않았어요. 버리려면 X를 한 번 더 눌러 주세요." : error}
         </p>
         <Button size="sm" disabled={pending || !changed} onClick={save}>

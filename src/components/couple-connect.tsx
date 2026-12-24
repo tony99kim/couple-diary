@@ -109,7 +109,7 @@ export function EnterCode({ initial, failed }: { initial: string; failed?: strin
           {pending ? "잇는 중…" : "연결"}
         </Button>
       </div>
-      {error && <p role="alert" className="break-keep px-1 text-sm text-brand-600">{error}</p>}
+      {error && <p role="alert" className="break-keep px-1 text-sm text-danger-600">{error}</p>}
     </form>
   );
 }
@@ -121,7 +121,7 @@ export function LeaveCouple({ partnerName }: { partnerName: string }) {
   const [pending, start] = useTransition();
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="self-center px-4 py-2 text-xs text-stone-400 underline underline-offset-4">
+      <button type="button" onClick={() => setOpen(true)} className="self-center px-4 py-2 text-xs text-danger-600 underline underline-offset-4">
         연결 끊기
       </button>
     );
@@ -135,14 +135,14 @@ export function LeaveCouple({ partnerName }: { partnerName: string }) {
         <li>나만 보기 일기, 노트, 월경 달력은 그대로 남아요.</li>
         <li>상대의 화면에서도 바로 연결이 풀려요. 따로 알림은 가지 않아요.</li>
       </ul>
-      {error && <p role="alert" className="text-sm text-brand-600">끊지 못했어요. 잠시 뒤 다시 해 주세요.</p>}
+      {error && <p role="alert" className="text-sm text-danger-600">끊지 못했어요. 잠시 뒤 다시 해 주세요.</p>}
       <div className="flex gap-2">
-        <Button variant="soft" className="flex-1" disabled={pending} onClick={() => setOpen(false)}>
+        <Button variant="neutral" className="flex-1" disabled={pending} onClick={() => setOpen(false)}>
           그대로 두기
         </Button>
         <Button
-          variant="ghost"
-          className="flex-1 bg-stone-100"
+          variant="danger"
+          className="flex-1"
           disabled={pending}
           onClick={() =>
             start(async () => {

@@ -24,7 +24,7 @@ function Submit({ pending, children }: { pending: boolean; children: string }) {
   );
 }
 
-const ErrorText = ({ text }: { text?: string }) => (text ? <p role="alert" className="break-keep text-sm text-brand-600">{text}</p> : null);
+const ErrorText = ({ text }: { text?: string }) => (text ? <p role="alert" className="break-keep text-sm text-danger-600">{text}</p> : null);
 
 const TokenField = () => (
   <input name="token" required inputMode="numeric" autoComplete="one-time-code" maxLength={10} placeholder="메일로 온 번호" className={field} />

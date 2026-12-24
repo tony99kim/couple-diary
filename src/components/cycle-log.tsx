@@ -84,7 +84,7 @@ export function CycleLogForm({ day, log, partnerName, onSaved }: { day: string; 
         <textarea value={v.memo} onChange={(e) => setV({ ...v, memo: e.target.value })} maxLength={MEMO_MAX} rows={2} placeholder="예: 약 먹고 괜찮아짐" className={cx(inputClass, "resize-none")} />
       </label>
       {error && (
-        <p role="alert" className="px-1 text-xs font-semibold text-brand-600">
+        <p role="alert" className="px-1 text-xs font-semibold text-danger-600">
           {error}
         </p>
       )}

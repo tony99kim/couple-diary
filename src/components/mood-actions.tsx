@@ -154,7 +154,7 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
         </span>
       </button>
 
-      {error && <p className="px-1 text-xs font-semibold text-brand-500">{error}</p>}
+      {error && <p className="px-1 text-xs font-semibold text-danger-600">{error}</p>}
     </section>
   );
 }

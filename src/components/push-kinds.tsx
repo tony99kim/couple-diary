@@ -78,7 +78,7 @@ export function PushKinds({ off: initial }: { off: string[] }) {
         })}
       </ul>
       {error && (
-        <p role="alert" className="mt-1 px-1 text-xs font-semibold text-brand-600">
+        <p role="alert" className="mt-1 px-1 text-xs font-semibold text-danger-600">
           바꾸지 못했어요. 다시 눌러 주세요.
         </p>
       )}

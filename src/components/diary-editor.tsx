@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Check, CloudUpload, Lock, Users } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
 import { discardDraft, publishDiary, saveDraft } from "@/app/actions";
+import { useBottomBar } from "@/lib/bottom-bar";
 import { setLeaveGuard } from "@/lib/leave-guard";
 import { Button, cx } from "@/components/ui";
 import { PhotoPicker } from "@/components/photo-picker";
@@ -174,6 +175,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
   const [leaving, setLeaving] = useState<null | (() => void)>(null);
   const [leaveBusy, setLeaveBusy] = useState(false);
   const leavingRef = useRef(false);
+  useBottomBar(true);
   useEffect(() => {
     return setLeaveGuard((proceed) => {
       if (leavingRef.current) return false;
@@ -321,7 +323,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
           저장이 안 됐던 내용을 이 기기에서 찾아서 불러왔어요.
         </p>
       )}
-      {error && <p className="px-2 text-sm text-brand-600">{error}</p>}
+      {error && <p className="px-2 text-sm text-danger-600">{error}</p>}
 
       {leaving && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] md:items-center" onClick={() => !leaveBusy && setLeaving(null)}>
@@ -337,12 +339,12 @@ export function DiaryEditor({ partnerName, initial }: Props) {
                   <Button type="button" size="lg" disabled={leaveBusy || uploading} onClick={() => leaveWith("save")}>
                     {leaveBusy ? "저장 중…" : uploading ? "사진 올리는 중…" : "임시저장하고 나가기"}
                   </Button>
-                  <Button type="button" size="lg" variant="ghost" disabled={leaveBusy} onClick={() => leaveWith("discard")} className="text-stone-400">
+                  <Button type="button" size="lg" variant="ghost" disabled={leaveBusy} onClick={() => leaveWith("discard")} className="!text-danger-600">
                     저장 안 하고 지우기
                   </Button>
                 </>
               ) : (
-                <Button type="button" size="lg" variant="soft" disabled={leaveBusy} onClick={() => leaveWith("drop")}>
+                <Button type="button" size="lg" variant="danger" disabled={leaveBusy} onClick={() => leaveWith("drop")}>
                   고친 내용 버리고 나가기
                 </Button>
               )}
@@ -371,7 +373,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
               "자동으로 임시저장돼요"
             )
           ) : (
-            "수정 중"
+            "고치는 중"
           )}
         </span>
         {isDraftMode && (
@@ -380,7 +382,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
           </Button>
         )}
         <Button type="button" size="sm" onClick={publish} disabled={publishing || uploading || !content.trim()}>
-          {publishing ? "올리는 중…" : uploading ? "사진 올리는 중…" : isDraftMode ? "올리기" : "수정 완료"}
+          {publishing ? "올리는 중…" : uploading ? "사진 올리는 중…" : isDraftMode ? "올리기" : "저장"}
         </Button>
       </div>
     </div>

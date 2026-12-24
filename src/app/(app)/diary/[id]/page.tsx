@@ -85,11 +85,11 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
           {mine && (
             <>
             <Link href={`/diary/${id}?edit=1`} className="rounded-full bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-600">
-              수정
+              고치기
             </Link>
             <form action={deleteDiary}>
               <input type="hidden" name="id" value={id} />
-              <ConfirmDelete className="rounded-full px-4 py-2 text-sm font-semibold text-stone-400" confirmLabel="정말 지울까요?" />
+              <ConfirmDelete title="이 일기를 삭제할까요?" desc={`${diary.is_private ? "사진도" : "사진과 댓글도"} 함께 지워지고 되돌릴 수 없어요.`} />
             </form>
             </>
           )}

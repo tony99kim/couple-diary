@@ -69,7 +69,7 @@ export function PlanGuide({ people, days, startOn, onPaste, className }: Props) 
               {prompt}
             </pre>
             {error && (
-              <p role="alert" className="text-sm font-semibold text-brand-600">
+              <p role="alert" className="text-sm font-semibold text-danger-600">
                 {error}
               </p>
             )}

@@ -1,6 +1,7 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { leaveOrAsk } from "@/lib/leave-guard";
 
@@ -14,13 +15,38 @@ function parentOf(pathname: string): { href: string; label: string } {
 
 export function BackBar() {
   const pathname = usePathname();
+  const query = useSearchParams().toString();
   const router = useRouter();
+  const url = query ? `${pathname}?${query}` : pathname;
+  // 바로 전에 보던 화면. 목록에서 들어왔으면 그 탭, 그 달, 보던 자리로 그대로 돌아가요.
+  const now = useRef(url);
+  const before = useRef<string | null>(null);
+  const popped = useRef(false);
+  useEffect(() => {
+    const onPop = () => {
+      popped.current = true;
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  useEffect(() => {
+    if (now.current === url) return;
+    // 휴대폰 뒤로가기로 왔으면 바로 앞 기록이 목록이 아닐 수 있어서 기억하지 않아요
+    before.current = popped.current ? null : now.current;
+    popped.current = false;
+    now.current = url;
+  }, [url]);
+
   if (pathname === "/") return null;
   const { href, label } = parentOf(pathname);
+  const goBack = () => {
+    if (before.current?.split("?")[0] === href.split("?")[0]) router.back();
+    else router.push(href);
+  };
   return (
     <button
       type="button"
-      onClick={() => leaveOrAsk(() => router.push(href))}
+      onClick={() => leaveOrAsk(goBack)}
       className="-mb-2 flex w-fit items-center gap-1 rounded-full bg-white/80 py-1.5 pl-2 pr-3.5 text-sm font-semibold text-stone-500 shadow-soft ring-1 ring-brand-100 backdrop-blur transition active:scale-[0.97]"
     >
       <ChevronLeft className="size-5" /> {label}

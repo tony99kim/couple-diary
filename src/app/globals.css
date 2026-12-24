@@ -50,6 +50,11 @@ html[data-theme="dark"] {
     --color-mint-700: #a5e0d5;
     --color-onmint: #12211f;
     --color-emerald-500: #4ade80;
+    /* 삭제와 오류의 빨강: 500은 흰 글자가 올라가는 버튼, 600은 글자 */
+    --color-danger-50: #3d1d1b;
+    --color-danger-100: #5a2825;
+    --color-danger-500: #c8322b;
+    --color-danger-600: #ff8f85;
     --shadow-soft: 0 10px 30px -14px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.3);
   }
 
@@ -94,6 +99,11 @@ html[data-theme="dark"] {
     --color-mint-700: #a5e0d5;
     --color-onmint: #12211f;
     --color-emerald-500: #4ade80;
+    /* 삭제와 오류의 빨강: 500은 흰 글자가 올라가는 버튼, 600은 글자 */
+    --color-danger-50: #3d1d1b;
+    --color-danger-100: #5a2825;
+    --color-danger-500: #c8322b;
+    --color-danger-600: #ff8f85;
     --shadow-soft: 0 10px 30px -14px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.3);
   }
 }
@@ -112,6 +122,14 @@ html[data-theme="dark"] {
   --color-mint-600: #2f7f72;
   --color-mint-700: #25665b;
   --color-onmint: #ffffff;
+  /* 삭제와 오류의 빨강 (브랜드 분홍과 헷갈리지 않게): 500은 흰 글자가 올라가는 버튼, 600은 글자 */
+  --color-danger-50: #ffecea;
+  --color-danger-100: #ffd8d3;
+  --color-danger-500: #d92d20;
+  --color-danger-600: #c0261b;
+  /* 작은 글자와 안내 문구가 흰 카드 위에서 또렷하게 */
+  --color-stone-400: #7d756f;
+  --color-stone-500: #6b6460;
 }
 
 @theme inline {
@@ -158,11 +176,20 @@ body {
   word-break: keep-all;
 }
 
+/* 입력칸은 늘 16px (더 작으면 아이폰이 누를 때 화면을 확대해요). 버튼은 넣지 않아요: 버튼마다 정한 글자 크기와 굵기가 무시돼요. */
 input,
 textarea,
-button,
 select {
   font: inherit;
+}
+
+/* 맨 위로 버튼: 하단 메뉴 바로 위. 떠 있는 막대나 + 버튼이 있으면 그 위로 비켜요. */
+.scroll-top {
+  bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 4.75rem);
+  transition: bottom 0.2s;
+}
+html[data-bottom-bar] .scroll-top {
+  bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 9rem);
 }
 
 /* 보고 싶어 콕: 누를 때 살짝 통통 */

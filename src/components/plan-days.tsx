@@ -70,7 +70,7 @@ export function PlanDays({ items, days, startOn, wishes, people, me, onPick, com
   return (
     <>
       {notice && (
-        <p role="alert" className="px-1 text-sm font-semibold text-brand-600">
+        <p role="alert" className="px-1 text-sm font-semibold text-danger-600">
           {notice}
         </p>
       )}

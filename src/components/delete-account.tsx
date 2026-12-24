@@ -35,12 +35,12 @@ export function DeleteAccount() {
         className={inputClass}
       />
       <label className="flex items-center gap-2 px-1 text-sm text-stone-600">
-        <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} className="size-4 accent-brand-500" />
+        <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} className="size-4 accent-danger-500" />
         모두 지워지고 되돌릴 수 없다는 걸 확인했어요
       </label>
-      {error && <p role="alert" className="px-1 text-sm text-brand-600">{error}</p>}
-      <Button type="submit" size="lg" variant="soft" disabled={pending || !sure || !password}>
-        {pending ? "지우는 중…" : "내 계정과 기록 지우기"}
+      {error && <p role="alert" className="px-1 text-sm text-danger-600">{error}</p>}
+      <Button type="submit" size="lg" variant="danger" disabled={pending || !sure || !password}>
+        {pending ? "지우는 중…" : "내 계정과 기록 모두 삭제"}
       </Button>
     </form>
   );

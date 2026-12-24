@@ -82,7 +82,7 @@ export function MoveToWish({ note, partnerName, pending, run, onBack }: Props) {
         className={cx(inputClass, "field-sizing-content max-h-[30dvh] shrink-0 resize-none leading-6")}
       />
       {over > 0 && (
-        <p className="text-xs font-semibold text-brand-600">
+        <p role="alert" className="text-xs font-semibold text-danger-600">
           위시 메모는 {MEMO_MAX}자까지예요. {over}자를 줄여 주세요.
         </p>
       )}
