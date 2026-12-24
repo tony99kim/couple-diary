@@ -139,7 +139,7 @@ export async function publishDiary(input: DraftInput) {
 
   let id = input.id ?? null;
   if (id) {
-    const { data: existing } = await supabase.from("diaries").select("is_draft, photos").eq("id", id).eq("author_id", user.id).maybeSingle();
+    const { data: existing } = await supabase.from("diaries").select("is_draft, is_private, photos").eq("id", id).eq("author_id", user.id).maybeSingle();
     if (!existing) id = null;
     else {
       const { error } = await supabase
@@ -149,6 +149,7 @@ export async function publishDiary(input: DraftInput) {
       if (error) throw new Error("일기를 저장하지 못했어요.");
       await cleanupRemovedPhotos(supabase, existing.photos, row.photos);
       if (!existing.is_draft) {
+        if (input.is_private && !existing.is_private) await clearDiaryNotices(user.id, id);
         revalidatePath("/", "layout");
         redirect(`/diary/${id}`);
       }
@@ -167,6 +168,12 @@ export async function publishDiary(input: DraftInput) {
   redirect(`/diary/${id}`);
 }
 
+/** 일기를 나만 보기로 바꾸거나 지우면, 상대 알림함에 남은 제목과 글 일부도 지워요. 보낸 사람은 지울 권한이 없어서 관리자 키로 해요. */
+async function clearDiaryNotices(from: string, id: string) {
+  const { error } = (await createAdminClient()?.from("notices").delete().eq("from_id", from).eq("url", `/diary/${id}`)) ?? {};
+  if (error) console.error("notices", error.message);
+}
+
 /** 일기 쓰다 나갈 때 "지우고 나가기"를 고르면 임시저장본을 지워요. 올린 일기는 건드리지 않아요. */
 export async function discardDraft(id: string) {
   const { user, supabase } = await getPeople();
@@ -177,7 +184,9 @@ export async function discardDraft(id: string) {
 
 export async function deleteDiary(formData: FormData) {
   const { user, supabase } = await getPeople();
-  const { data } = await supabase.from("diaries").delete().eq("id", text(formData, "id")).eq("author_id", user.id).select("photos");
+  const id = text(formData, "id");
+  const { data } = await supabase.from("diaries").delete().eq("id", id).eq("author_id", user.id).select("photos");
+  if (data?.length) await clearDiaryNotices(user.id, id);
   await removePhotos(supabase, (data ?? []).flatMap((d) => d.photos ?? []));
   revalidatePath("/", "layout");
   redirect("/diary");

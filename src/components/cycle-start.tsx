@@ -9,7 +9,7 @@ import { Button, Card, cx, inputClass } from "@/components/ui";
 
 const SHARES = (name: string) =>
   [
-    { key: "dates", title: "월경 날짜만 보여 주기", desc: `${name}에게 월경 기간과 다음 예정일이 보여요` },
+    { key: "dates", title: "월경 날짜만 보여 주기", desc: `${name}에게 월경 기간과 다음 예정일이 보이고, 예정일 전에 알림도 가요` },
     { key: "all", title: "배란 예상일과 몸 상태까지 보여 주기", desc: "가임기, 배란 예상일, 통증과 증상도 보여요" },
     { key: "none", title: "나만 보기", desc: `${name}에게는 이 달력을 쓰는 것도 보이지 않아요` },
   ] as const;
