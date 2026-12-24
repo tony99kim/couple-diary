@@ -8,6 +8,7 @@ import { ConfirmDelete } from "@/components/confirm-delete";
 import { Stars } from "@/components/stars";
 import { useBottomBar } from "@/lib/bottom-bar";
 import { WISH_KINDS, isWishKind } from "@/lib/wish";
+import { ScrollRow } from "@/components/scroll-row";
 import { cx, inputClass } from "@/components/ui";
 
 export type WishItem = {
@@ -170,7 +171,7 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
             </label>
           )}
           {areas.length > 0 && (
-            <div className="-mx-5 overflow-x-auto px-5 [scrollbar-width:none]">
+            <ScrollRow className="-mx-5" rowClassName="px-5">
               <div className="flex w-max gap-1.5">
                 {[null, ...areas].map((a) => (
                   <button
@@ -186,7 +187,7 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
                   </button>
                 ))}
               </div>
-            </div>
+            </ScrollRow>
           )}
         </div>
       )}

@@ -1,20 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { ScrollRow } from "@/components/scroll-row";
 import { cx } from "@/components/ui";
 
 /** 상단 세그먼트 탭 (링크 기반). 고른 탭이 옆으로 가려져 있으면 보이는 곳까지 밀어 줘요. */
 export function Segments({ items }: { items: { href: string; label: ReactNode; active: boolean }[] }) {
-  const row = useRef<HTMLDivElement>(null);
-  const active = items.find((it) => it.active)?.href;
-  useEffect(() => {
-    const box = row.current;
-    const tab = box?.querySelector<HTMLElement>("[aria-current]");
-    if (box && tab) box.scrollLeft = tab.offsetLeft - (box.clientWidth - tab.offsetWidth) / 2;
-  }, [active]);
   return (
-    <div ref={row} className="relative -mx-5 overflow-x-auto px-5 [scrollbar-width:none]">
+    <ScrollRow className="-mx-5" rowClassName="px-5" follow={items.find((it) => it.active)?.href}>
       <div className="flex w-max gap-2">
         {items.map((it) => (
           <Link
@@ -31,6 +25,6 @@ export function Segments({ items }: { items: { href: string; label: ReactNode; a
           </Link>
         ))}
       </div>
-    </div>
+    </ScrollRow>
   );
 }

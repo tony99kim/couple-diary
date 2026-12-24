@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PickTip, Rejoin, RowBody, RowLine, apartColumns, type Pick } from "@/components/plan-days";
+import { ScrollRow } from "@/components/scroll-row";
 import { Card, cx } from "@/components/ui";
 import { dayBlocks, dayLabel, overlapOf, type PlanGroup, type PlanItem } from "@/lib/plan";
 
@@ -58,7 +59,7 @@ function OptionView({ groups, pick }: { groups: PlanGroup[]; pick: Pick }) {
   const shown = groups.find((g) => g.option === option) ?? groups[0];
   return (
     <div>
-      <div className="mb-4 flex gap-1 overflow-x-auto rounded-full bg-brand-50 p-1 [scrollbar-width:none]">
+      <ScrollRow className="mb-4" rowClassName="flex gap-1 rounded-full bg-brand-50 p-1">
         {groups.map((g) => (
           <button
             key={g.option}
@@ -70,7 +71,7 @@ function OptionView({ groups, pick }: { groups: PlanGroup[]; pick: Pick }) {
             {g.option}안
           </button>
         ))}
-      </div>
+      </ScrollRow>
       <ViewRows items={shown.items} pick={pick} />
     </div>
   );
