@@ -20,7 +20,7 @@ function unseen(id: string) {
 /** 안드로이드에 설치한 앱으로 보고 있는지 */
 const inAndroidApp = () => /Android/i.test(navigator.userAgent) && window.matchMedia("(display-mode: standalone)").matches;
 
-/** 처음 쓸모 있을 때 한 줄로 알려 주고, 닫으면 이 기기에서 다시 안 나와요. 다시 볼 땐 "이 화면 사용법"에서 봐요. */
+/** 처음 쓸모 있을 때 한 줄로 알려 주고, 닫으면 이 기기에서 다시 안 나와요. 다시 볼 땐 "도움말"에서 봐요. */
 export function Tip({ id, androidApp, className, children }: { id: string; androidApp?: boolean; className?: string; children: ReactNode }) {
   const show = useSyncExternalStore(subscribe, () => unseen(id) && (!androidApp || inAndroidApp()), () => false);
   if (!show) return null;
