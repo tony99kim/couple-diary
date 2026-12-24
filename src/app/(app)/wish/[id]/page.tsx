@@ -27,20 +27,22 @@ export default function WishDetail(props: PageProps<"/wish/[id]">) {
 async function Detail({ params }: PageProps<"/wish/[id]">) {
   const { id } = await params;
   const { user, partner, supabase } = await getPeople();
-  const { data: w } = await supabase
-    .from("wishes")
-    .select("id, kind, author_id, title, url, memo, done, visited_on, review, photos, area, liked_at, price, rating, again, trip")
-    .eq("id", id)
-    .maybeSingle();
+  const [{ data: w }, { data: reservation }, { data: from }, { custom }] = await Promise.all([
+    supabase
+      .from("wishes")
+      .select("id, kind, author_id, title, url, memo, done, visited_on, review, photos, area, liked_at, price, rating, again, trip")
+      .eq("id", id)
+      .maybeSingle(),
+    // 상대의 선물을 내가 몰래 찜했는지 (선물이 아니면 줄이 없어요)
+    supabase.from("gift_reservations").select("wish_id").eq("wish_id", id).maybeSingle(),
+    // 이 곳에서 시작한 일정들
+    supabase.from("plans").select("id, title, start_on").eq("wish_id", id).order("created_at"),
+    getWishTabs(),
+  ]);
   if (!w) notFound();
-  const { data: reservation } =
-    w.kind === "gift" && w.author_id !== user.id
-      ? await supabase.from("gift_reservations").select("wish_id").eq("wish_id", w.id).maybeSingle()
-      : { data: null };
-  // 이 곳에서 시작한 일정들
-  const { data: plans } = w.kind === "place" ? await supabase.from("plans").select("id, title, start_on").eq("wish_id", w.id).order("created_at") : { data: null };
+  const plans = w.kind === "place" ? from : null;
   const mine = w.author_id === user.id;
-  const meta = wishMeta(w.kind, (await getWishTabs()).custom);
+  const meta = wishMeta(w.kind, custom);
   const noun = meta?.noun ?? "항목";
   const by = partner ? `${mine ? "내가" : josa(displayName(partner), "이/가")} 추가했어요` : null;
 

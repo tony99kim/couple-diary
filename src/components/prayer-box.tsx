@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Pencil } from "lucide-react";
 import { savePrayer } from "@/app/actions";
+import { MAX } from "@/lib/limits";
 import { inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
@@ -44,7 +45,7 @@ export function PrayerBox({ content, placeholder }: { content: string | null; pl
       className="flex flex-col gap-1.5"
     >
       <div className="flex items-center gap-2">
-        <input name="content" defaultValue={kept ?? content ?? ""} placeholder={placeholder} className={inputClass} required autoFocus={editing} />
+        <input name="content" defaultValue={kept ?? content ?? ""} placeholder={placeholder} maxLength={MAX.prayer} className={inputClass} required autoFocus={editing} />
         <SubmitButton size="md" className="px-4" pendingText="보내는 중">
           {content ? "저장" : "보내기"}
         </SubmitButton>

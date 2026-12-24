@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getPeople } from "@/lib/data";
+import { getMe } from "@/lib/data";
 import type { FeedbackRow } from "@/lib/feedback";
 import { deleteFeedback } from "@/app/actions";
 import { FeedbackCard } from "@/components/feedback-card";
@@ -20,7 +20,7 @@ export default function FeedbackPage() {
 }
 
 async function Content() {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const { data, error } = await supabase
     .from("feedback")
     .select("id, kind, content, photos, status, reply, created_at")

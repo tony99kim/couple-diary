@@ -19,14 +19,10 @@ export default function PlanListPage() {
 }
 
 async function Plans() {
-  const { supabase } = await getPeople();
-  const [{ data, error }, { data: together }] = await Promise.all([
-    supabase.from("plans").select("id, title, start_on, days, items").order("created_at", { ascending: false }).limit(200),
-    supabase.from("profiles").select("together_since").not("together_since", "is", null).limit(1),
-  ]);
+  const { since, supabase } = await getPeople();
+  const { data, error } = await supabase.from("plans").select("id, title, start_on, days, items").order("created_at", { ascending: false }).limit(200);
   const today = todayKST();
   const plans = (data ?? []).map((p) => ({ ...p, items: cleanItems(p.items), past: !!p.start_on && dayDate(p.start_on, p.days) < today }));
-  const since = (together?.[0]?.together_since as string | undefined) ?? null;
   const milestones = since ? milestoneList(since, today, 1000, 1000).map(({ label, date }) => ({ label, date })) : [];
   const byDate = (a: string | null, b: string | null) => (a ?? "9999").localeCompare(b ?? "9999");
   const groups = [

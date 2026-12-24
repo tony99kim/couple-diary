@@ -5,6 +5,7 @@ import { BackBar } from "@/components/back-bar";
 import { TopActions } from "@/components/top-actions";
 import { ScrollTop } from "@/components/scroll-top";
 import { PageHelp } from "@/components/page-help";
+import { LimitNotice } from "@/components/limit-notice";
 import { LiveRefresh } from "@/components/live-refresh";
 import { getDots } from "@/lib/data";
 
@@ -33,6 +34,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <Nav />
       </Suspense>
       <OfflineBanner />
+      <LimitNotice />
       <LiveRefresh />
     </>
   );

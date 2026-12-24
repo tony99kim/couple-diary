@@ -8,6 +8,7 @@ import { useBottomBar } from "@/lib/bottom-bar";
 import { setLeaveGuard } from "@/lib/leave-guard";
 import { Button, cx } from "@/components/ui";
 import { PhotoPicker } from "@/components/photo-picker";
+import { MAX } from "@/lib/limits";
 import { josa } from "@/lib/josa";
 
 // 이 기기에 쓰던 내용을 같이 보관해요. 인터넷이 끊겨 서버 저장이 안 돼도 글이 사라지지 않게.
@@ -296,6 +297,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
             setTitle(e.target.value);
             touch();
           }}
+          maxLength={MAX.title}
           placeholder="제목 (없어도 괜찮아요)"
           className="w-full bg-transparent text-xl font-bold text-stone-900 outline-none placeholder:text-stone-300"
         />
@@ -307,6 +309,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
             touch();
           }}
           rows={14}
+          maxLength={MAX.diary}
           placeholder="오늘 하루는 어땠어?"
           className="w-full resize-none bg-transparent text-[16px] leading-7 text-stone-700 outline-none placeholder:text-stone-300"
         />

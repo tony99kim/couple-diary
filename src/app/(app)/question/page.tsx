@@ -22,10 +22,10 @@ const FIRST_DAY = "2026-12-09";
 
 async function List({ searchParams }: PageProps<"/question">) {
   const { m } = await searchParams;
+  const { user, partner, supabase } = await getPeople();
   const month = parseMonth(m);
   const { first, next } = monthRange(month);
   const today = todayKST();
-  const { user, partner, supabase } = await getPeople();
   const { data } = await supabase
     .from("answers")
     .select("question_date, user_id, content")

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { getPeople, displayName } from "@/lib/data";
+import { getMe, getPeople, displayName } from "@/lib/data";
 import { josa } from "@/lib/josa";
 import { formatDay } from "@/lib/time";
 import { signPhotos } from "@/lib/photos";
@@ -160,7 +160,7 @@ async function WishTabs({ active }: { active: string }) {
 }
 
 async function Memories() {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const { custom } = await getWishTabs();
   const { data } = await supabase
     .from("wishes")

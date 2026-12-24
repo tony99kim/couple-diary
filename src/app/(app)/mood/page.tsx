@@ -91,9 +91,9 @@ async function MoodForm({ searchParams }: PageProps<"/mood">) {
 
 async function MoodCalendar({ searchParams }: PageProps<"/mood">) {
   const { m } = await searchParams;
+  const { user, partner, supabase } = await getPeople();
   const month = parseMonth(m);
   const { first, next, startISO, endISO } = monthRange(month);
-  const { user, partner, supabase } = await getPeople();
   const { data } = await supabase
     .from("mood_logs")
     .select("user_id, emoji, text, need, energy, love, created_at")

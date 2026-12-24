@@ -13,6 +13,12 @@ export type Profile = {
   mood_need: string | null;
   mood_energy: number | null;
   mood_love: number | null;
+  /** 안 골랐으면 null */
+  gender: Gender | null;
+  /** "MM-DD"나 "YYYY-MM-DD" */
+  birthday: string | null;
+  /** 사귄 날. 두 사람 줄에 같은 값이 들어 있어요 */
+  together_since: string | null;
 };
 
 export function displayName(p: Profile | null | undefined) {
@@ -21,30 +27,18 @@ export function displayName(p: Profile | null | undefined) {
 
 export type Gender = "f" | "m";
 
-/** 두 사람이 고른 성별. 안 골랐으면 null이에요. (성별 열이 아직 없으면 null이 아니라 undefined) */
-export const getGenders = cache(async (): Promise<{ mine?: Gender | null; partner?: Gender | null }> => {
-  const { user, partner, supabase } = await getPeople();
-  const { data, error } = await supabase.from("profiles").select("id, gender");
-  if (error) return {};
-  const of = (id: string | undefined) => (data.find((p) => p.id === id)?.gender ?? null) as Gender | null;
-  return { mine: of(user.id), partner: of(partner?.id) };
-});
-
-/** 두 사람의 생일 ("MM-DD"나 "YYYY-MM-DD"). 생일 열이 아직 없으면 undefined라 설정에도 안 나와요. */
-export const getBirthdays = cache(async (): Promise<{ mine?: string | null; partner?: string | null }> => {
-  const { user, partner, supabase } = await getPeople();
-  const { data, error } = await supabase.from("profiles").select("id, birthday");
-  if (error) return {};
-  const of = (id: string | undefined) => (data.find((p) => p.id === id)?.birthday ?? null) as string | null;
-  return { mine: of(user.id), partner: of(partner?.id) };
-});
+/** 로그인한 나와 DB 연결만. 프로필(이름, 상대)이 필요 없는 곳에서는 getPeople 대신 이걸 써서 DB에 한 번 덜 다녀와요. */
+export async function getMe() {
+  const [user, supabase] = await Promise.all([getCurrentUser(), createClient()]);
+  return { user, supabase };
+}
 
 /** 나와 상대방 프로필. DB 권한(RLS)이 나와 같은 공간의 사람만 돌려줘서, 나 말고 있으면 그 사람이 상대예요. */
 export const getPeople = cache(async () => {
-  const [user, supabase] = await Promise.all([getCurrentUser(), createClient()]);
+  const { user, supabase } = await getMe();
   const { data } = await supabase
     .from("profiles")
-    .select("id, nickname, mood_emoji, mood_text, mood_updated_at, mood_need, mood_energy, mood_love");
+    .select("id, nickname, mood_emoji, mood_text, mood_updated_at, mood_need, mood_energy, mood_love, gender, birthday, together_since");
   const profiles = (data ?? []) as Profile[];
   const me = profiles.find((p) => p.id === user.id) ?? {
     id: user.id,
@@ -55,9 +49,13 @@ export const getPeople = cache(async () => {
     mood_need: null,
     mood_energy: null,
     mood_love: null,
+    gender: null,
+    birthday: null,
+    together_since: null,
   };
   const partner = profiles.find((p) => p.id !== user.id) ?? null;
-  return { user, me, partner, supabase };
+  const since = me.together_since ?? partner?.together_since ?? null;
+  return { user, me, partner, since, supabase };
 });
 
 /** 마음 칸의 도트 친구. DB에 줄이 있는 사람만 있고, 없으면(다른 커플, SQL 실행 전) null이라 화면에 아무것도 안 나와요. */

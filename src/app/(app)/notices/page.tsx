@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getPeople } from "@/lib/data";
+import { getMe } from "@/lib/data";
 import { daysAgoISO } from "@/lib/time";
 import { Loading, PageHeader } from "@/components/ui";
 import { NoticeList } from "@/components/notice-list";
@@ -17,7 +17,7 @@ export default function Notices() {
 }
 
 async function Content() {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const { data } = await supabase
     .from("notices")
     .select("id, title, body, url, created_at, read_at")

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getPeople } from "@/lib/data";
+import { getMe } from "@/lib/data";
 import { CONSENT_VERSION } from "@/lib/consent";
 import { todayKST } from "@/lib/time";
 import { CYCLE_MOODS, MEMO_MAX, MIN_GAP, SYMPTOMS, addDays, daysBetween, isDay, type CycleSettings } from "@/lib/cycle";
@@ -21,7 +21,7 @@ const isPast = (d: unknown): d is string => isDay(d) && d <= todayKST() && d >= 
 
 /** 처음 켜기: 최근 시작일(없어도 돼요)과 평소 주기, 공개 범위 */
 export async function startCycle(input: { starts: string[]; usualCycle: number | null; usualPeriod: number; share: "none" | "dates" | "all"; agreed: boolean }): Promise<CycleResult> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const starts = [...new Set(input.starts)].sort();
   if (starts.length > 6 || !starts.every(isPast)) return { ok: false, reason: "date" };
   if (starts.some((d, i) => i > 0 && daysBetween(starts[i - 1], d) < MIN_GAP)) return { ok: false, reason: "near" };
@@ -50,14 +50,14 @@ export async function startCycle(input: { starts: string[]; usualCycle: number |
 
 /** 월경 기록 저장에 동의 */
 export async function agreeCycle(): Promise<CycleResult> {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const { error } = await supabase.rpc("agree_cycle", { ver: CONSENT_VERSION });
   return error ? FAILED : done();
 }
 
 /** 시작일·종료일 적기와 고치기. id가 없으면 새로 적어요. */
 export async function savePeriod(input: { id?: string; start: string; end: string | null }): Promise<CycleResult> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const { start, end } = input;
   if (!isPast(start)) return { ok: false, reason: "date" };
   if (end !== null && (!isPast(end) || end < start || daysBetween(start, end) > 30)) return { ok: false, reason: "date" };
@@ -89,7 +89,7 @@ export async function savePeriod(input: { id?: string; start: string; end: strin
 }
 
 export async function deletePeriod(id: string): Promise<CycleResult> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const { error } = await supabase.from("cycle_periods").delete().eq("id", String(id)).eq("user_id", user.id);
   return error ? FAILED : done();
 }
@@ -98,7 +98,7 @@ export type LogInput = { flow: number | null; pain: number | null; symptoms: str
 
 /** 하루 기록. base는 화면을 열 때의 updated_at (없던 날이면 null). 다른 기기에서 먼저 고쳤으면 덮어쓰지 않아요. */
 export async function saveCycleLog(day: string, base: string | null, input: LogInput): Promise<CycleResult> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   if (!isPast(day)) return { ok: false, reason: "date" };
   const row = {
     flow: int(input.flow, 1, 3),
@@ -125,7 +125,7 @@ export async function saveCycleLog(day: string, base: string | null, input: LogI
 
 /** 설정 하나를 바꿔요 (공개 범위, 평소 주기). 바꾼 것만 저장해서 다른 설정을 덮어쓰지 않아요. */
 export async function saveCycleSettings(patch: Partial<CycleSettings>): Promise<CycleResult> {
-  const { user, supabase } = await getPeople();
+  const { user, supabase } = await getMe();
   const row: Record<string, unknown> = {};
   for (const k of ["track_ovulation", "share_dates", "share_ovulation", "share_symptoms"] as const) {
     if (typeof patch[k] === "boolean") row[k] = patch[k];
@@ -148,7 +148,7 @@ export async function saveCycleSettings(patch: Partial<CycleSettings>): Promise<
 
 /** 내 기록과 설정을 모두 지우고 처음으로. 저장에 동의한 것도 거둬요. */
 export async function clearCycle(): Promise<CycleResult> {
-  const { supabase } = await getPeople();
+  const { supabase } = await getMe();
   const { error } = await supabase.rpc("clear_my_cycle");
   return error ? FAILED : done();
 }

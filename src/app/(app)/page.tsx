@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { BookHeart, ChevronRight, HandHeart, MessageCircleHeart, PenLine } from "lucide-react";
-import { getBirthdays, getDots, getPeople, displayName, type Profile } from "@/lib/data";
+import { getDots, getPeople, displayName, type Profile } from "@/lib/data";
 import { daysAgoISO, formatDate, timeAgo, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { AnswerBox } from "@/components/answer-box";
@@ -17,7 +17,7 @@ import { StartCard } from "@/components/start-card";
 import { TogetherCard } from "@/components/together-card";
 import { findReact, needActive } from "@/lib/mood";
 import { specialFor } from "@/lib/special";
-import { countPings, countReacts } from "@/lib/pings";
+import { todayPings } from "@/lib/pings";
 
 export default function Home() {
   return (
@@ -28,7 +28,7 @@ export default function Home() {
 }
 
 async function HomeContent() {
-  const { user, me, partner, supabase } = await getPeople();
+  const { user, me, partner, since, supabase } = await getPeople();
   const today = todayKST();
   const partnerName = displayName(partner);
 
@@ -39,21 +39,26 @@ async function HomeContent() {
     .reduce((a, b) => (a < b ? a : b));
   const floor = daysAgoISO(3);
   const [
-    { data: prayers },
+    { data: prayers, hearts: prayerReactions },
     { data: diaries },
     { count: draftCount },
     { data: todayDiaries },
     { data: answered },
     { data: answers },
     { data: pings },
-    { data: together },
     dots,
-    birthdays,
-    mySentReacts,
-    myPokes,
-    theirPokes,
+    counts,
   ] = await Promise.all([
-    supabase.from("prayers").select("id, author_id, content").eq("for_date", today),
+    // 하트는 오늘 기도를 읽자마자 이어서 물어요 (다른 것들이 끝나기를 기다리지 않게)
+    supabase
+      .from("prayers")
+      .select("id, author_id, content")
+      .eq("for_date", today)
+      .then(async ({ data }) => {
+        const ids = (data ?? []).map((p) => p.id as string);
+        const { data: hearts } = ids.length ? await supabase.from("reactions").select("target_id, user_id").eq("target_type", "prayer").in("target_id", ids) : { data: null };
+        return { data, hearts };
+      }),
     supabase
       .from("diaries")
       .select("id, title, content, author_id, is_private, created_at, comments(count)")
@@ -71,14 +76,9 @@ async function HomeContent() {
       .gte("created_at", pingSince > floor ? pingSince : floor)
       .order("created_at", { ascending: false })
       .limit(1000),
-    // 사귄 날 (마이그레이션 전이면 에러 → 없는 것으로)
-    supabase.from("profiles").select("together_since").not("together_since", "is", null).limit(1),
     getDots(),
-    getBirthdays(),
     // 횟수는 많이 눌러도 정확하게 DB가 세어 줘요 (줄을 가져와서 세면 상한에 걸려 줄어 보여요)
-    countReacts(supabase, user.id),
-    countPings(supabase, user.id, "poke"),
-    partner ? countPings(supabase, partner.id, "poke") : 0,
+    todayPings(supabase),
   ]);
 
   const after_ = (iso: string, since: string | null) => !!since && iso >= since;
@@ -90,11 +90,6 @@ async function HomeContent() {
   const myNeedCared = pingsBy(partner?.id, "care", me.mood_updated_at).length > 0;
   const iCared = pingsBy(user.id, "care", partner?.mood_updated_at ?? null).length > 0;
   const partnerNeed = partner && needActive(partner.mood_updated_at) ? partner.mood_need : null;
-
-  const prayerIds = (prayers ?? []).map((p) => p.id);
-  const { data: prayerReactions } = prayerIds.length
-    ? await supabase.from("reactions").select("target_id, user_id").eq("target_type", "prayer").in("target_id", prayerIds)
-    : { data: [] as { target_id: string; user_id: string }[] };
 
   const answeredSet = new Set<string>((answered as string[] | null) ?? []);
   const stampsFor = (p: Profile): Set<StampKey> => {
@@ -113,8 +108,7 @@ async function HomeContent() {
   const myPrayer = prayers?.find((p) => p.author_id === user.id);
   const partnerPrayer = prayers?.find((p) => p.author_id !== user.id);
   const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" }).format(new Date()));
-  const since = (together?.[0]?.together_since as string | undefined) ?? null;
-  const special = specialFor(today, { partnerName: partner && partnerName, since, myBirthday: birthdays.mine, partnerBirthday: birthdays.partner });
+  const special = specialFor(today, { partnerName: partner && partnerName, since, myBirthday: me.birthday, partnerBirthday: partner?.birthday });
   const greeting = special?.greeting ?? (hour < 6 ? "늦은 밤이에요" : hour < 12 ? "좋은 아침이에요" : hour < 18 ? "좋은 오후예요" : "오늘 하루 수고했어요");
 
   return (
@@ -152,9 +146,9 @@ async function HomeContent() {
               partnerName={partnerName}
               need={partnerNeed}
               cared={iCared}
-              sentReacts={mySentReacts}
-              myPokes={myPokes}
-              theirPokes={theirPokes}
+              sentReacts={counts.reacts(user.id)}
+              myPokes={counts.pokes(user.id)}
+              theirPokes={counts.pokes(partner.id)}
             />
           </div>
         )}
