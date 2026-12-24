@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { setPushKind } from "@/app/actions";
 import { cx } from "@/components/ui";
 import { PUSH_KINDS, type PushKind } from "@/lib/push-kinds";
 
-/** 받을 알림 고르기. 누르면 바로 저장돼요. */
+/** 받을 알림 고르기. 목록이 길어 접어 두고, 누르면 펼쳐져요. 스위치는 누르면 바로 저장돼요. */
 export function PushKinds({ off: initial }: { off: string[] }) {
   const [off, setOff] = useState(() => new Set(initial));
   const [busy, setBusy] = useState<Set<PushKind>>(new Set());
@@ -43,10 +44,20 @@ export function PushKinds({ off: initial }: { off: string[] }) {
     }
   };
 
+  const onCount = PUSH_KINDS.filter((k) => !off.has(k.key)).length;
+  const summary =
+    onCount === PUSH_KINDS.length ? `${onCount}개 모두 켜짐` : onCount === 0 ? "모두 꺼짐" : `${PUSH_KINDS.length}개 중 ${onCount}개 켜짐`;
+
   return (
-    <div className="mt-4 border-t border-brand-100 pt-4">
-      <p className="px-1 text-sm font-semibold text-stone-600">받을 알림 고르기</p>
-      <p className="mt-0.5 break-keep px-1 text-xs leading-5 text-stone-500">꺼도 상대의 소식은 앱 오른쪽 위 종에 남아요. 내 모든 기기에 똑같이 적용돼요.</p>
+    <details className="group mt-4 border-t border-brand-100 pt-2">
+      <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl px-1 py-2 active:bg-brand-50/60 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-stone-600">받을 알림 고르기</span>
+          <span className="block text-xs leading-5 text-stone-500">{summary}</span>
+        </span>
+        <ChevronDown aria-hidden className="size-5 shrink-0 text-stone-400 transition group-open:rotate-180" />
+      </summary>
+      <p className="mt-1 break-keep px-1 text-xs leading-5 text-stone-500">꺼도 상대의 소식은 앱 오른쪽 위 종에 남아요. 내 모든 기기에 똑같이 적용돼요.</p>
       <ul className="mt-2 flex flex-col">
         {PUSH_KINDS.map((k) => {
           const on = !off.has(k.key);
@@ -71,6 +82,6 @@ export function PushKinds({ off: initial }: { off: string[] }) {
           바꾸지 못했어요. 다시 눌러 주세요.
         </p>
       )}
-    </div>
+    </details>
   );
 }
