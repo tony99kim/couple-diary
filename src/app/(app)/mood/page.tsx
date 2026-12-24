@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { getPeople, displayName } from "@/lib/data";
+import Link from "next/link";
+import { getDots, getPeople, displayName } from "@/lib/data";
 import { formatTime, monthRange, parseMonth, todayKST } from "@/lib/time";
 import { saveMood } from "@/app/actions";
 import { MOODS, WEATHER_LEGEND, moodVersion, needActive } from "@/lib/mood";
@@ -8,6 +9,7 @@ import { MonthNav } from "@/components/month-nav";
 import { GaugePicker, MoodText, NeedPicker } from "@/components/mood-pickers";
 import { Card, Loading } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { DotThumb } from "@/components/dot-stage";
 import { SafeForm } from "@/components/safe-form";
 
 export default function MoodPage(props: PageProps<"/mood">) {
@@ -24,7 +26,7 @@ export default function MoodPage(props: PageProps<"/mood">) {
 }
 
 async function MoodForm({ searchParams }: PageProps<"/mood">) {
-  const [{ me, partner }, { changed }] = await Promise.all([getPeople(), searchParams]);
+  const [{ me, partner }, { mine: dot }, { changed }] = await Promise.all([getPeople(), getDots(), searchParams]);
   // 저장된 마음이 바뀌면 key가 바뀌어서 폼을 새로 그려요.
   // (예전에 열어 둔 화면에 남아 있던 한마디가 새 한마디를 덮어쓰지 않게)
   const version = moodVersion(me);
@@ -32,7 +34,18 @@ async function MoodForm({ searchParams }: PageProps<"/mood">) {
     <SafeForm key={version} action={saveMood} className="flex flex-col gap-5">
       <input type="hidden" name="back" value="1" />
       <input type="hidden" name="base" value={version} />
-      <h1 className="text-[26px] font-extrabold tracking-tight text-stone-900">지금 내 마음은?</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-[26px] font-extrabold tracking-tight text-stone-900">지금 내 마음은?</h1>
+        {dot && (
+          <Link
+            href="/mood/character"
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-white/90 py-1 pl-1.5 pr-3.5 text-[13px] font-bold text-brand-600 shadow-soft ring-1 ring-brand-100 transition active:scale-[0.97]"
+          >
+            <DotThumb dot={dot} className="h-9 w-auto" />
+            캐릭터 꾸미기
+          </Link>
+        )}
+      </div>
       <p className="-mt-3 text-sm text-stone-500">{displayName(partner)}의 홈 화면에 바로 보여요.</p>
       {changed === "1" && (
         <p role="alert" className="-mt-1 rounded-2xl bg-brand-50 px-4 py-3 text-sm font-medium text-brand-600">

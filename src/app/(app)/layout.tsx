@@ -6,6 +6,12 @@ import { NoticeBell } from "@/components/notice-bell";
 import { ScrollTop } from "@/components/scroll-top";
 import { PageHelp } from "@/components/page-help";
 import { LiveRefresh } from "@/components/live-refresh";
+import { getDots } from "@/lib/data";
+
+/** 도트 친구 사용법은 도트 친구가 있는 사람에게만 */
+async function Help() {
+  return <PageHelp dot={!!(await getDots()).mine} />;
+}
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -19,7 +25,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         {children}
         <Suspense fallback={null}>
-          <PageHelp />
+          <Help />
         </Suspense>
       </main>
       <ScrollTop />

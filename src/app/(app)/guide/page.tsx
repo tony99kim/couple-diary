@@ -1,10 +1,21 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { GuideTips } from "@/components/guide-tips";
-import { Card, PageHeader } from "@/components/ui";
+import { Card, Loading, PageHeader } from "@/components/ui";
+import { getDots } from "@/lib/data";
 import { GUIDE } from "@/lib/guide";
 
 export default function GuidePage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Guide />
+    </Suspense>
+  );
+}
+
+async function Guide() {
+  const dot = !!(await getDots()).mine;
   return (
     <>
       <PageHeader subtitle="궁금할 때 펼쳐 보세요" title="앱 사용설명서" />
@@ -21,7 +32,7 @@ export default function GuidePage() {
                 <ChevronDown className="size-5 shrink-0 text-stone-400 transition group-open:rotate-180" />
               </summary>
               <div className="px-5 pb-5">
-                <GuideTips tips={s.tips} />
+                <GuideTips tips={s.tips.filter((t) => dot || !t.dot)} />
                 <Link href={s.href} className="mt-4 block rounded-full bg-brand-50 py-3 text-center text-sm font-semibold text-brand-600">
                   {s.title} 화면으로 가기
                 </Link>

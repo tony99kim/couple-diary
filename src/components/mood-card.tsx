@@ -3,6 +3,8 @@ import { Heart, PenLine } from "lucide-react";
 import type { Profile } from "@/lib/data";
 import { timeAgo } from "@/lib/time";
 import { isStale, needActive, parseNeeds, pastDayLabel } from "@/lib/mood";
+import type { Dot } from "@/lib/dot";
+import { DotStage } from "@/components/dot-stage";
 import { cx } from "@/components/ui";
 
 function Gauge({ icon, value }: { icon: string; value: number | null }) {
@@ -25,12 +27,14 @@ export function MoodCard({
   mine,
   cared,
   received,
+  dot,
 }: {
   person: Profile | null;
   label: string;
   mine?: boolean;
   cared?: boolean; // 이 마음의 "필요해"를 상대가 챙겨줬는지
   received?: string[]; // 이 마음에 받은 반응 이모지
+  dot?: Dot | null; // 도트 친구 (있는 사람만)
 }) {
   const pastDay = pastDayLabel(person?.mood_updated_at);
   const stale = !!pastDay || isStale(person?.mood_emoji, person?.mood_updated_at);
@@ -46,8 +50,18 @@ export function MoodCard({
         <span className="text-xs font-semibold text-stone-400">{label}</span>
         {mine && <PenLine className="size-3.5 text-stone-300" />}
       </div>
+      {dot && (
+        <DotStage
+          dot={dot}
+          emoji={person?.mood_emoji ?? (mine ? "🙂" : "🫥")}
+          bubble
+          faded={stale}
+          tapLabel={mine ? undefined : `${label}의 마음 ${person?.mood_emoji ?? "아직 없음"}, 캐릭터 톡 누르기`}
+          className="-mx-1.5"
+        />
+      )}
       <div className={cx("flex flex-col gap-2 transition", stale && "opacity-50 grayscale-[60%]")}>
-        <span className="text-4xl leading-none">{person?.mood_emoji ?? (mine ? "🙂" : "🫥")}</span>
+        {!dot && <span className="text-4xl leading-none">{person?.mood_emoji ?? (mine ? "🙂" : "🫥")}</span>}
         <p className="line-clamp-2 min-h-10 text-sm font-medium text-stone-700">
           {person?.mood_text ?? (mine ? "지금 기분을 알려 주세요" : "아직 소식이 없어요")}
         </p>

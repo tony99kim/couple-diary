@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { BookHeart, ChevronRight, Flower2, HandHeart, MessageCircleHeart, PenLine } from "lucide-react";
-import { getPeople, displayName, type Profile } from "@/lib/data";
+import { getDots, getPeople, displayName, type Profile } from "@/lib/data";
 import { daysAgoISO, formatDate, timeAgo, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { AnswerBox } from "@/components/answer-box";
@@ -45,6 +45,7 @@ async function HomeContent() {
     { data: answers },
     { data: pings },
     { data: together },
+    dots,
   ] = await Promise.all([
     supabase.from("prayers").select("id, author_id, content").eq("for_date", today),
     supabase
@@ -65,6 +66,7 @@ async function HomeContent() {
       .limit(300),
     // 사귄 날 (마이그레이션 전이면 에러 → 없는 것으로)
     supabase.from("profiles").select("together_since").not("together_since", "is", null).limit(1),
+    getDots(),
   ]);
 
   const after_ = (iso: string, since: string | null) => !!since && iso >= since;
@@ -133,8 +135,8 @@ async function HomeContent() {
       <section>
         <SectionTitle>지금 우리 마음</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
-          <MoodCard person={me} label="나" mine cared={myNeedCared} received={receivedReacts} />
-          <MoodCard person={partner} label={partner ? partnerName : "상대방"} cared={iCared} />
+          <MoodCard person={me} label="나" mine cared={myNeedCared} received={receivedReacts} dot={dots.mine} />
+          <MoodCard person={partner} label={partner ? partnerName : "상대방"} cared={iCared} dot={dots.partner} />
         </div>
         {partner && (
           <div className="mt-3">

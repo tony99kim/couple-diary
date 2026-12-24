@@ -9,7 +9,7 @@ import { guideFor } from "@/lib/guide";
 import { leaveOrAsk } from "@/lib/leave-guard";
 
 /** 화면 맨 아래의 작은 "이 화면 사용법". 언제든 다시 볼 수 있어요. */
-export function PageHelp() {
+export function PageHelp({ dot = false }: { dot?: boolean }) {
   const pathname = usePathname();
   const kind = useSearchParams().get("kind");
   const router = useRouter();
@@ -26,7 +26,7 @@ export function PageHelp() {
       {openAt === here && (
         <NoteSheet title={`${section.emoji} ${section.title} 사용법`} onClose={() => setOpenAt(null)}>
           <p className="-mt-1 break-keep text-sm leading-6 text-stone-500">{section.intro}</p>
-          <GuideTips tips={section.tips} />
+          <GuideTips tips={section.tips.filter((t) => dot || !t.dot)} />
           <button
             type="button"
             onClick={() => {
