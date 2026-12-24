@@ -46,7 +46,8 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, tapLabel, 
     const cv = canvas.current;
     const c = cv?.getContext("2d");
     if (!el || !cv || !c) return;
-    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    // 컴퓨터의 움직임 줄이기 설정(prefers-reduced-motion)은 일부러 따르지 않아요 (두 사람이 원한 것).
+    // Windows에서 "애니메이션 효과"를 꺼 두면 캐릭터까지 멈춰 있었어요.
     const seed = Math.random() * 3000;
     let x = 6 + Math.random() * 30;
     let target = x;
@@ -69,11 +70,10 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, tapLabel, 
       const look = lookOf(e);
       const speed = SPEED[look.move];
       const max = Math.max(0, cols - skin.w - 3);
-      const moving = !still.matches;
       tapped.current = Math.max(0, tapped.current - dt);
       x = Math.min(x, max);
       let walking = false;
-      if (moving && !tapped.current && speed) {
+      if (!tapped.current && speed) {
         if (wait > 0) {
           wait -= dt;
           if (wait <= 0) target = Math.min(max, 3 + Math.random() * Math.max(0, max - 3));
@@ -94,12 +94,12 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, tapLabel, 
         ? -Math.round(Math.sin((tapped.current / TAP_MS) * Math.PI) * 6)
         : tapped.current
         ? Math.round(Math.abs(Math.sin((tapped.current / TAP_MS) * Math.PI * 3)) * 4)
-        : look.move === "hop" && moving
+        : look.move === "hop"
           ? Math.round(Math.abs(Math.sin(t / 190)) * 4)
           : 0;
-      const tilt = !moving ? 0 : look.move === "dizzy" ? Math.round(Math.sin(t / 330)) : look.move === "stay" && Math.sin(t / 900) > 0.2 ? 1 : 0;
+      const tilt = look.move === "dizzy" ? Math.round(Math.sin(t / 330)) : look.move === "stay" && Math.sin(t / 900) > 0.2 ? 1 : 0;
       const dark = isDark();
-      const time = moving ? t + seed : 1000;
+      const time = t + seed;
       drawScene(c, o?.scene ?? seasonNow(d.bg), cols, px, time, dark);
       const mid = drawDot(c, {
         skin, prop: d.prop, wear: o?.wear, hold: o?.hold, look, x, t: time, frame: walking ? [0, 1, 0, 2][beat] : 0, dir, lift, tilt,
