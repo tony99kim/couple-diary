@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ClipboardPaste, ListPlus, MapPinned, Plus, Split } from "lucide-react";
+import { canFindName, findName } from "@/components/plan-link-input";
 import { PlanWishes, type PickWish } from "@/components/plan-wishes";
 import { cx } from "@/components/ui";
-import { PLAN_MAX, appendItems, durationLabel, insertItem, isApart, latestEnd, newItemId, optionRuns, parsePlan, shiftTime, type ParsedPlan, type PlanItem, type PlanPerson } from "@/lib/plan";
+import { PLAN_MAX, appendItems, durationLabel, foldShared, insertItem, isApart, latestEnd, newItemId, optionRuns, parsePlan, shiftTime, splitLink, type ParsedPlan, type PlanItem, type PlanPerson } from "@/lib/plan";
 
+const MAX = PLAN_MAX.item + PLAN_MAX.memo;
 const DURATIONS = [30, 60, 120, 180];
 const reveal = (el: HTMLElement | null) => el?.scrollIntoView({ block: "center", behavior: "smooth" });
 
@@ -83,7 +85,25 @@ export function PlanComposer({ day, items, wishes, people, into, commit, onDetai
     const beside = near ?? (item?.option ? today.findLast((i) => i.option && isApart(i.option) === isApart(item.option))?.id : undefined);
     if (item) send(insertItem(items, item, beside), title);
   };
-  const paste = async (text: string) => {
+  // 네이버 지도 링크만 넣으면 가게 이름을 찾아 앞에 붙여요. 그 사이 고쳤으면 그대로 둬요.
+  const link = splitLink(title);
+  const only = link.url && !link.text ? link.url : "";
+  const [found, setFound] = useState<string | null>(null); // 이름을 찾아본 링크
+  const finding = canFindName(only) && found !== only;
+  useEffect(() => {
+    if (!canFindName(only)) return;
+    let live = true;
+    findName(only).then((name) => {
+      if (!live) return;
+      setFound(only);
+      if (name) setTitle(`${name} ${only}`);
+    });
+    return () => void (live = false);
+  }, [only]);
+  const paste = async (raw: string) => {
+    const text = foldShared(raw).trim();
+    // 지도 앱에서 공유한 글은 여러 줄이어도 한 곳이에요
+    if (text && !/\n/.test(text)) return setTitle((now) => `${now} ${text}`.trim().slice(0, MAX));
     const res = parsePlan(text, { dates: !!onDate && !into, people });
     if (res.over) return setError(`글이 너무 길어요. 일정은 ${PLAN_MAX.items}개까지 담을 수 있어요.`);
     // "1일차"로 나눈 글이면 그 날에, 아니면 이 칸의 날에
@@ -106,7 +126,7 @@ export function PlanComposer({ day, items, wishes, people, into, commit, onDetai
     }
     if (!text) return setError("복사한 글이 없어요. 일정 글을 먼저 복사해 주세요.");
     if (/\n/.test(text)) return paste(text);
-    setTitle(text.slice(0, PLAN_MAX.item + PLAN_MAX.memo));
+    setTitle(text.slice(0, MAX));
     input.current?.focus();
   };
   const addWishes = (list: PickWish[]) => {
@@ -121,6 +141,7 @@ export function PlanComposer({ day, items, wishes, people, into, commit, onDetai
         title: w.title.slice(0, PLAN_MAX.item),
         picks: [],
         picked: null,
+        links: {},
         memo: w.url && w.url.length <= PLAN_MAX.memo ? w.url : "",
         fixed: false,
       };
@@ -167,7 +188,7 @@ export function PlanComposer({ day, items, wishes, people, into, commit, onDetai
             e.preventDefault();
             paste(text);
           }}
-          maxLength={PLAN_MAX.item + PLAN_MAX.memo}
+          maxLength={MAX}
           enterKeyHint="enter"
           autoComplete="off"
           aria-label={into ? `${into.label} 할 일` : `${day}일차 할 일`}
@@ -178,7 +199,7 @@ export function PlanComposer({ day, items, wishes, people, into, commit, onDetai
         <button
           type="submit"
           aria-label="넣기"
-          disabled={!title.trim()}
+          disabled={!title.trim() || finding}
           // 눌러도 키보드가 내려가지 않게
           onMouseDown={(e) => e.preventDefault()}
           className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-onbrand transition disabled:opacity-40"
@@ -201,6 +222,11 @@ export function PlanComposer({ day, items, wishes, people, into, commit, onDetai
             </button>
           ))}
         </div>
+      )}
+      {only && (
+        <p role="status" className="px-1 text-[13px] leading-5 text-stone-500">
+          {finding ? "가게 이름 찾는 중…" : "링크 앞에 이름을 적으면 이름으로 보여요. 그대로 넣어도 돼요."}
+        </p>
       )}
       {error && (
         <p role="alert" className="px-1 text-sm font-semibold text-brand-600">
@@ -254,6 +280,6 @@ function read(title: string, day: number, start: string | null, end: string | nu
   if (!title.trim()) return [];
   const [item] = parsePlan(title, { people }).items;
   // "1일차"만 적은 것처럼 일정으로 안 읽히면 적은 그대로 할 일로
-  if (!item) return [{ id: newItemId(), day, option: option ?? null, start, end, title: title.trim().slice(0, PLAN_MAX.item), picks: [], picked: null, memo: "", fixed: false }];
+  if (!item) return [{ id: newItemId(), day, option: option ?? null, start, end, title: title.trim().slice(0, PLAN_MAX.item), picks: [], picked: null, links: {}, memo: "", fixed: false }];
   return [{ ...item, day, ...(option && { option }), ...(!item.start && { start, end }) }];
 }

@@ -1,5 +1,7 @@
 /** 데이트·여행 일정표: 글로 적은 일정을 나누고, 다시 글로 만들고, 고친 것을 합치는 규칙 */
 
+import { linkName } from "./link-label";
+
 export type PlanItem = {
   id: string;
   /** 1일차부터 */
@@ -13,6 +15,8 @@ export type PlanItem = {
   /** 후보 장소들과 그중 정한 곳 */
   picks: string[];
   picked: string | null;
+  /** 후보 장소의 지도·인스타 링크 (장소 이름 → 주소). 일정 자체의 링크는 메모에 있어요. */
+  links: Record<string, string>;
   memo: string;
   /** 영화 예매처럼 앞 일정이 밀려도 바뀌면 안 되는 시간 */
   fixed: boolean;
@@ -28,7 +32,7 @@ export type Plan = {
   updated_at: string;
 };
 
-export const PLAN_MAX = { title: 60, text: 30000, items: 200, days: 14, item: 100, memo: 300, picks: 10, pick: 50 } as const;
+export const PLAN_MAX = { title: 60, text: 30000, items: 200, days: 14, item: 100, memo: 500, picks: 10, pick: 50, link: 500 } as const;
 /** 갈리는 안의 이름. A안부터 필요한 만큼 늘려요. */
 export const OPTIONS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 
@@ -200,6 +204,18 @@ export type ParsedPlan = {
   first: { month: number; date: number } | null;
 };
 
+const URLS = /https?:\/\/[^\s<>"'()]*[^\s<>"'().,]/gi;
+
+/** 지도 앱에서 공유한 글("[네이버 지도]", 이름, 주소, 링크가 한 줄씩)을 "이름 링크" 한 줄로 */
+export const foldShared = (raw: string) =>
+  raw.replace(/^[^\S\n]*\[(?:네이버 ?지도|카카오맵)\][^\S\n]*\r?\n?([^\r\n]+)\r?\n(?:(?![^\S\n]*(?:\[|https?:))[^\n]*\n){0,4}[^\S\n]*(https?:\/\/\S+)/gim, "$1 $2");
+
+/** 글에서 첫 링크와 나머지 글을 나눠요 */
+export function splitLink(text: string): { text: string; url: string } {
+  const url = text.match(URLS)?.[0] ?? "";
+  return { url, text: (url ? text.replace(url, " ") : text).replace(/\s+/g, " ").trim() };
+}
+
 type ParseOptions = { dates?: boolean; people?: PlanPerson[] };
 const bullet = (line: string) => line.replace(/^[-•*·▪✔✅☐□]\s*(?=\S)/u, "").trim();
 
@@ -216,8 +232,11 @@ export function parsePlan(raw: string, { dates = false, people = [] }: ParseOpti
   let option: string | null = null; // "A안"만 따로 적은 줄 아래의 일정들
   let used = false;
   let over = raw.length > PLAN_MAX.text;
-  for (const full of raw.slice(0, PLAN_MAX.text).split(/\r?\n/)) {
-    let line = full.replace(/\s+/g, " ").trim();
+  for (const full of foldShared(raw.slice(0, PLAN_MAX.text)).split(/\r?\n/)) {
+    // 주소 속의 "/"나 숫자를 후보나 시간으로 읽지 않게, 링크는 한 글자로 바꿔 두었다가 마지막에 되돌려요
+    const urls: string[] = [];
+    const show = (s: string) => s.replace(/[\uE100-\uE1FF]/g, (c) => urls[c.charCodeAt(0) - 0xe100] ?? "");
+    let line = full.replace(/[\uE100-\uE1FF]/g, "").replace(URLS, (u) => (urls.length < 200 ? ` ${String.fromCharCode(0xe100 + urls.push(u) - 1)} ` : u)).replace(/\s+/g, " ").trim();
     if (!line) {
       if (used) option = null;
       continue;
@@ -259,8 +278,8 @@ export function parsePlan(raw: string, { dates = false, people = [] }: ParseOpti
     }
     // 링크만 있는 줄은 바로 위 일정의 메모로
     const prev = items[items.length - 1];
-    if (/^https?:\/\/\S+$/i.test(line) && prev && prev.day === day && `${prev.memo} ${line}`.length <= PLAN_MAX.memo) {
-      prev.memo = `${prev.memo} ${line}`.trim();
+    if (/^[\uE100-\uE1FF]$/.test(line) && prev && prev.day === day && `${prev.memo} ${show(line)}`.length <= PLAN_MAX.memo) {
+      prev.memo = `${prev.memo} ${show(line)}`.trim();
       continue;
     }
     if (items.length >= PLAN_MAX.items) {
@@ -270,21 +289,26 @@ export function parsePlan(raw: string, { dates = false, people = [] }: ParseOpti
     const { start, end, rest } = splitTime(line);
     line = rest;
     const picks: string[] = [];
+    const links: Record<string, string> = {};
     const memos: string[] = [];
     let title = line
       .replace(/\(([^()]*)\)/g, (_, inner: string) => {
         const parts = inner.split("/").map((p) => p.trim()).filter(Boolean);
-        if (parts.length > 1 && !picks.length && parts.length <= PLAN_MAX.picks && !/https?:/i.test(inner) && parts.every((p) => p.length <= PLAN_MAX.pick)) picks.push(...new Set(parts));
+        if (parts.length > 1 && !picks.length && parts.length <= PLAN_MAX.picks && parts.every((p) => p.length <= PLAN_MAX.pick)) {
+          for (const p of parts) addPick(picks, links, splitLink(show(p)));
+        }
         else if (inner.trim()) memos.push(inner.trim());
         return " ";
       })
+      .replace(/[\uE100-\uE1FF]/g, (c) => (memos.push(c), " "))
       .replace(/\s+/g, " ")
       .trim();
-    let memo = memos.join(", ");
+    let memo = show(memos.join(", ").replace(/,? ?([\uE100-\uE1FF])/g, " $1")).trim();
     // 괄호만 있던 줄
     if (!title) {
-      title = picks.length ? "장소 고르기" : memo || "일정";
-      if (!picks.length) memo = "";
+      const { text, url } = splitLink(memo);
+      title = picks.length ? "장소 고르기" : text || (url ? linkName(url) : "일정");
+      if (!picks.length) memo = url && memo.length <= PLAN_MAX.memo ? memo.replace(text, "").trim() : "";
     }
     // 아주 긴 줄은 넘치는 만큼 메모로 옮겨서 잃어버리지 않게
     if (title.length > PLAN_MAX.item) {
@@ -292,9 +316,19 @@ export function parsePlan(raw: string, { dates = false, people = [] }: ParseOpti
       title = title.slice(0, PLAN_MAX.item);
     }
     if (own) used = true;
-    items.push({ id: newItemId(), day, option: own, start, end, title, picks, picked: null, memo: memo.slice(0, PLAN_MAX.memo), fixed: false });
+    items.push({ id: newItemId(), day, option: own, start, end, title, picks, picked: null, links, memo: memo.slice(0, PLAN_MAX.memo), fixed: false });
   }
   return { items, days, over, first };
+}
+
+/** 후보 장소를 하나 넣어요. 링크만 있으면 "네이버 지도"처럼 이름을 붙이고, 이름이 겹치면 번호를 붙여요. */
+export function addPick(picks: string[], links: Record<string, string>, { text, url }: { text: string; url: string }) {
+  if (!text && !url) return;
+  const base = (text || linkName(url)).slice(0, PLAN_MAX.pick);
+  let name = base;
+  if (!text) for (let n = 2; picks.includes(name); n++) name = `${base} ${n}`;
+  if (!picks.includes(name)) picks.push(name);
+  if (url && url.length <= PLAN_MAX.link) links[name] ??= url;
 }
 
 /**
@@ -342,7 +376,7 @@ export function addApart(text: string, caret: number, people: PlanPerson[]): { t
 function itemLine(i: PlanItem, people: PlanPerson[]): string {
   const time = i.start ? (i.end ? `${i.start} ~ ${i.end}` : i.start) : "";
   const tag = i.option && (isApart(i.option) ? `[${optionLabel(i.option, people)}]` : `${i.option}안`);
-  return [tag, time, i.title, i.picks.length > 0 && `(${i.picks.join(" / ")})`, i.memo && `(${i.memo})`].filter(Boolean).join(" ");
+  return [tag, time, i.title, i.picks.length > 0 && `(${i.picks.map((p) => (i.links[p] ? `${p} ${i.links[p]}` : p)).join(" / ")})`, i.memo && `(${i.memo})`].filter(Boolean).join(" ");
 }
 
 export function planToText(items: PlanItem[], days: number, people: PlanPerson[] = []): string {
@@ -362,7 +396,7 @@ export function reparsePlan(raw: string, before: PlanItem[], opts: ParseOptions 
     return null;
   };
   // 메모에 괄호나 "/"가 들어 있어도 그대로 둔 줄은 그대로이게, 원래 줄을 다시 읽은 모양끼리 비교해요
-  const shape = (i: PlanItem) => JSON.stringify([i.option, i.start, i.end, i.title, i.picks, i.memo]);
+  const shape = (i: PlanItem) => JSON.stringify([i.option, i.start, i.end, i.title, i.picks, i.links, i.memo]);
   const shapes = new Map(before.map((o) => [o, shape(parsePlan(itemLine(o, opts.people ?? []), { people: opts.people }).items[0] ?? o)]));
   const found = items.map((n) => take((o) => o.day === n.day && shapes.get(o) === shape(n)));
   items.forEach((n, i) => (found[i] ??= take((o) => shapes.get(o) === shape(n))));
@@ -583,6 +617,13 @@ export function moveItem(items: PlanItem[], id: string, by: -1 | 1): PlanItem[] 
 // ── 저장 ──────────────────────────────────────────
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\s\0]+/g, " ").trim().slice(0, max).toWellFormed() : "");
 
+/** 후보에 있는 장소의 http(s) 링크만 */
+function cleanLinks(raw: unknown, picks: string[]): Record<string, string> {
+  const from = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const ok = (u: unknown): u is string => typeof u === "string" && u.length <= PLAN_MAX.link && /^https?:\/\/[^\s<>"']+$/i.test(u);
+  return Object.fromEntries(picks.flatMap((p) => (Object.hasOwn(from, p) && ok(from[p]) ? [[p, from[p]]] : [])));
+}
+
 /** 화면이나 DB에서 온 목록을 안전한 모양으로 */
 export function cleanItems(raw: unknown): PlanItem[] {
   if (!Array.isArray(raw)) return [];
@@ -605,6 +646,7 @@ export function cleanItems(raw: unknown): PlanItem[] {
       title,
       picks,
       picked: typeof r.picked === "string" && picks.includes(r.picked) ? r.picked : null,
+      links: cleanLinks(r.links, picks),
       memo: str(r.memo, PLAN_MAX.memo),
       fixed: !!start && r.fixed === true,
     });
@@ -613,7 +655,7 @@ export function cleanItems(raw: unknown): PlanItem[] {
 }
 
 const key = (i: PlanItem | undefined) =>
-  i ? JSON.stringify([i.day, i.option, i.start, i.end, i.title, i.picks, i.picked, i.memo, i.fixed]) : "";
+  i ? JSON.stringify([i.day, i.option, i.start, i.end, i.title, i.picks, i.picked, i.links, i.memo, i.fixed]) : "";
 
 /**
  * 둘이 동시에 고쳐도 서로 지우지 않게: 내가 본 목록(base)에서 내가 바꾼 것(next)만 지금 목록(now)에 얹어요.
