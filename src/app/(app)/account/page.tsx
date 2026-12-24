@@ -4,7 +4,7 @@ import { Card, PageHeader } from "@/components/ui";
 export default function AccountPage() {
   return (
     <>
-      <PageHeader title="계정 지우기" />
+      <PageHeader title="계정 삭제" />
       <Card>
         <ul className="mb-4 flex list-disc flex-col gap-1.5 break-keep pl-5 text-sm leading-6 text-stone-600">
           <li>내가 쓴 일기, 댓글, 기도, 답, 위시, 일정, 노트, 월경 기록과 올린 사진이 모두 지워져요.</li>

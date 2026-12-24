@@ -5,7 +5,8 @@ import { getPeople, displayName } from "@/lib/data";
 import { formatDate, formatMonth, monthRange, parseMonth, timeAgo, todayKST } from "@/lib/time";
 import { MonthNav } from "@/components/month-nav";
 import { signPhotos } from "@/lib/photos";
-import { Badge, Card, Empty, LinkButton, Loading, PageHeader, Segments, cx } from "@/components/ui";
+import { Badge, Card, Empty, LinkButton, Loading, PageHeader, cx } from "@/components/ui";
+import { Segments } from "@/components/segments";
 
 export default function DiaryList(props: PageProps<"/diary">) {
   return (

@@ -39,6 +39,7 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
   // 이 곳에서 시작한 일정들
   const { data: plans } = w.kind === "place" ? await supabase.from("plans").select("id, title, start_on").eq("wish_id", w.id).order("created_at") : { data: null };
   const mine = w.author_id === user.id;
+  const noun = isWishKind(w.kind) ? WISH_KINDS[w.kind].noun : "항목";
   const by = partner ? `${mine ? "내가" : josa(displayName(partner), "이/가")} 추가했어요` : null;
 
   return (
@@ -120,7 +121,11 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
       <form action={deleteWish} className="flex justify-center">
         <input type="hidden" name="id" value={w.id} />
         <input type="hidden" name="back" value="1" />
-        <ConfirmDelete label="이 항목 삭제" confirmLabel="정말 삭제할까요?" className="px-4 py-2 text-sm text-stone-400" />
+        <ConfirmDelete
+          label={`이 ${noun} 삭제`}
+          title={`${josa(w.title, "을/를")} 삭제할까요?`}
+          desc={`${w.done && (w.review || w.photos?.length) ? "남긴 후기와 사진도 함께 지워져요. " : ""}${partner ? "상대의 목록에서도 사라지고 " : ""}되돌릴 수 없어요.`}
+        />
       </form>
     </>
   );

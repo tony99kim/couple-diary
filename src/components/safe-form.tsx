@@ -39,7 +39,7 @@ export function SafeForm({ action, errorText = "저장하지 못했어요. 고�
       >
         {children}
         {error && (
-          <p role="alert" className="px-1 text-xs font-semibold text-brand-500">
+          <p role="alert" className="px-1 text-xs font-semibold text-danger-600">
             {errorText}
           </p>
         )}

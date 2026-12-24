@@ -158,7 +158,7 @@ export function VisitForm({ id, kind, today, initial }: Props) {
         </>
       )}
 
-      {error && <p className="px-2 text-sm text-brand-600">{error}</p>}
+      {error && <p className="px-2 text-sm text-danger-600">{error}</p>}
 
       {visited ? (
         <Button size="lg" disabled={pending || uploading} onClick={() =>

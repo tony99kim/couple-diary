@@ -40,7 +40,7 @@ export function GenderPicker({ value }: { value: Gender | null }) {
         ))}
       </div>
       {error && (
-        <p role="alert" className="mt-1 px-1 text-xs font-semibold text-brand-600">
+        <p role="alert" className="mt-1 px-1 text-xs font-semibold text-danger-600">
           저장하지 못했어요. 다시 눌러 주세요.
         </p>
       )}

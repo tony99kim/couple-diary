@@ -75,7 +75,7 @@ export function FeedbackForm() {
           onBusy={setUploading}
         />
       </div>
-      {msg && <p className={cx("px-1 text-sm", msg.ok ? "text-stone-500" : "text-brand-600")}>{msg.text}</p>}
+      {msg && <p className={cx("px-1 text-sm", msg.ok ? "text-stone-500" : "text-danger-600")}>{msg.text}</p>}
       <Button size="lg" disabled={pending || uploading || !content.trim()} onClick={send}>
         {pending ? "보내는 중…" : uploading ? "사진 올리는 중…" : "💌 보내기"}
       </Button>

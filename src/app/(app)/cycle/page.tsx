@@ -8,7 +8,8 @@ import { CyclePartner } from "@/components/cycle-partner";
 import { CycleStart } from "@/components/cycle-start";
 import { GenderPicker } from "@/components/gender-picker";
 import { RefreshOnFocus } from "@/components/refresh-on-focus";
-import { Card, Empty, Loading, PageHeader, Segments } from "@/components/ui";
+import { Card, Empty, Loading, PageHeader } from "@/components/ui";
+import { Segments } from "@/components/segments";
 
 export default function CyclePage(props: PageProps<"/cycle">) {
   return (

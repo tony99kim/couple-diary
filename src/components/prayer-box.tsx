@@ -46,10 +46,10 @@ export function PrayerBox({ content, placeholder }: { content: string | null; pl
       <div className="flex items-center gap-2">
         <input name="content" defaultValue={kept ?? content ?? ""} placeholder={placeholder} className={inputClass} required autoFocus={editing} />
         <SubmitButton size="md" className="px-4" pendingText="보내는 중">
-          {content ? "수정" : "보내기"}
+          {content ? "저장" : "보내기"}
         </SubmitButton>
       </div>
-      {error && <p role="alert" className="px-1 text-xs font-semibold text-brand-500">보내지 못했어요. 쓰던 글은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.</p>}
+      {error && <p role="alert" className="px-1 text-xs font-semibold text-danger-600">보내지 못했어요. 쓰던 글은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.</p>}
     </form>
   );
 }

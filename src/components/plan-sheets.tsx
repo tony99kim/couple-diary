@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { savePlanItems, updatePlan, type PlanResult } from "@/app/actions";
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { NoteSheet } from "@/components/note-sheet";
 import { DaysPicker } from "@/components/plan-add";
 import { LinkInput, PickInputs, type Linked } from "@/components/plan-link-input";
 import { PlanGuide } from "@/components/plan-guide";
 import { PlanTextarea } from "@/components/plan-textarea";
 import { Button, cx, inputClass } from "@/components/ui";
+import { josa } from "@/lib/josa";
 import { linkName } from "@/lib/link-label";
 import { keepVotes, OPTIONS, PLAN_MAX, addPick, asLink, delayOf, durationLabel, durationOf, followers, insertItem, isApart, moveItem, optionLabel, personOption, planToText, reparsePlan, replaceItem, shiftTime, splitLink, type Plan, type PlanItem, type PlanPerson } from "@/lib/plan";
 
@@ -26,16 +28,14 @@ const stepClass = "rounded-xl bg-brand-100 px-3.5 py-2 text-sm font-bold text-br
 function useSheet(changed: boolean, onClose: () => void) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [armed, setArmed] = useState<"close" | "delete" | null>(null);
+  const [armed, setArmed] = useState(false);
   useEffect(() => {
     if (!armed) return;
-    const t = setTimeout(() => setArmed(null), 3000);
+    const t = setTimeout(() => setArmed(false), 3000);
     return () => clearTimeout(t);
   }, [armed]);
   return {
     pending,
-    armed,
-    setArmed,
     run: (work: () => Promise<PlanResult>) => {
       setError(null);
       start(async () => {
@@ -46,14 +46,14 @@ function useSheet(changed: boolean, onClose: () => void) {
     },
     close: () => {
       if (pending) return;
-      if (changed && armed !== "close") setArmed("close");
+      if (changed && !armed) setArmed(true);
       else onClose();
     },
     message:
-      armed === "close" ? (
-        <p className="text-xs font-semibold text-brand-600">고친 내용이 저장되지 않았어요. 버리려면 X를 한 번 더 눌러 주세요.</p>
+      armed ? (
+        <p className="text-xs font-semibold text-danger-600">고친 내용이 저장되지 않았어요. 버리려면 X를 한 번 더 눌러 주세요.</p>
       ) : error ? (
-        <p role="alert" className="text-sm font-semibold text-brand-600">
+        <p role="alert" className="text-sm font-semibold text-danger-600">
           {error}
         </p>
       ) : null,
@@ -241,15 +241,12 @@ export function PlanItemSheet({
         {isNew ? (
           <span />
         ) : (
-          <Button
-            variant="ghost"
-            size="sm"
+          <ConfirmDelete
             disabled={sheet.pending}
-            className={cx(sheet.armed === "delete" && "!text-brand-600")}
-            onClick={() => (sheet.armed === "delete" ? sheet.run(() => send(base, base.filter((i) => i.id !== item.id))) : sheet.setArmed("delete"))}
-          >
-            <Trash2 className="size-4" /> {sheet.armed === "delete" ? "정말 삭제?" : "삭제"}
-          </Button>
+            title={`${josa(item.title, "을/를")} 삭제할까요?`}
+            desc="이 일정 하나만 지워지고 되돌릴 수 없어요."
+            onConfirm={() => sheet.run(() => send(base, base.filter((i) => i.id !== item.id)))}
+          />
         )}
         <Button size="sm" disabled={sheet.pending || !next.title || (!isNew && !changed)} onClick={save}>
           {sheet.pending ? "저장 중…" : "저장"}
@@ -299,7 +296,7 @@ export function PlanTextSheet({ plan, days, people, onClose }: { plan: Plan; day
         {days > 1 && " “1일차” 줄 아래가 그날 일정이에요."}
       </p>
       <PlanTextarea value={text} onChange={setText} people={people} className="max-h-[50dvh] min-h-40 shrink" />
-      {over && <p role="alert" className="text-sm font-semibold text-brand-600">글이 너무 길어요. 일정은 {PLAN_MAX.items}개까지 담을 수 있어요.</p>}
+      {over && <p role="alert" className="text-sm font-semibold text-danger-600">글이 너무 길어요. 일정은 {PLAN_MAX.items}개까지 담을 수 있어요.</p>}
       {sheet.message}
       <div className="flex items-center justify-between">
         <PlanGuide people={people} days={days} startOn={plan.start_on} onPaste={(answer) => setText((now) => (now.trim() ? `${now.trimEnd()}\n\n${answer}` : answer))} />

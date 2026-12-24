@@ -42,6 +42,8 @@ const variants = {
   primary: "bg-brand-500 text-onbrand shadow-[0_6px_16px_-6px_rgb(236_90_126/0.6)] active:bg-brand-600",
   soft: "bg-brand-50 text-brand-600 active:bg-brand-100",
   ghost: "bg-transparent text-stone-500 active:bg-stone-100",
+  neutral: "bg-stone-100 text-stone-600 active:bg-stone-200",
+  danger: "bg-danger-500 text-onbrand active:opacity-90",
 };
 
 type Variant = keyof typeof variants;
@@ -128,25 +130,12 @@ export function Empty({ emoji, title, desc, action }: { emoji: string; title: st
   );
 }
 
-/** 상단 세그먼트 탭 (링크 기반) */
-export function Segments({ items }: { items: { href: string; label: ReactNode; active: boolean }[] }) {
+/** 여러 카드를 묶는 구역 (설정) */
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="-mx-5 overflow-x-auto px-5 [scrollbar-width:none]">
-      <div className="flex w-max gap-2">
-        {items.map((it) => (
-          <Link
-            key={it.href}
-            href={it.href}
-            scroll={false}
-            className={cx(
-              "whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition",
-              it.active ? "bg-ink text-onink" : "bg-white/80 text-stone-500 ring-1 ring-brand-100",
-            )}
-          >
-            {it.label}
-          </Link>
-        ))}
-      </div>
-    </div>
+    <section className="flex flex-col gap-3">
+      <h2 className="px-1 text-sm font-bold text-stone-500">{title}</h2>
+      {children}
+    </section>
   );
 }

@@ -256,9 +256,9 @@ export function PlanAdd({ userId, people: given, wish, wishes }: { userId: strin
           />
         </div>
       )}
-      {parsed.over && <p className="px-1 text-sm font-semibold text-brand-600">{TOO_LONG}</p>}
+      {parsed.over && <p className="px-1 text-sm font-semibold text-danger-600">{TOO_LONG}</p>}
       {error && (
-        <p role="alert" className="px-1 text-sm font-semibold text-brand-600">
+        <p role="alert" className="px-1 text-sm font-semibold text-danger-600">
           {error}
         </p>
       )}

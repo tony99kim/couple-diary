@@ -27,7 +27,7 @@ export function NoticeList({ list }: { list: Notice[] }) {
   return (
     <>
       {failed && (
-        <p role="alert" className="text-center text-sm font-medium text-brand-600">
+        <p role="alert" className="text-center text-sm font-medium text-danger-600">
           알림을 지우지 못했어요. 잠시 뒤 다시 눌러 주세요.
         </p>
       )}
@@ -37,7 +37,14 @@ export function NoticeList({ list }: { list: Notice[] }) {
         <div className="flex flex-col gap-1">
           {/* 보고 있던 목록까지만 지워요. 그사이 새로 온 알림은 남아요. */}
           <form action={() => run("all", () => clearNotices(list[0].created_at))} className="self-end">
-            <ConfirmDelete label="모두 지우기" confirmLabel="정말 모두 지울까요?" className="px-3 py-2 text-sm font-semibold text-stone-500" />
+            <ConfirmDelete
+              look="text"
+              label="모두 지우기"
+              title="알림을 모두 지울까요?"
+              desc="받은 알림만 사라져요. 일기나 댓글은 그대로 남아요."
+              confirmLabel="모두 지우기"
+              className="!text-sm"
+            />
           </form>
           <Card className="p-2">
             <ul className="flex flex-col">

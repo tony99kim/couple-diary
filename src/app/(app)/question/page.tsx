@@ -96,7 +96,7 @@ function Answer({ who, text }: { who: string; text?: string }) {
   return (
     <div className="rounded-2xl bg-brand-50 px-4 py-3">
       <p className="text-[11px] font-semibold text-brand-500">{who}</p>
-      <p className={cx("mt-0.5 whitespace-pre-wrap text-[15px] leading-6", text ? "text-stone-800" : "text-stone-300")}>{text ?? "아직 답하지 않았어요"}</p>
+      <p className={cx("mt-0.5 whitespace-pre-wrap text-[15px] leading-6", text ? "text-stone-800" : "text-stone-400")}>{text ?? "아직 답하지 않았어요"}</p>
     </div>
   );
 }

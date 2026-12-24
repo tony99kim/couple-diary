@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { displayName, getPeople } from "@/lib/data";
+import { josa } from "@/lib/josa";
 import { cleanItems, planPeople } from "@/lib/plan";
 import { deletePlan } from "@/app/actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
@@ -32,7 +33,7 @@ async function Detail({ params }: PageProps<"/wish/plan/[id]">) {
     <PlanBoard key={data.id} plan={{ ...data, items }} people={people} me={me.id} wishes={(wishes ?? []) as PickWish[]}>
       <form action={deletePlan}>
         <input type="hidden" name="id" value={data.id} />
-        <ConfirmDelete label="이 일정표 삭제" confirmLabel="정말 삭제할까요?" className="px-4 py-2 text-sm text-stone-500" />
+        <ConfirmDelete label="이 일정표 삭제" title={`${josa(data.title, "을/를")} 삭제할까요?`} desc={`안에 적은 일정이 모두 지워져요. ${partner ? "상대의 목록에서도 사라지고 " : ""}되돌릴 수 없어요.`} />
       </form>
     </PlanBoard>
   );

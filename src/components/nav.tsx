@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { leaveOrAsk } from "@/lib/leave-guard";
+import { scrollToTop } from "@/lib/scroll-top";
 import { BookHeart, House, MapPinned, NotebookPen, Settings } from "lucide-react";
 
 const tabs = [
@@ -43,6 +44,8 @@ export function NavBar({ pathname }: { pathname: string }) {
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey) return;
                   e.preventDefault();
+                  // 보고 있는 탭을 다시 누르면 맨 위로 올라가요
+                  if (pathname === href && window.scrollY > 0) return scrollToTop();
                   leaveOrAsk(() => router.push(href));
                 }}
                 className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[11px] font-semibold leading-4 transition ${

@@ -247,7 +247,7 @@ export function PlanComposer({ slot, day, items, wishes, people, into, open, foc
         </p>
       )}
       {error && (
-        <p role="alert" className="px-1 text-sm font-semibold text-brand-600">
+        <p role="alert" className="px-1 text-sm font-semibold text-danger-600">
           {error}
         </p>
       )}

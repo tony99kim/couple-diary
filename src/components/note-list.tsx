@@ -171,7 +171,7 @@ function NoteItem({ note: n, sortable, onOpen }: { note: PartnerNote; sortable: 
             <Links links={links} />
           </div>
         )}
-        {failed && <p className="mt-1 text-xs font-semibold text-brand-600">바꾸지 못했어요. 다시 눌러 주세요.</p>}
+        {failed && <p className="mt-1 text-xs font-semibold text-danger-600">바꾸지 못했어요. 다시 눌러 주세요.</p>}
       </div>
     </li>
   );

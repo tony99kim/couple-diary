@@ -109,7 +109,7 @@ export function PhotoPicker({ value, onChange, max = 6, onBusy }: Props) {
         )}
       </div>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
-      {error && <p className="mt-1 text-xs text-brand-600">{error}</p>}
+      {error && <p className="mt-1 text-xs text-danger-600">{error}</p>}
     </div>
   );
 }

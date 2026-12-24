@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronRight, ExternalLink, Heart, MapPin, Search, Trash2 } from "lucide-react";
+import { Check, ChevronRight, ExternalLink, Heart, MapPin, Search } from "lucide-react";
 import { deleteWishes, likeWish, markWishesDone } from "@/app/actions";
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { Stars } from "@/components/stars";
+import { useBottomBar } from "@/lib/bottom-bar";
 import { WISH_KINDS, isWishKind } from "@/lib/wish";
 import { cx, inputClass } from "@/components/ui";
 
@@ -74,19 +76,13 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
   };
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [armed, setArmed] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!armed) return;
-    const t = setTimeout(() => setArmed(false), 3000);
-    return () => clearTimeout(t);
-  }, [armed]);
+  useBottomBar(selected.size > 0);
 
   const toggle = (id: string) => {
-    setArmed(false);
     setNotice(null);
     setSelected((prev) => {
       const next = new Set(prev);
@@ -100,12 +96,10 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
   const allOn = allIds.length > 0 && allIds.every((id) => selected.has(id));
 
   const remove = () => {
-    if (!armed) return setArmed(true);
     start(async () => {
       try {
         await deleteWishes([...selected]);
         setSelected(new Set());
-        setArmed(false);
         setError(null);
       } catch {
         setError("지우지 못했어요. 다시 시도해 주세요.");
@@ -121,7 +115,6 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
       try {
         await markWishesDone(undone);
         setSelected(new Set());
-        setArmed(false);
         setError(null);
         setNotice(located ? `${undone.length}개를 오늘 ${doneWord}로 표시했어요. 눌러서 날짜와 사진을 남길 수 있어요.` : `${undone.length}개를 ${doneWord}로 표시했어요.`);
       } catch {
@@ -303,14 +296,13 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
             <button
               type="button"
               onClick={() => {
-                setArmed(false);
                 setSelected(allOn ? new Set() : new Set(allIds));
               }}
               className="whitespace-nowrap rounded-full px-2.5 py-2.5 text-sm font-semibold text-stone-500 active:bg-stone-100"
             >
               {allOn ? "해제" : "전체"}
             </button>
-            {undone.length > 0 && !armed && (
+            {undone.length > 0 && (
               <button
                 type="button"
                 disabled={pending}
@@ -321,23 +313,18 @@ export function WishList({ groups, kind, partnerName }: { groups: Group[]; kind:
                 {undone.length > 1 && ` ${undone.length}`}
               </button>
             )}
-            <button
-              type="button"
+            <ConfirmDelete
+              label={selected.size > 1 ? `삭제 ${selected.size}` : "삭제"}
+              title={`고른 ${selected.size}개를 삭제할까요?`}
+              desc={`${located ? "남긴 후기와 사진도 함께 지워져요. " : ""}${partnerName ? "상대의 목록에서도 사라지고 " : ""}되돌릴 수 없어요.`}
               disabled={pending}
-              onClick={remove}
-              className={cx(
-                (undone.length === 0 || armed) && "ml-auto",
-                "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2.5 text-sm font-bold transition active:scale-[0.97] disabled:opacity-50",
-                armed ? "bg-brand-600 text-onbrand" : "bg-stone-100 text-stone-600",
-              )}
-            >
-              <Trash2 className="size-4" />
-              {pending ? "지우는 중…" : armed ? `${selected.size}개 정말 삭제?` : selected.size > 1 ? `삭제 ${selected.size}` : "삭제"}
-            </button>
+              onConfirm={remove}
+              className={cx(undone.length === 0 && "ml-auto", "!py-2.5")}
+            />
           </div>
         </div>
       )}
-      {error && <p className="px-2 text-sm text-brand-600">{error}</p>}
+      {error && <p className="px-2 text-sm text-danger-600">{error}</p>}
     </>
   );
 }

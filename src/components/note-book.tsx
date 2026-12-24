@@ -10,6 +10,7 @@ import { NoteKinds } from "@/components/note-kinds";
 import { NoteList } from "@/components/note-list";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, Card, cx, inputClass } from "@/components/ui";
+import { useBottomBar } from "@/lib/bottom-bar";
 import { NOTE_BATCH_MAX, NOTE_MAX, isNoteKind, placeholderFor, splitNote, splitsByLine, type KindItem, type NoteKind, type PartnerNote } from "@/lib/notes";
 
 type Props = {
@@ -53,6 +54,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
   const [expanded, setExpanded] = useState<Set<NoteKind>>(new Set());
   const [editing, setEditing] = useState<PartnerNote | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  useBottomBar(true);
 
   // 쓰다 만 글은 이 기기에만 보관해요 (로그아웃하면 지워져요)
   const draftKey = `note-draft:${userId}`;
@@ -247,7 +249,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
               <NoteList kind={k} notes={visible} sortable={!q} onOpen={setEditing} onLift={() => setExpanded((e) => new Set(e).add(k))} onMove={(moved) => move(k, moved, list)} />
             )}
             {moveFailed === k && (
-              <p role="alert" className="mt-2 text-xs font-semibold text-brand-600">
+              <p role="alert" className="mt-2 text-xs font-semibold text-danger-600">
                 순서를 저장하지 못했어요. 다시 옮겨 주세요.
               </p>
             )}
@@ -309,7 +311,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
             className={cx(inputClass, "field-sizing-content max-h-[40dvh] shrink-0 resize-none leading-6")}
           />
           <div className="flex items-center justify-between gap-3">
-            <p role={error ? "alert" : undefined} className={cx("min-w-0 text-xs", error ? "font-semibold text-brand-600" : "text-stone-400")}>
+            <p role={error ? "alert" : undefined} className={cx("min-w-0 text-xs", error ? "font-semibold text-danger-600" : "text-stone-400")}>
               {tooMany ? `한 번에 ${NOTE_BATCH_MAX}개까지 담을 수 있어요` : (error ?? "나만 볼 수 있고 알림도 가지 않아요")}
             </p>
             <Button size="sm" disabled={pending || pieces === 0 || tooMany} onClick={add}>

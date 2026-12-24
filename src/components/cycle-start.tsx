@@ -102,7 +102,7 @@ export function CycleStart({ today, partnerName }: { today: string; partnerName:
         <ConsentCheck text={CYCLE_CONSENT} label="월경 기록을 저장하는 데 동의해요" checked={agreed} onChange={setAgreed} open />
       </Card>
       {error && (
-        <p role="alert" className="px-1 text-sm font-semibold text-brand-600">
+        <p role="alert" className="px-1 text-sm font-semibold text-danger-600">
           {error}
         </p>
       )}

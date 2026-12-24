@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { Trash2 } from "lucide-react";
 import { getPeople } from "@/lib/data";
 import type { FeedbackRow } from "@/lib/feedback";
 import { deleteFeedback } from "@/app/actions";
@@ -43,7 +42,7 @@ async function Content() {
             <FeedbackCard key={f.id} item={f}>
               <form action={deleteFeedback} className="-mb-1 mt-1 flex justify-end">
                 <input type="hidden" name="id" value={f.id} />
-                <ConfirmDelete label={<Trash2 className="size-4" />} confirmLabel="삭제?" className="p-1.5 text-xs text-stone-300" />
+                <ConfirmDelete look="icon" label="의견 삭제" title="보낸 의견을 삭제할까요?" desc="앱을 만든 사람도 더는 볼 수 없고, 되돌릴 수 없어요." />
               </form>
             </FeedbackCard>
           ))

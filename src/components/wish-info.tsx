@@ -114,7 +114,7 @@ export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by, area
               </div>
             </>
           )}
-          {error && <p className="px-1 text-sm text-brand-600">{error}</p>}
+          {error && <p className="px-1 text-sm text-danger-600">{error}</p>}
           <div className="mt-2 flex gap-2">
             <Button type="button" variant="ghost" className="flex-1" onClick={() => setEditing(false)}>
               취소

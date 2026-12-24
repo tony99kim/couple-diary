@@ -85,7 +85,7 @@ function Toggle({
           {label(on)}
         </button>
       </div>
-      {error && <p className="px-1 text-sm text-brand-600">{error}</p>}
+      {error && <p className="px-1 text-sm text-danger-600">{error}</p>}
     </Card>
   );
 }

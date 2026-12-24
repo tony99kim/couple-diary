@@ -30,7 +30,7 @@ export function TogetherForm({ since, today }: { since: string; today: string })
         role="status"
         className={cx(
           "mt-2 px-1 text-xs",
-          shown ? (shown.ok ? "font-semibold text-brand-500" : "font-semibold text-red-500") : "text-stone-400",
+          shown ? (shown.ok ? "font-semibold text-brand-500" : "font-semibold text-danger-600") : "text-stone-400",
         )}
       >
         {shown ? shown.msg : "둘 중 한 명만 넣으면 돼요. 사귄 날 당일이 1일이에요."}

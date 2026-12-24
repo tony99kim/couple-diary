@@ -65,11 +65,11 @@ export function CommentForm({ diaryId }: { diaryId: string }) {
       <div className="flex items-end gap-2">
         <input type="hidden" name="diary_id" value={diaryId} />
         <GrowArea name="content" required maxLength={2000} defaultValue={kept} placeholder="따뜻한 한마디" />
-        <SubmitButton aria-label="댓글 등록" className="size-12 px-0">
+        <SubmitButton aria-label="댓글 등록" className="size-12 !px-0">
           <Send className="size-5" />
         </SubmitButton>
       </div>
-      {error && <p role="alert" className="px-1 text-xs font-semibold text-brand-500">{FAIL}</p>}
+      {error && <p role="alert" className="px-1 text-xs font-semibold text-danger-600">{FAIL}</p>}
     </form>
   );
 }
@@ -104,7 +104,7 @@ export function MyCommentActions({ id, diaryId, content }: { id: string; diaryId
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="diary_id" value={diaryId} />
         <GrowArea name="content" required maxLength={2000} defaultValue={kept ?? content} autoFocus aria-label="댓글 고치기" />
-        {error && <p role="alert" className="text-xs font-semibold text-brand-500">{error}</p>}
+        {error && <p role="alert" className="text-xs font-semibold text-danger-600">{error}</p>}
         <div className="flex gap-2">
           <button
             type="button"
@@ -125,13 +125,13 @@ export function MyCommentActions({ id, diaryId, content }: { id: string; diaryId
 
   return (
     <div className="flex items-center gap-1">
-      <button type="button" onClick={() => setEditing(true)} className="px-2 pt-1 text-[11px] text-stone-300">
-        수정
+      <button type="button" onClick={() => setEditing(true)} className="rounded-full px-2 py-2 text-xs font-semibold text-stone-500 active:bg-stone-100">
+        고치기
       </button>
       <form action={deleteComment}>
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="diary_id" value={diaryId} />
-        <ConfirmDelete className="px-2 pt-1 text-[11px] text-stone-300" />
+        <ConfirmDelete look="text" title="이 댓글을 삭제할까요?" desc="지운 댓글은 되돌릴 수 없어요." />
       </form>
     </div>
   );
