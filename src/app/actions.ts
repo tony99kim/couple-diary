@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getPeople, displayName, type Gender } from "@/lib/data";
 import { sendPush } from "@/lib/push";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { isPushKind } from "@/lib/push-kinds";
 import { todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
@@ -784,21 +785,24 @@ const FEEDBACK_STATUS = ["new", "doing", "done"] as const;
 const ownPhotos = (uid: string, photos: unknown) =>
   (Array.isArray(photos) ? photos : []).filter((p): p is string => typeof p === "string" && p.startsWith(`${uid}/`)).slice(0, 3);
 
+/** 의견은 운영자에게만 가요. 앱 안 알림은 DB가 남기고, 여기서는 휴대폰 알림만 보내요. */
 export async function addFeedback(input: { kind: string; content: string; photos: string[] }) {
-  const { user, me, partner, supabase } = await getPeople();
+  const { user, me, supabase } = await getPeople();
   const content = String(input.content ?? "").trim().slice(0, 2000);
   if (!content) throw new Error("내용을 적어 주세요.");
   const kind = FEEDBACK_KINDS.includes(input.kind as (typeof FEEDBACK_KINDS)[number]) ? input.kind : "idea";
   const { error } = await supabase.from("feedback").insert({ kind, content, photos: ownPhotos(user.id, input.photos) });
   if (error) throw new Error("보내지 못했어요.");
-  const label = { idea: "✨ 추가하고 싶은 것", bug: "😣 불편한 점", review: "💬 후기" }[kind];
-  notifyPartner(partner?.id, `💌 ${displayName(me)}의 의견 · ${label}`, content.slice(0, 80), "/feedback", "feedback");
+  after(async () => {
+    const { data } = (await createAdminClient()?.from("operators").select("user_id").neq("user_id", user.id)) ?? {};
+    await sendPush((data ?? []).map((o) => o.user_id), { title: `💌 ${displayName(me)}님의 의견`, body: content.slice(0, 80), url: "/operator", tag: "feedback" });
+  });
   revalidatePath("/feedback");
 }
 
-/** 상태 바꾸기 (접수됨 / 고치는 중 / 반영 완료) + 반영 완료 때 한 줄 답장 */
+/** 운영자: 상태 바꾸기 (접수됨 / 고치는 중 / 반영 완료) + 반영 완료 때 한 줄 답장. 운영자가 아니면 DB가 막아요. */
 export async function updateFeedback(formData: FormData) {
-  const { user, me, supabase } = await getPeople();
+  const { user, supabase } = await getPeople();
   const id = text(formData, "id");
   const status = text(formData, "status");
   if (!id || !FEEDBACK_STATUS.includes(status as (typeof FEEDBACK_STATUS)[number])) return;
@@ -810,11 +814,37 @@ export async function updateFeedback(formData: FormData) {
     .select("author_id, content")
     .maybeSingle();
   if (error) throw new Error("바꾸지 못했어요.");
-  // 상대가 보낸 의견을 반영했으면 알려 줘요
   if (status === "done" && data && data.author_id !== user.id) {
-    notifyPartner(data.author_id, `✅ ${josa(displayName(me), "이/가")} 의견을 반영했어요`, reply ?? data.content.slice(0, 80), "/feedback", "feedback");
+    after(() => sendPush([data.author_id], { title: "✅ 보낸 의견이 반영됐어요", body: reply ?? data.content.slice(0, 80), url: "/feedback", tag: "feedback" }));
   }
-  revalidatePath("/feedback");
+  revalidatePath("/operator");
+}
+
+/** 운영자: 앱 설정 바꾸기. 보낸 칸만 바꾸고, 운영자가 아니면 DB가 막아요. */
+export async function saveAppConfig(formData: FormData) {
+  const { supabase } = await getPeople();
+  const patch: Record<string, unknown> = {};
+  const limit = formData.get("limit");
+  if (limit !== null) {
+    const n = Number(limit);
+    if (limit !== "none" && !(Number.isInteger(n) && n >= 0 && n <= 100000 && String(limit).trim())) throw new Error("숫자로 적어 주세요.");
+    patch.signup_limit = limit === "none" ? null : n;
+  }
+  if (formData.has("email_ready")) patch.email_ready = formData.get("email_ready") === "1";
+  for (const [k, max] of [["contact_name", 50], ["contact_email", 200], ["mail_company", 50]] as const) if (formData.has(k)) patch[k] = text(formData, k, max);
+  const { error } = await supabase.rpc("save_app_config", { patch });
+  if (error) throw new Error("저장하지 못했어요.");
+  revalidatePath("/operator");
+}
+
+/** 운영자: 메일 연결이 됐는지 내 이메일로 비밀번호 번호를 보내 봐요 */
+export async function sendTestMail(): Promise<string> {
+  const { user, supabase } = await getPeople();
+  const { data: ok } = await supabase.rpc("is_operator");
+  if (!ok) return "운영자만 보낼 수 있어요.";
+  const { error } = await supabase.auth.resetPasswordForEmail(user.email);
+  if (error?.status === 429) return "방금 보냈어요. 1분쯤 뒤에 다시 눌러 주세요.";
+  return error ? `보내지 못했어요. Supabase의 메일 설정을 확인해 주세요. (${error.code ?? error.message})` : `${user.email}로 보냈어요. 메일에 번호가 적혀 있는지 확인해 주세요.`;
 }
 
 export async function deleteFeedback(formData: FormData) {

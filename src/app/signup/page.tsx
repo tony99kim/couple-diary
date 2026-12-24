@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import { LoginForm } from "../login/login-form";
-import { LoginShell } from "../login/shell";
+import { ClosedNotice, LoginShell } from "../login/shell";
 
 export default function SignupPage({ searchParams }: PageProps<"/signup">) {
   return (
     <LoginShell subtitle="한 번만 가입하면 계속 로그인돼 있어요">
+      <ClosedNotice />
       <Suspense fallback={<LoginForm mode="signup" />}>
         <Form searchParams={searchParams} />
       </Suspense>

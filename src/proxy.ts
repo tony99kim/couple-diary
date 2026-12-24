@@ -4,8 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 // 모든 요청에서 로그인 세션을 갱신하고, 로그인 안 했으면 /login으로 보내요.
 // (가입은 DB에서 app_config.signup_limit 명까지만 허용돼요: supabase/schema.sql)
 export async function proxy(request: NextRequest) {
-  // 100일 편지(/100)는 QR 코드로 로그인 없이 여는 페이지라 그냥 통과시켜요
-  if (request.nextUrl.pathname === "/100") return NextResponse.next();
+  // 100일 편지(/100)는 QR 코드로, 처리방침은 가입 전에도 여는 페이지라 그냥 통과시켜요
+  if (["/100", "/privacy"].includes(request.nextUrl.pathname)) return NextResponse.next();
 
   let response = NextResponse.next({ request });
 

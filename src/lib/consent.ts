@@ -1,0 +1,37 @@
+/**
+ * 동의받는 내용. 뜻이 달라지게 고치면 version도 바꿔요 (누가 어느 내용에 동의했는지 DB에 남아요).
+ * 처리방침(/privacy)의 내용과 맞아야 해요.
+ */
+export const CONSENT_VERSION = "2026-12-25";
+
+export type ConsentText = { title: string; rows: { label: string; text: string }[] };
+
+export const SERVICE_CONSENT: ConsentText = {
+  title: "개인정보 수집과 이용",
+  rows: [
+    { label: "쓰는 이유", text: "가입과 로그인, 상대와 연결, 둘의 기록 저장과 알림" },
+    { label: "받는 것", text: "이메일, 비밀번호, 이름, 성별, 직접 쓴 글과 올린 사진, 알림을 켠 기기의 알림 주소" },
+    { label: "보관 기간", text: "계정을 지울 때까지" },
+    { label: "거부하면", text: "동의하지 않을 수 있지만, 가입은 할 수 없어요" },
+  ],
+};
+
+export const SENSITIVE_CONSENT: ConsentText = {
+  title: "기도와 마음 기록 (민감정보)",
+  rows: [
+    { label: "쓰는 이유", text: "기도와 기분을 기록하고 연결한 상대에게 보여 주기" },
+    { label: "받는 것", text: "직접 쓴 기도, 기분과 상태. 종교나 건강이 드러날 수 있어서 따로 물어봐요" },
+    { label: "보관 기간", text: "계정을 지울 때까지" },
+    { label: "거부하면", text: "동의하지 않을 수 있지만, 이 앱의 기본 기능이라 가입은 할 수 없어요" },
+  ],
+};
+
+export const CYCLE_CONSENT: ConsentText = {
+  title: "생리 기록 (민감정보)",
+  rows: [
+    { label: "쓰는 이유", text: "다음 생리일과 배란일 계산, 예정일 알림, 내가 고른 것만 상대에게 보여 주기" },
+    { label: "받는 것", text: "생리 시작한 날과 끝난 날, 양, 통증, 아픈 곳, 기분, 메모" },
+    { label: "보관 기간", text: "‘내 기록 모두 지우기’를 누르거나 계정을 지울 때까지" },
+    { label: "거부하면", text: "동의하지 않아도 다른 기능은 모두 그대로 쓸 수 있어요" },
+  ],
+};

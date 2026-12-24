@@ -12,7 +12,7 @@ const EXTRA_TABLES = ["feedback", "plans", "couples"] as const;
 const EVENTS = ["INSERT", "UPDATE"] as const;
 
 /**
- * 둘 중 누가 마음·기도·질문 답·일기·댓글·하트·위시·의견을 바꾸면 지금 보고 있는 화면을 바로 새로 불러와요.
+ * 둘 중 누가 마음·기도·질문 답·일기·댓글·하트·위시를 바꾸면 지금 보고 있는 화면을 바로 새로 불러와요.
  * 쓰던 글(입력칸)은 그대로 남아요. 앱을 내려 둔 동안 온 변경은 다시 열 때 한 번만 새로고침해요.
  */
 export function LiveRefresh() {

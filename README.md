@@ -24,9 +24,18 @@
 5. 앱 주소의 **/signup**에서 한 명이 가입하고 **설정 → 커플 연결**의 초대 링크를 보내면, 상대가 가입하면서 이어져요.
 
 ### 여러 커플이 쓰게 열기
-- **가입 인원**: 처음에는 두 명까지만 가입할 수 있어요. SQL Editor에서 `update public.app_config set signup_limit = 20;`처럼 바꾸고, `null`이면 제한이 없어요.
-- **메일**: Supabase 기본 메일은 팀에 속한 주소로만 가요. 다른 사람도 쓰려면 **Authentication → Emails → SMTP Settings**에 메일 서비스를 연결하고, **Confirm signup**과 **Reset password** 메일 내용에 `{{ .Token }}`(확인 번호)을 넣어요. 그다음 **Confirm email**을 켜고, 환경변수 `EMAIL_READY=1`을 넣으면 비밀번호 찾기가 나와요.
-- **새 표를 만들 때**: 함께 보는 표에는 `couple_id`와 권한을 꼭 넣어요. 규칙은 `supabase/schema.sql`의 "여러 커플이 쓸 수 있는 구조"에 있어요.
+1. **운영자 정하기**: SQL Editor에서 한 번 실행해요. 그 사람의 설정에 **운영자 화면**이 생겨요.
+   ```sql
+   insert into public.operators (user_id) select id from auth.users where email = '운영자 이메일' on conflict do nothing;
+   ```
+2. **메일**: Supabase 기본 메일은 팀에 속한 주소로만 가요. **Authentication → Emails → SMTP Settings**에 메일 서비스를 연결해요. 도메인이 없으면 Gmail로 시작할 수 있어요 (host `smtp.gmail.com`, port `465`, 아이디와 보내는 주소는 Gmail 주소, 비밀번호는 Google의 앱 비밀번호. 하루 500통까지).
+   - **Confirm signup** 메일: 제목 `가입 확인 번호`, 내용은 [`confirm-signup.html`](supabase/templates/confirm-signup.html)
+   - **Reset password** 메일: 제목 `비밀번호를 바꿀 번호`, 내용은 [`reset-password.html`](supabase/templates/reset-password.html)
+   - 운영자 화면에서 시험 메일을 보내 보고, 오면 비밀번호 찾기를 켜요. 그다음 Supabase에서 **Confirm email**을 켜요.
+3. **개인정보**: 운영자 화면에 보호책임자 연락처와 메일 회사를 적으면 `/privacy`에 나와요. 저장하는 것이나 맡기는 회사를 바꾸면 `src/app/privacy/page.tsx`와 `src/lib/consent.ts`를 같이 고쳐요.
+4. **가입 인원**: 처음에는 두 명까지예요. 운영자 화면에서 인원을 늘리거나 제한 없이 열어요.
+
+**새 표를 만들 때**: 함께 보는 표에는 `couple_id`와 권한을 꼭 넣어요. 규칙은 `supabase/schema.sql`의 "여러 커플이 쓸 수 있는 구조"에 있어요.
 
 ### 알림 키 만들기
 ```bash

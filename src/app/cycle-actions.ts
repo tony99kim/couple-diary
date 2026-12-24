@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getPeople } from "@/lib/data";
+import { CONSENT_VERSION } from "@/lib/consent";
 import { todayKST } from "@/lib/time";
 import { CYCLE_MOODS, MEMO_MAX, MIN_GAP, SYMPTOMS, addDays, daysBetween, isDay, type CycleSettings } from "@/lib/cycle";
 
@@ -19,12 +20,15 @@ const pick = (v: unknown, list: readonly string[]) => (Array.isArray(v) ? list.f
 const isPast = (d: unknown): d is string => isDay(d) && d <= todayKST() && d >= "2000-01-01";
 
 /** 처음 켜기: 최근 시작일(없어도 돼요)과 평소 주기, 공개 범위 */
-export async function startCycle(input: { starts: string[]; usualCycle: number | null; usualPeriod: number; share: "none" | "dates" | "all" }): Promise<CycleResult> {
+export async function startCycle(input: { starts: string[]; usualCycle: number | null; usualPeriod: number; share: "none" | "dates" | "all"; agreed: boolean }): Promise<CycleResult> {
   const { user, supabase } = await getPeople();
   const starts = [...new Set(input.starts)].sort();
   if (starts.length > 6 || !starts.every(isPast)) return { ok: false, reason: "date" };
   if (starts.some((d, i) => i > 0 && daysBetween(starts[i - 1], d) < MIN_GAP)) return { ok: false, reason: "near" };
   if (!["none", "dates", "all"].includes(input.share)) return FAILED;
+  // 건강 정보라서 따로 동의한 뒤에만 저장해요
+  if (input.agreed !== true) return FAILED;
+  if (!(await agreeCycle()).ok) return FAILED;
   if (starts.length) {
     const { error } = await supabase
       .from("cycle_periods")
@@ -41,6 +45,13 @@ export async function startCycle(input: { starts: string[]; usualCycle: number |
     share_symptoms: input.share === "all",
     updated_at: new Date().toISOString(),
   });
+  return error ? FAILED : done();
+}
+
+/** 생리 기록 저장에 동의 */
+export async function agreeCycle(): Promise<CycleResult> {
+  const { supabase } = await getPeople();
+  const { error } = await supabase.rpc("agree_cycle", { ver: CONSENT_VERSION });
   return error ? FAILED : done();
 }
 
@@ -135,7 +146,7 @@ export async function saveCycleSettings(patch: Partial<CycleSettings>): Promise<
   return data.length ? { ok: true } : { ok: false, reason: "gone" };
 }
 
-/** 내 기록과 설정을 모두 지우고 처음으로 */
+/** 내 기록과 설정을 모두 지우고 처음으로. 저장에 동의한 것도 거둬요. */
 export async function clearCycle(): Promise<CycleResult> {
   const { supabase } = await getPeople();
   const { error } = await supabase.rpc("clear_my_cycle");

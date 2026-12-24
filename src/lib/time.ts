@@ -80,3 +80,8 @@ export function daysAgoISO(n: number, now = Date.now()): string {
 export function formatTime(iso: string): string {
   return new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 }
+
+/** 12/9 */
+export function shortDate(iso: string): string {
+  return new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, month: "numeric", day: "numeric" }).format(new Date(iso)).replace(/\.\s?/g, "/").replace(/\/$/, "");
+}

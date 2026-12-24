@@ -2,8 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { ChevronRight, Trash2 } from "lucide-react";
-import { clearCycle, deletePeriod, savePeriod, saveCycleSettings, type CycleResult } from "@/app/cycle-actions";
+import { agreeCycle, clearCycle, deletePeriod, savePeriod, saveCycleSettings, type CycleResult } from "@/app/cycle-actions";
 import { CycleCalendar, OvulationNote } from "@/components/cycle-calendar";
+import { ConsentRows } from "@/components/consent-check";
+import { CYCLE_CONSENT } from "@/lib/consent";
 import { CycleLogForm } from "@/components/cycle-log";
 import { periodError } from "@/components/cycle-start";
 import { NoteSheet } from "@/components/note-sheet";
@@ -15,7 +17,7 @@ type Sheet = { kind: "period"; period: Saved | null; start: string; end: string 
 const FAIL: CycleResult = { ok: false, reason: "failed" };
 
 /** 기록하는 사람 화면 */
-export function CycleMine({ settings, periods, logs, today, partnerName }: { settings: CycleSettings; periods: Saved[]; logs: CycleLog[]; today: string; partnerName: string }) {
+export function CycleMine({ settings, periods, logs, today, partnerName, agreed }: { settings: CycleSettings; periods: Saved[]; logs: CycleLog[]; today: string; partnerName: string; agreed: boolean }) {
   const [sheet, setSheet] = useState<Sheet>(null);
   const view = buildCycle({ periods, usual_cycle: settings.usual_cycle, usual_period: settings.usual_period, ovulation: settings.track_ovulation }, today);
   const byDay = new Map(logs.map((l) => [l.day, l]));
@@ -30,6 +32,7 @@ export function CycleMine({ settings, periods, logs, today, partnerName }: { set
 
   return (
     <>
+      {!agreed && <AskConsent />}
       <Card>
         <p className="text-[13px] font-semibold text-stone-500">{h.label}</p>
         <p className="text-[34px] font-extrabold leading-tight tracking-tight text-brand-600">{h.big}</p>
@@ -123,6 +126,38 @@ export function CycleMine({ settings, periods, logs, today, partnerName }: { set
         </NoteSheet>
       )}
     </>
+  );
+}
+
+/** 동의를 받기 전부터 쓰던 사람에게 한 번 물어봐요. 기록은 그대로예요. */
+function AskConsent() {
+  const [error, setError] = useState(false);
+  const [pending, run] = useTransition();
+  return (
+    <Card>
+      <h2 className="text-[15px] font-bold text-stone-800">생리 기록을 계속 저장해도 될까요?</h2>
+      <p className="mb-3 mt-0.5 break-keep text-xs leading-5 text-stone-500">건강 정보라서 한 번 따로 여쭤봐요. 원하지 않으면 맨 아래 ‘내 기록 모두 지우기’로 지울 수 있어요.</p>
+      <ConsentRows text={CYCLE_CONSENT} className="mb-3" />
+      {error && (
+        <p role="alert" className="mb-2 px-1 text-xs font-semibold text-brand-600">
+          저장하지 못했어요. 다시 눌러 주세요.
+        </p>
+      )}
+      <Button
+        type="button"
+        className="w-full"
+        disabled={pending}
+        onClick={() =>
+          run(async () => {
+            setError(false);
+            const r = await agreeCycle().catch(() => FAIL);
+            if (!r.ok) setError(true);
+          })
+        }
+      >
+        {pending ? "저장하는 중…" : "동의해요"}
+      </Button>
+    </Card>
   );
 }
 
@@ -230,7 +265,7 @@ function Sharing({ settings, partnerName }: { settings: CycleSettings; partnerNa
         }}
         className={cx("mt-2 w-full py-2 text-center text-xs font-semibold", armed ? "text-brand-600" : "text-stone-500")}
       >
-        {armed ? "한 번 더 누르면 모든 기록이 지워지고 되돌릴 수 없어요" : "내 기록 모두 지우기"}
+        {armed ? "한 번 더 누르면 모든 기록과 저장 동의가 지워지고 되돌릴 수 없어요" : "내 기록 모두 지우기"}
       </button>
     </Card>
   );

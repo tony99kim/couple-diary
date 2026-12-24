@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { Plus } from "lucide-react";
 import { startCycle, type CycleResult } from "@/app/cycle-actions";
+import { ConsentCheck } from "@/components/consent-check";
+import { CYCLE_CONSENT } from "@/lib/consent";
 import { Button, Card, cx, inputClass } from "@/components/ui";
 
 const SHARES = (name: string) =>
@@ -27,6 +29,7 @@ export function CycleStart({ today, partnerName }: { today: string; partnerName:
   const [cycle, setCycle] = useState("");
   const [length, setLength] = useState("");
   const [share, setShare] = useState<"none" | "dates" | "all" | null>(null);
+  const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -36,9 +39,10 @@ export function CycleStart({ today, partnerName }: { today: string; partnerName:
     if (c !== null && !(Number.isInteger(c) && c >= 15 && c <= 60)) return setError("평소 주기는 15일에서 60일 사이로 적어 주세요.");
     if (!(Number.isInteger(l) && l >= 1 && l <= 14)) return setError("생리 기간은 1일에서 14일 사이로 적어 주세요.");
     if (!share) return setError(`${partnerName}에게 보여 줄 것을 골라 주세요.`);
+    if (!agreed) return setError("바로 위 ‘기록 저장 동의’에 체크해 주세요.");
     setError(null);
     start(async () => {
-      const r = await startCycle({ starts: starts.filter(Boolean), usualCycle: c, usualPeriod: l, share }).catch((): CycleResult => ({ ok: false, reason: "failed" }));
+      const r = await startCycle({ starts: starts.filter(Boolean), usualCycle: c, usualPeriod: l, share, agreed }).catch((): CycleResult => ({ ok: false, reason: "failed" }));
       if (!r.ok) setError(periodError(r));
     });
   };
@@ -92,6 +96,10 @@ export function CycleStart({ today, partnerName }: { today: string; partnerName:
             </button>
           ))}
         </div>
+      </Card>
+      <Card>
+        <h2 className="mb-2 text-[15px] font-bold text-stone-800">기록 저장 동의</h2>
+        <ConsentCheck text={CYCLE_CONSENT} label="생리 기록을 저장하는 데 동의해요" checked={agreed} onChange={setAgreed} open />
       </Card>
       {error && (
         <p role="alert" className="px-1 text-sm font-semibold text-brand-600">
