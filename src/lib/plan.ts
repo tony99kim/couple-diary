@@ -12,9 +12,12 @@ export type PlanItem = {
   start: string | null;
   end: string | null;
   title: string;
-  /** 후보 장소들과 그중 정한 곳 */
+  /** 후보 장소들 */
   picks: string[];
+  /** 예전에 누가 골랐는지 없이 정해 둔 곳. 이제는 votes에 저장하고, 누가 새로 고르면 비워요. */
   picked: string | null;
+  /** 사람마다 고른 후보 (프로필 id → 장소 이름) */
+  votes: Record<string, string>;
   /** 후보 장소의 지도·인스타 링크 (장소 이름 → 주소). 일정 자체의 링크는 메모에 있어요. */
   links: Record<string, string>;
   memo: string;
@@ -336,7 +339,7 @@ export function parsePlan(raw: string, { dates = false, people = [] }: ParseOpti
       title = title.slice(0, PLAN_MAX.item);
     }
     if (own) used = true;
-    items.push({ id: newItemId(), day, option: own, start, end, title, picks, picked: null, links, memo: memo.slice(0, PLAN_MAX.memo), fixed: false });
+    items.push({ id: newItemId(), day, option: own, start, end, title, picks, picked: null, votes: {}, links, memo: memo.slice(0, PLAN_MAX.memo), fixed: false });
   }
   return { items, days, over, first };
 }
@@ -431,7 +434,7 @@ export function reparsePlan(raw: string, before: PlanItem[], opts: ParseOptions 
       const o = found[i];
       if (!o) return n;
       if (same.has(n)) return { ...o, day: n.day };
-      return { ...n, id: o.id, fixed: o.fixed && !!n.start, picked: o.picked && n.picks.includes(o.picked) ? o.picked : null };
+      return { ...n, id: o.id, fixed: o.fixed && !!n.start, picked: o.picked && n.picks.includes(o.picked) ? o.picked : null, votes: keepVotes(o.votes, n.picks) };
     }),
   };
 }
@@ -644,6 +647,27 @@ function cleanLinks(raw: unknown, picks: string[]): Record<string, string> {
   return Object.fromEntries(picks.flatMap((p) => (Object.hasOwn(from, p) && ok(from[p]) ? [[p, from[p]]] : [])));
 }
 
+/** 후보에서 빠진 장소를 고른 건 지워요 */
+export const keepVotes = (votes: Record<string, string>, picks: string[]) => Object.fromEntries(Object.entries(votes).filter(([, place]) => picks.includes(place)));
+
+function cleanVotes(raw: unknown, picks: string[]): Record<string, string> {
+  if (!raw || typeof raw !== "object") return {};
+  const votes = Object.entries(raw).flatMap(([id, place]) => (APART.test(`@${id}`) && typeof place === "string" ? [[id, shopName(place)]] : []));
+  return keepVotes(Object.fromEntries(votes.slice(0, 4)), picks);
+}
+
+/** 한 사람이 후보를 골라요. 고른 곳을 다시 누르면 풀려요. */
+export function voteItem(item: PlanItem, who: string, place: string): PlanItem {
+  const votes = Object.fromEntries(Object.entries(item.votes).filter(([id]) => id !== who));
+  return { ...item, picked: null, votes: item.votes[who] === place ? votes : { ...votes, [who]: place } };
+}
+
+/** 둘 다 같은 곳을 골랐으면 그곳 (예전에 정해 둔 곳도) */
+export function decidedPick(item: PlanItem): string | null {
+  const places = Object.values(item.votes);
+  return places.length > 1 && new Set(places).size === 1 ? places[0] : item.picked;
+}
+
 /** 화면이나 DB에서 온 목록을 안전한 모양으로 */
 export function cleanItems(raw: unknown): PlanItem[] {
   if (!Array.isArray(raw)) return [];
@@ -666,6 +690,7 @@ export function cleanItems(raw: unknown): PlanItem[] {
       title,
       picks,
       picked: typeof r.picked === "string" && picks.includes(shopName(r.picked)) ? shopName(r.picked) : null,
+      votes: cleanVotes(r.votes, picks),
       links: cleanLinks(r.links, picks),
       memo: str(r.memo, PLAN_MAX.memo),
       fixed: !!start && r.fixed === true,
@@ -690,7 +715,8 @@ export function mergeItems(base: PlanItem[], next: PlanItem[], now: PlanItem[]):
     const mine = n.get(id);
     if (key(b.get(id)) === key(mine)) continue; // 내가 안 건드린 일정
     if (key(c.get(id)) !== key(b.get(id)) && key(c.get(id)) !== key(mine)) return null;
-    if (mine) result.set(id, mine);
+    // 고른 후보는 votePlan이 따로 저장하니, 여기서는 늘 지금 저장된 것을 지켜요
+    if (mine) result.set(id, { ...mine, votes: keepVotes(c.get(id)?.votes ?? mine.votes, mine.picks) });
     else result.delete(id);
   }
   if (ids(now) === ids(base)) return next.map((i) => result.get(i.id)!);
@@ -714,6 +740,6 @@ export function planRoute(items: PlanItem[]): string {
   return items
     .filter((i, n) => !i.option || i.option === "A" || (isApart(i.option) && !isApart(items[n - 1]?.option)))
     .slice(0, 6)
-    .map((i) => (isApart(i.option) ? "따로" : i.picked ?? i.title))
+    .map((i) => (isApart(i.option) ? "따로" : decidedPick(i) ?? i.title))
     .join(" → ");
 }

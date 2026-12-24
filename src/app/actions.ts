@@ -1085,6 +1085,38 @@ export async function savePlanItems(id: string, base: PlanItem[], next: PlanItem
   return { ok: false, reason: "failed" };
 }
 
+/** 후보 장소에서 내가 고른 곳만 바꿔요 (null이면 풀기). 둘이 동시에 골라도 서로 지우지 않아요. */
+export async function votePlan(id: string, itemId: string, place: string | null): Promise<PlanResult> {
+  const { me, supabase } = await getPeople();
+  for (let i = 0; i < 4; i++) {
+    const { data: now, error } = await supabase.from("plans").select("items, updated_at").eq("id", String(id)).maybeSingle();
+    if (error) return { ok: false, reason: "failed" };
+    if (!now) return { ok: false, reason: "gone" };
+    const items = cleanItems(now.items);
+    const item = items.find((x) => x.id === itemId);
+    if (!item || (place !== null && !item.picks.includes(place))) {
+      revalidatePath("/wish", "layout");
+      return { ok: false, reason: "stale" };
+    }
+    if ((item.votes[me.id] ?? null) === place && !item.picked) return { ok: true };
+    delete item.votes[me.id];
+    if (place !== null) item.votes[me.id] = place;
+    item.picked = null;
+    const { data, error: failed } = await supabase
+      .from("plans")
+      .update({ items, updated_at: new Date().toISOString() })
+      .eq("id", String(id))
+      .eq("updated_at", now.updated_at)
+      .select("id");
+    if (failed) return { ok: false, reason: "failed" };
+    if (data.length > 0) {
+      revalidatePath("/wish", "layout");
+      return { ok: true };
+    }
+  }
+  return { ok: false, reason: "failed" };
+}
+
 export async function deletePlan(formData: FormData) {
   const { supabase } = await getPeople();
   const { error } = await supabase.from("plans").delete().eq("id", text(formData, "id"));

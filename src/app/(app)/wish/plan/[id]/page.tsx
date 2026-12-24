@@ -29,7 +29,7 @@ async function Detail({ params }: PageProps<"/wish/plan/[id]">) {
   const items = cleanItems(data.items);
   const people = planPeople([me, ...(partner ? [partner] : [])].map((p) => ({ id: p.id, name: displayName(p) })), items);
   return (
-    <PlanBoard key={data.id} plan={{ ...data, items }} people={people} wishes={(wishes ?? []) as PickWish[]}>
+    <PlanBoard key={data.id} plan={{ ...data, items }} people={people} me={me.id} wishes={(wishes ?? []) as PickWish[]}>
       <form action={deletePlan}>
         <input type="hidden" name="id" value={data.id} />
         <ConfirmDelete label="이 일정표 삭제" confirmLabel="정말 삭제할까요?" className="px-4 py-2 text-sm text-stone-500" />

@@ -20,7 +20,11 @@ type Props = {
   startOn: string | null;
   wishes: PickWish[];
   people: PlanPerson[];
-  /** 바로 바꾸기 (후보 고르기, 순서, 한 줄 추가). 저장됐는지 알려 줘요. */
+  /** 보고 있는 사람의 프로필 id */
+  me: string;
+  /** 후보 장소를 내 것으로 고르기 */
+  onPick: (item: PlanItem, place: string) => void;
+  /** 바로 바꾸기 (순서, 한 줄 추가). 저장됐는지 알려 줘요. */
   commit: (next: PlanItem[], days?: number) => Promise<boolean>;
   /** 고치기 창에서 저장 */
   save: (base: PlanItem[], next: PlanItem[]) => Promise<PlanResult>;
@@ -32,7 +36,7 @@ type Props = {
 };
 
 /** 날마다의 일정과 한 줄씩 적는 칸. 만들 때와 고칠 때 똑같이 써요. */
-export function PlanDays({ items, days, startOn, wishes, people, commit, save, card, onDraft, onDate }: Props) {
+export function PlanDays({ items, days, startOn, wishes, people, me, onPick, commit, save, card, onDraft, onDate }: Props) {
   const [open, setOpen] = useState<{ item: PlanItem; isNew: boolean; near?: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // "나누기"를 눌렀지만 아직 일정을 안 넣은 빈 묶음
@@ -42,15 +46,13 @@ export function PlanDays({ items, days, startOn, wishes, people, commit, save, c
   const write = (slot: string | null) => setWriting({ slot, tapped: true });
   const slotProps = (slot: string) => ({ slot, open: writing.slot === slot, focus: writing.tapped, onOpen: () => write(slot), onClose: () => write(null) });
 
-  /** 후보 장소 정하기. 정한 곳을 다시 누르면 풀려요. */
-  const pick = (item: PlanItem, place: string) => commit(items.map((i) => (i.id === item.id ? { ...i, picked: i.picked === place ? null : place } : i)));
   const move = (group: string[], id: string, overId: string) => {
     const next = reorderItems(items, group, id, overId);
     setNotice(next ? null : "시간을 고정한 일정은 건너갈 수 없어요. 옮기려면 고정을 먼저 풀어 주세요.");
     if (next && next !== items) commit(next);
   };
   const create = (day: number, option: string | null, start: string | null, near?: string) =>
-    setOpen({ isNew: true, near, item: { id: newItemId(), day, option, start, end: null, title: "", picks: [], picked: null, links: {}, memo: "", fixed: false } });
+    setOpen({ isNew: true, near, item: { id: newItemId(), day, option, start, end: null, title: "", picks: [], picked: null, votes: {}, links: {}, memo: "", fixed: false } });
 
   /** 갈림 묶음에 다음 안(C안, D안…)을 하나 더 */
   const addOption = (group: PlanItem[]) => {
@@ -63,7 +65,7 @@ export function PlanDays({ items, days, startOn, wishes, people, commit, save, c
     if (ok) setSplit(null);
     return ok;
   };
-  const rows = { onEdit: (item: PlanItem) => setOpen({ item, isNew: false }), onPick: pick, onMove: move };
+  const rows = { onEdit: (item: PlanItem) => setOpen({ item, isNew: false }), pick: { me, people, onPick }, onMove: move };
 
   return (
     <>
@@ -72,8 +74,8 @@ export function PlanDays({ items, days, startOn, wishes, people, commit, save, c
           {notice}
         </p>
       )}
-      {items.some((i) => i.picks.length > 1 && !i.picked) ? (
-        <Tip id="plan-pick" className={card ? undefined : "mb-4"}>후보 장소는 누르면 그곳으로 정해지고, 다시 누르면 풀려요.</Tip>
+      {items.some((i) => i.picks.length > 1) ? (
+        <PickTip className={card ? undefined : "mb-4"} />
       ) : (
         items.length > 1 && <Tip id="plan-drag" className={card ? undefined : "mb-4"}>일정을 꾹 눌러 끌면 순서가 바뀌고 시간도 맞춰져요. 살짝 누르면 고칠 수 있어요.</Tip>
       )}
@@ -154,11 +156,20 @@ export function PlanDays({ items, days, startOn, wishes, people, commit, save, c
 /** 펼친 칸이 이 묶음의 것이면 어느 안(사람)인지 */
 const columnOf = (slot: string | null, prefix: string) => (slot?.startsWith(prefix) ? slot.slice(prefix.length) : null);
 
+/** 후보 고르기에 필요한 것. 보는 화면과 고치는 화면이 같이 써요. */
+export type Pick = { me: string; people: PlanPerson[]; onPick: (item: PlanItem, place: string) => void };
+
+export const PickTip = ({ className }: { className?: string }) => (
+  <Tip id="plan-vote" className={className}>
+    후보 장소는 각자 하나씩 고를 수 있어요. 둘이 같은 곳을 고르면 “둘 다”로 바뀌고, 다시 누르면 풀려요.
+  </Tip>
+);
+
 type RowsProps = {
   id: string;
   items: PlanItem[];
   onEdit: (i: PlanItem) => void;
-  onPick: (i: PlanItem, place: string) => void;
+  pick: Pick;
   onMove: (group: string[], id: string, overId: string) => void;
   /** 두 사람 일정을 나란히 놓을 때처럼 좁은 칸 */
   narrow?: boolean;
@@ -168,7 +179,7 @@ type SplitProps = Omit<RowsProps, "items"> & { groups: PlanGroup[]; composer: (o
 const onlyVertical: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
 /** 이어진 일정들. 꾹 누르면(PC는 바로 끌면) 집어서 순서를 바꿔요. */
-function Rows({ id, items, onEdit, onPick, onMove, narrow }: RowsProps) {
+function Rows({ id, items, onEdit, pick, onMove, narrow }: RowsProps) {
   const sensors = useSensors(
     // 꾹 눌러야 집혀요. 그 전에 손가락이 움직이면 평소처럼 화면이 내려가요.
     useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
@@ -193,7 +204,7 @@ function Rows({ id, items, onEdit, onPick, onMove, narrow }: RowsProps) {
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <ul>
           {items.map((i, n) => (
-            <Row key={i.id} item={i} narrow={narrow} overlap={overlapOf(items[n - 1], i)} onEdit={() => onEdit(i)} onPick={(p) => onPick(i, p)} />
+            <Row key={i.id} item={i} narrow={narrow} overlap={overlapOf(items[n - 1], i)} onEdit={() => onEdit(i)} pick={pick} />
           ))}
         </ul>
       </SortableContext>
@@ -245,8 +256,8 @@ function OptionBlock({ id, groups, onAdd, composer, writing, onWrite, ...rows }:
 }
 
 export const TONES = [
-  { box: "bg-mint-100/60", name: "text-mint-700" },
-  { box: "bg-brand-50", name: "text-brand-600" },
+  { box: "bg-mint-100/60", name: "text-mint-700", chip: "bg-mint-100 text-mint-700 ring-1 ring-mint-600/40" },
+  { box: "bg-brand-50", name: "text-brand-600", chip: "bg-brand-100 text-brand-600 ring-1 ring-brand-300" },
 ];
 
 export const apartColumns = (people: PlanPerson[], groups: PlanGroup[]) =>
@@ -293,7 +304,7 @@ export function Rejoin({ apart, groups, meet, people }: { apart: boolean; groups
   );
 }
 
-function Row({ item, overlap, narrow, onEdit, onPick }: { item: PlanItem; overlap: number; narrow?: boolean; onEdit: () => void; onPick: (place: string) => void }) {
+function Row({ item, overlap, narrow, onEdit, pick }: { item: PlanItem; overlap: number; narrow?: boolean; onEdit: () => void; pick: Pick }) {
   const { listeners, attributes, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id });
   return (
     <li
@@ -304,7 +315,7 @@ function Row({ item, overlap, narrow, onEdit, onPick }: { item: PlanItem; overla
       className={cx("group relative flex touch-manipulation select-none pb-4 [-webkit-touch-callout:none]", isDragging && "z-10 rounded-2xl bg-white pt-3 shadow-soft ring-2 ring-brand-300")}
     >
       {!narrow && !isDragging && <RowLine />}
-      <RowBody item={item} overlap={overlap} narrow={narrow} onPick={onPick} button={{ ref: setActivatorNodeRef, "aria-describedby": attributes["aria-describedby"], onClick: onEdit }} />
+      <RowBody item={item} overlap={overlap} narrow={narrow} pick={pick} button={{ ref: setActivatorNodeRef, "aria-describedby": attributes["aria-describedby"], onClick: onEdit }} />
     </li>
   );
 }
@@ -318,15 +329,13 @@ type RowBodyProps = {
   narrow?: boolean;
   /** 고치는 화면에서만. 없으면 보기만 해요. */
   button?: React.ComponentProps<"button">;
-  onPick?: (place: string) => void;
+  pick: Pick;
 };
 
 /** 일정 한 줄의 내용. 보는 화면과 고치는 화면이 같이 써요. */
-export function RowBody({ item, overlap, narrow, button, onPick }: RowBodyProps) {
+export function RowBody({ item, overlap, narrow, button, pick }: RowBodyProps) {
   const links = item.memo.match(/https?:\/\/[^\s<>"']+/gi) ?? [];
   const memo = item.memo.replace(/https?:\/\/[^\s<>"']+/gi, "").trim();
-  // 볼 때는 정한 곳이 있으면 그곳만
-  const picks = !onPick && item.picked ? [item.picked] : item.picks;
   const line = cx("w-full text-left", !narrow && "flex");
   const text = (
     <>
@@ -366,40 +375,11 @@ export function RowBody({ item, overlap, narrow, button, onPick }: RowBodyProps)
       ) : (
         <div className={line}>{text}</div>
       )}
-      {(picks.length > 0 || links.length > 0) && (
+      {(item.picks.length > 0 || links.length > 0) && (
         <div className={cx("flex flex-wrap gap-1.5", !narrow && "pl-[74px]", !narrow && item.end && !memo && !overlap ? "-mt-1.5" : "mt-2")}>
-          {picks.map((p) => {
-            const on = item.picked === p;
-            const label = (
-              <>
-                {on && "✓ "}
-                {p}
-              </>
-            );
-            const box = cx("min-w-0 break-words py-1.5 pl-3 text-left", item.links[p] ? "pr-1.5" : "pr-3");
-            return (
-              <span
-                key={p}
-                className={cx(
-                  "inline-flex min-w-0 max-w-full items-stretch rounded-full text-[13px] font-semibold transition",
-                  on ? "bg-brand-100 text-brand-600" : narrow ? "bg-white text-stone-500" : "bg-stone-100 text-stone-500",
-                )}
-              >
-                {onPick ? (
-                  <button type="button" aria-pressed={on} onClick={() => onPick(p)} className={cx(box, "transition active:scale-[0.97]")}>
-                    {label}
-                  </button>
-                ) : (
-                  <span className={box}>{label}</span>
-                )}
-                {item.links[p] && (
-                  <a href={item.links[p]} target="_blank" rel="noreferrer" aria-label={`${p} ${linkLabel(item.links[p])}`} className="flex shrink-0 items-center rounded-r-full border-l border-current/15 pl-2 pr-3 text-brand-600">
-                    <ExternalLink className="size-3.5" />
-                  </a>
-                )}
-              </span>
-            );
-          })}
+          {item.picks.map((p) => (
+            <PickChip key={p} item={item} place={p} narrow={narrow} {...pick} />
+          ))}
           {links.map((url) => (
             <a
               key={url}
@@ -415,5 +395,34 @@ export function RowBody({ item, overlap, narrow, button, onPick }: RowBodyProps)
         </div>
       )}
     </div>
+  );
+}
+
+/** 후보 장소 하나. 고른 사람의 색과 이름이 붙고, 둘 다 고른 곳은 진하게 보여요. */
+function PickChip({ item, place, narrow, me, people, onPick }: Pick & { item: PlanItem; place: string; narrow?: boolean }) {
+  const mine = item.votes[me] === place;
+  const who = people.flatMap((p, n) => (item.votes[p.id] === place ? [{ label: p.id === me ? "나" : p.label, tone: TONES[n % 2] }] : []));
+  const both = who.length > 1;
+  const url = item.links[place];
+  return (
+    <span
+      className={cx(
+        "inline-flex min-w-0 max-w-full items-stretch rounded-full text-[13px] font-semibold transition",
+        both ? "bg-brand-500 text-onbrand" : who[0] ? who[0].tone.chip : item.picked === place ? "bg-brand-100 text-brand-600" : narrow ? "bg-white text-stone-500" : "bg-stone-100 text-stone-500",
+      )}
+    >
+      <button type="button" aria-pressed={mine} onClick={() => onPick(item, place)} className={cx("flex min-w-0 items-center gap-1.5 py-1.5 pl-3 text-left transition active:scale-[0.97]", url ? "pr-2" : who[0] ? "pr-1.5" : "pr-3")}>
+        <span className="min-w-0 break-words break-keep">
+          {!who[0] && item.picked === place && "✓ "}
+          {place}
+        </span>
+        {who[0] && <span className={cx("max-w-20 shrink-0 truncate rounded-full bg-white px-2 py-0.5 text-[11px] font-bold", both && "text-brand-600")}>{both ? "💞 둘 다" : `✓ ${who[0].label}`}</span>}
+      </button>
+      {url && (
+        <a href={url} target="_blank" rel="noreferrer" aria-label={`${place} ${linkLabel(url)}`} className={cx("flex shrink-0 items-center rounded-r-full border-l border-current/15 pl-2 pr-3", !who[0] && "text-brand-600")}>
+          <ExternalLink className="size-3.5" />
+        </a>
+      )}
+    </span>
   );
 }
