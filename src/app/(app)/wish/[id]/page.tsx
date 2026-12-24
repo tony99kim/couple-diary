@@ -77,12 +77,12 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
       {plans && (plans.length > 0 || !w.done) && (
         <Card className="flex flex-col gap-2">
           {plans.map((p) => (
-            <Link key={p.id} href={`/wish/plan/${p.id}`} className="flex items-center gap-2 rounded-2xl bg-brand-50/70 px-4 py-3 text-sm font-semibold text-stone-700">
+            <Link key={p.id} href={`/plan/${p.id}`} className="flex items-center gap-2 rounded-2xl bg-brand-50/70 px-4 py-3 text-sm font-semibold text-stone-700">
               <span className="min-w-0 flex-1 truncate">🗓 {p.title}</span>
               <span className="shrink-0 text-xs text-stone-500">{p.start_on ? formatDay(p.start_on) : "날짜 미정"}</span>
             </Link>
           ))}
-          <Link href={`/wish/plan/new?wish=${w.id}`} className="py-1 text-center text-sm font-semibold text-brand-600">
+          <Link href={`/plan/new?wish=${w.id}`} className="py-1 text-center text-sm font-semibold text-brand-600">
             + {plans.length > 0 ? "일정 하나 더 짜기" : "여기 가는 일정 짜기"}
           </Link>
         </Card>

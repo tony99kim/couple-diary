@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { BookHeart, ChevronRight, Flower2, HandHeart, MessageCircleHeart, PenLine } from "lucide-react";
+import { BookHeart, ChevronRight, HandHeart, MessageCircleHeart, PenLine } from "lucide-react";
 import { getDots, getPeople, displayName, type Profile } from "@/lib/data";
 import { daysAgoISO, formatDate, timeAgo, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
@@ -114,18 +114,10 @@ async function HomeContent() {
 
   return (
     <>
-      {/* 오른쪽 위 종 바로 밑, 같은 모양. 홈은 휴대폰에 저장되는 화면이라 챙김 달력 내용은 여기에 넣지 않아요. */}
-      <Link
-        href="/cycle"
-        aria-label="챙김 달력"
-        className="absolute right-5 top-[calc(max(1.5rem,env(safe-area-inset-top))+3rem)] z-10 flex size-10 items-center justify-center rounded-full bg-white/80 text-stone-500 shadow-soft ring-1 ring-brand-100 backdrop-blur transition active:scale-[0.95] md:right-8 md:top-[5.5rem]"
-      >
-        <Flower2 className="size-5" strokeWidth={2.2} />
-      </Link>
-
-      <header className="pr-14 pt-2">
-        <p className="text-sm font-medium text-brand-500">{formatDate(new Date().toISOString())}</p>
-        <h1 className="text-[26px] font-extrabold leading-tight tracking-tight text-stone-900">
+      <header>
+        {/* 날짜는 오른쪽 위 버튼들과 한 줄 */}
+        <p className="flex h-10 items-center pr-36 text-sm font-medium text-brand-500">{formatDate(new Date().toISOString())}</p>
+        <h1 className="mt-1 text-[26px] font-extrabold leading-tight tracking-tight text-stone-900">
           {greeting},<br />
           {displayName(me)} {partner && <span className="text-brand-500">♥ {partnerName}</span>}
         </h1>

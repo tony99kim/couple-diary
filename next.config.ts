@@ -4,6 +4,13 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   poweredByHeader: false,
+  // 일정이 위시 안에 있을 때의 주소. 이미 보낸 알림이 이 주소로 열려요.
+  async redirects() {
+    return [
+      { source: "/wish/plan/:path*", destination: "/plan/:path*", permanent: false },
+      { source: "/wish", has: [{ type: "query", key: "kind", value: "plan" }], destination: "/plan", permanent: false },
+    ];
+  },
   // 보안 헤더: 다른 사이트가 우리 앱을 몰래 틀(iframe) 안에 띄우지 못하게 하는 등
   async headers() {
     return [

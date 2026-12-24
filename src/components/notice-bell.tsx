@@ -8,7 +8,7 @@ import { noticeCount } from "@/app/actions";
 import { createClient } from "@/lib/supabase/client";
 import { leaveOrAsk } from "@/lib/leave-guard";
 
-/** 우측 상단 알림 종: 안 읽은 알림 수를 보여주고, 누르면 알림함으로 가요. */
+/** 우측 상단 알림 종 (자리는 top-actions.tsx): 안 읽은 알림 수를 보여주고, 누르면 알림함으로 가요. */
 export function NoticeBell() {
   const pathname = usePathname();
   const router = useRouter();
@@ -58,7 +58,7 @@ export function NoticeBell() {
           router.push("/notices");
         });
       }}
-      className={`absolute right-5 top-[max(1.5rem,env(safe-area-inset-top))] z-10 flex size-10 items-center justify-center rounded-full shadow-soft ring-1 ring-brand-100 backdrop-blur transition active:scale-[0.95] md:right-8 md:top-10 ${
+      className={`relative flex size-10 items-center justify-center rounded-full shadow-soft ring-1 ring-brand-100 backdrop-blur transition active:scale-[0.95] ${
         open ? "bg-brand-500 text-onbrand" : "bg-white/80 text-stone-500"
       }`}
     >

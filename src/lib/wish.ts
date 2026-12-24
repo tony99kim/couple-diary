@@ -53,9 +53,8 @@ export function wishMeta(kind: unknown, custom: WishKindRow[]): WishKindMeta | n
 /** 위시 화면 위쪽 탭 하나. 순서와 숨김은 사람마다 달라요. */
 export type WishTab = { key: string; label: string; emoji: string; hidden: boolean };
 
-const PLAN_TAB = { key: "plan", label: "일정", emoji: "🗓" };
 const MEMORY_TAB = { key: "memories", label: "우리 추억", emoji: "📸" };
-const isTabKey = (k: unknown): k is string => k === "plan" || k === "memories" || isBuiltinWishKind(k) || isCustomWishKind(k);
+const isTabKey = (k: unknown): k is string => k === "memories" || isBuiltinWishKind(k) || isCustomWishKind(k);
 
 /** 저장하거나 불러온 탭 순서에서 쓸 수 있는 것만 남겨요 */
 export function cleanTabs(raw: unknown): { key: string; hidden: boolean }[] {
@@ -70,7 +69,7 @@ export function cleanTabs(raw: unknown): { key: string; hidden: boolean }[] {
 /** 내가 정한 순서대로 놓은 탭. 순서를 정한 뒤 새로 생긴 분류는 뒤에 붙어요 ("우리 추억"이 맨 끝이면 그 앞). */
 export function mergeTabs(saved: unknown, custom: WishKindRow[]): WishTab[] {
   const basic = (key: BuiltinWishKind) => ({ key, label: WISH_KINDS[key].label, emoji: WISH_KINDS[key].emoji });
-  const all = [basic("place"), PLAN_TAB, basic("food"), basic("gift"), basic("like"), ...custom, MEMORY_TAB];
+  const all = [basic("place"), basic("food"), basic("gift"), basic("like"), ...custom, MEMORY_TAB];
   const tabs = cleanTabs(saved).flatMap(({ key, hidden }) => {
     const tab = all.find((t) => t.key === key);
     return tab ? [{ key, label: tab.label, emoji: tab.emoji, hidden }] : [];

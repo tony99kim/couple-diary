@@ -42,6 +42,12 @@ const text = (fd: FormData, key: string, max = 300) => String(fd.get(key) ?? "")
 const MAX = { title: 100, diary: 20000, comment: 2000, prayer: 1000, mood: 100, answer: 2000, memo: 500, review: 3000 } as const;
 
 /** tag가 같은 알림은 쌓이지 않고 최신 것 하나로 바뀌어요. */
+/** 위시와 일정은 서로의 내용을 보여 줘서(담은 곳, 넣은 일정) 같이 새로 그려요 */
+function refreshWishAndPlan() {
+  revalidatePath("/wish", "layout");
+  revalidatePath("/plan", "layout");
+}
+
 function notifyPartner(partnerId: string | undefined, title: string, body: string, url: string, tag?: string, quiet = false) {
   if (!partnerId) return;
   const people = getPeople();
@@ -417,7 +423,7 @@ export async function toggleWish(formData: FormData) {
     .update({ done, done_at: done ? new Date().toISOString() : null })
     .eq("id", text(formData, "id"))
     .neq("done", done);
-  revalidatePath("/wish", "layout");
+  refreshWishAndPlan();
 }
 
 export async function deleteWish(formData: FormData) {
@@ -450,7 +456,7 @@ export async function markWishesDone(ids: string[]) {
     supabase.from("wishes").update(done).in("id", list).eq("kind", "gift").eq("done", false),
   ]);
   if (results.some((r) => r.error)) throw new Error("표시하지 못했어요.");
-  revalidatePath("/wish", "layout");
+  refreshWishAndPlan();
 }
 
 /** 이름·링크·메모 고치기 */
@@ -582,7 +588,7 @@ export async function saveWishTabs(input: WishTabsInput): Promise<{ ok: boolean;
   }
   const { error } = await supabase.from("wish_settings").upsert({ user_id: user.id, tabs });
   if (error) return { ok: false, reason: "failed" };
-  revalidatePath("/wish", "layout");
+  refreshWishAndPlan();
   return { ok: true };
 }
 
@@ -1131,8 +1137,8 @@ export async function addPlan(input: { id: string; title: string; startOn: strin
     .single();
   // 23505: 아까 저장은 됐는데 응답만 못 받았던 거예요
   if (error) return error.code === "23505" ? { ok: true, id: String(input.id) } : { ok: false, reason: "failed" };
-  notifyPartner(partner?.id, `🗓 새 일정 (${displayName(me)})`, title, `/wish/plan/${data.id}`, "plan");
-  revalidatePath("/wish", "layout");
+  notifyPartner(partner?.id, `🗓 새 일정 (${displayName(me)})`, title, `/plan/${data.id}`, "plan");
+  refreshWishAndPlan();
   return { ok: true, id: data.id };
 }
 
@@ -1151,7 +1157,7 @@ export async function updatePlan(id: string, input: { title?: string; startOn?: 
     .eq("id", String(id))
     .select("id");
   if (error) return { ok: false, reason: "failed" };
-  revalidatePath("/wish", "layout");
+  refreshWishAndPlan();
   return data.length > 0 ? { ok: true } : { ok: false, reason: "gone" };
 }
 
@@ -1165,7 +1171,7 @@ export async function savePlanItems(id: string, base: PlanItem[], next: PlanItem
     if (!now) return { ok: false, reason: "gone" };
     const items = mergeItems(b, n, cleanItems(now.items));
     if (!items) {
-      revalidatePath("/wish", "layout");
+      refreshWishAndPlan();
       return { ok: false, reason: "stale" };
     }
     if (items.length > PLAN_MAX.items) return { ok: false, reason: "failed" };
@@ -1177,7 +1183,7 @@ export async function savePlanItems(id: string, base: PlanItem[], next: PlanItem
       .select("id");
     if (failed) return { ok: false, reason: "failed" };
     if (data.length > 0) {
-      revalidatePath("/wish", "layout");
+      refreshWishAndPlan();
       return { ok: true };
     }
     // 읽고 쓰는 사이에 상대가 저장했으면 새 목록으로 다시 합쳐요
@@ -1195,7 +1201,7 @@ export async function votePlan(id: string, itemId: string, place: string | null)
     const items = cleanItems(now.items);
     const item = items.find((x) => x.id === itemId);
     if (!item || (place !== null && !item.picks.includes(place))) {
-      revalidatePath("/wish", "layout");
+      refreshWishAndPlan();
       return { ok: false, reason: "stale" };
     }
     if ((item.votes[me.id] ?? null) === place && !item.picked) return { ok: true };
@@ -1210,7 +1216,7 @@ export async function votePlan(id: string, itemId: string, place: string | null)
       .select("id");
     if (failed) return { ok: false, reason: "failed" };
     if (data.length > 0) {
-      revalidatePath("/wish", "layout");
+      refreshWishAndPlan();
       return { ok: true };
     }
   }
@@ -1221,6 +1227,6 @@ export async function deletePlan(formData: FormData) {
   const { supabase } = await getPeople();
   const { error } = await supabase.from("plans").delete().eq("id", text(formData, "id"));
   if (error) throw new Error("지우지 못했어요.");
-  revalidatePath("/wish", "layout");
-  redirect("/wish?kind=plan");
+  refreshWishAndPlan();
+  redirect("/plan");
 }

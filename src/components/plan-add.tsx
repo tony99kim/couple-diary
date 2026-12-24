@@ -195,7 +195,7 @@ export function PlanAdd({ userId, people: given, wish, wishes, today, on, plans 
       } catch {}
       // 이 화면은 숨은 채로 남아 있다가 다시 열릴 수 있어서, 다음 일정은 빈칸과 새 번호로 시작하게 비워 둬요
       start(() => {
-        router.replace(`/wish/plan/${res.id}`);
+        router.replace(`/plan/${res.id}`);
         typing.current.clear();
         setId(crypto.randomUUID());
         setTitle("");

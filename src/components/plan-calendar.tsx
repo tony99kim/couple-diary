@@ -43,7 +43,7 @@ function layout(week: (string | null)[], bars: Bar[]) {
   return { placed, hidden };
 }
 
-/** 일정 탭의 한 달 달력. 날짜를 누르면 그날 일정과 만들기 버튼이 아래에 나와요. */
+/** 일정 화면의 한 달 달력. 날짜를 누르면 그날 일정과 만들기 버튼이 아래에 나와요. */
 export function PlanMonth({ today, plans, milestones }: { today: string; plans: PlanDates[]; milestones: { label: string; date: string }[] }) {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [picked, setPicked] = useState<string | null>(null);
@@ -127,14 +127,14 @@ export function PlanMonth({ today, plans, milestones }: { today: string; plans: 
             </p>
           ))}
           {dayPlans.map((p) => (
-            <Link key={p.id} href={`/wish/plan/${p.id}`} className="flex items-center gap-2 rounded-2xl bg-brand-50/60 px-4 py-3 active:bg-brand-100">
+            <Link key={p.id} href={`/plan/${p.id}`} className="flex items-center gap-2 rounded-2xl bg-brand-50/60 px-4 py-3 active:bg-brand-100">
               <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-stone-800">{p.title}</span>
               <span className="shrink-0 text-xs font-semibold text-stone-500">{p.days > 1 ? `${daysLabel(p.days)} 중 ${span(p.start_on, picked)}일차` : daysLabel(p.days)}</span>
             </Link>
           ))}
           {care.days.has(picked) && <CareHint care={care} />}
           {dayPlans.length === 0 && <p className="text-sm text-stone-500">아직 잡은 일정이 없어요.</p>}
-          <LinkButton href={`/wish/plan/new?date=${picked}`} variant="soft" className="self-start">
+          <LinkButton href={`/plan/new?date=${picked}`} variant="soft" className="self-start">
             + 이날 일정 만들기
           </LinkButton>
         </div>
