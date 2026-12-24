@@ -5,9 +5,11 @@ import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { savePlanItems, updatePlan, type PlanResult } from "@/app/actions";
 import { NoteSheet } from "@/components/note-sheet";
 import { DaysPicker } from "@/components/plan-add";
+import { LinkInput, PickInputs, type Linked } from "@/components/plan-link-input";
 import { PlanTextarea } from "@/components/plan-textarea";
 import { Button, cx, inputClass } from "@/components/ui";
-import { OPTIONS, PLAN_MAX, delayOf, durationLabel, durationOf, followers, insertItem, isApart, moveItem, optionLabel, personOption, planToText, reparsePlan, replaceItem, shiftTime, type Plan, type PlanItem, type PlanPerson } from "@/lib/plan";
+import { linkName } from "@/lib/link-label";
+import { OPTIONS, PLAN_MAX, addPick, delayOf, durationLabel, durationOf, followers, insertItem, isApart, moveItem, optionLabel, personOption, planToText, reparsePlan, replaceItem, shiftTime, splitLink, type Plan, type PlanItem, type PlanPerson } from "@/lib/plan";
 
 const failText = (reason?: PlanResult["reason"]) =>
   reason === "gone"
@@ -98,18 +100,26 @@ export function PlanItemSheet({
   // 연 뒤에 상대가 고쳐서 화면이 새로 그려져도, 열 때 본 목록을 기준으로 저장해요
   const [base] = useState(items);
   const [draft, setDraft] = useState(item);
-  const [picksText, setPicksText] = useState(item.picks.join(" / "));
+  // 일정의 링크는 메모 안에 저장하지만, 고칠 때는 이름 옆에 따로 보여 줘요
+  const [was] = useState(() => splitLink(item.memo));
+  const [url, setUrl] = useState(was.url);
+  const [memo, setMemo] = useState(was.text);
+  const [cands, setCands] = useState<Linked[]>(() => item.picks.map((p) => ({ name: p, url: item.links[p] ?? "" })));
   const [shift, setShift] = useState(true);
   const set = (p: Partial<PlanItem>) => setDraft((d) => ({ ...d, ...p }));
 
-  const picks = [...new Set(picksText.split("/").map((p) => p.trim().slice(0, PLAN_MAX.pick)).filter(Boolean))].slice(0, PLAN_MAX.picks);
+  const picks: string[] = [];
+  const links: Record<string, string> = {};
+  // 한 칸에 "가게1 / 가게2"처럼 적어도 나눠요
+  for (const c of cands) c.name.split("/").map((p) => p.trim()).filter((p, n) => p || (n === 0 && c.url)).forEach((text, n) => picks.length < PLAN_MAX.picks && addPick(picks, links, { text, url: n === 0 ? c.url : "" }));
   const next: PlanItem = {
     ...draft,
-    title: draft.title.trim(),
-    memo: draft.memo.trim(),
+    title: draft.title.trim() || (url && linkName(url)),
+    memo: url === was.url && memo === was.text ? item.memo : `${memo.trim()} ${url}`.trim(),
     end: draft.start ? draft.end : null,
     fixed: draft.fixed && !!draft.start,
     picks,
+    links,
     picked: draft.picked && picks.includes(draft.picked) ? draft.picked : null,
   };
   const changed = JSON.stringify(next) !== JSON.stringify(item);
@@ -139,7 +149,16 @@ export function PlanItemSheet({
       <label className={labelClass} htmlFor="item-title">
         할 일
       </label>
-      <input id="item-title" value={draft.title} onChange={(e) => set({ title: e.target.value })} maxLength={PLAN_MAX.item} placeholder="예: 점심, 남산 케이블카" className={inputClass} />
+      <LinkInput
+        id="item-title"
+        value={{ name: draft.title, url }}
+        onChange={(v) => {
+          set({ title: v.name });
+          setUrl(v.url);
+        }}
+        max={PLAN_MAX.item}
+        placeholder="예: 점심, 남산 케이블카"
+      />
       <p className={labelClass}>
         시간 <span className="font-normal text-stone-500">(없어도 돼요)</span>
       </p>
@@ -185,11 +204,11 @@ export function PlanItemSheet({
       <label className={labelClass} htmlFor="item-picks">
         후보 장소
       </label>
-      <input id="item-picks" value={picksText} onChange={(e) => setPicksText(e.target.value)} maxLength={300} placeholder="여러 곳이면 / 로 나눠 적어요" className={inputClass} />
+      <PickInputs value={cands} onChange={setCands} />
       <label className={labelClass} htmlFor="item-memo">
         메모
       </label>
-      <input id="item-memo" value={draft.memo} onChange={(e) => set({ memo: e.target.value })} maxLength={PLAN_MAX.memo} placeholder="예약 번호, 지도 링크 등" className={inputClass} />
+      <input id="item-memo" value={memo} onChange={(e) => setMemo(e.target.value)} maxLength={PLAN_MAX.memo - url.length} placeholder="예약 번호 등" className={inputClass} />
       {days > 1 && (
         <>
           <p className={labelClass}>날</p>
@@ -272,7 +291,7 @@ export function PlanTextSheet({ plan, days, people, onClose }: { plan: Plan; day
   return (
     <NoteSheet title="글로 고치기" onClose={sheet.close} closeOnBackdrop={!changed}>
       <p className="text-xs leading-5 text-stone-500">
-        한 줄이 일정 하나예요. 괄호 안에 / 로 나누면 후보 장소, 그냥 적으면 메모가 돼요.
+        한 줄이 일정 하나예요. 괄호 안에 / 로 나누면 후보 장소, 그냥 적으면 메모가 돼요. 이름 뒤에 링크를 붙이면 눌러서 열 수 있어요.
         {days > 1 && " “1일차” 줄 아래가 그날 일정이에요."}
       </p>
       <PlanTextarea value={text} onChange={setText} people={people} className="max-h-[50dvh] min-h-40 shrink" />

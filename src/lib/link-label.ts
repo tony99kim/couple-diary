@@ -1,3 +1,6 @@
+/** 이름을 모르는 링크에 붙일 이름 ("인스타그램", "네이버 지도") */
+export const linkName = (url: string) => linkLabel(url).replace(/에서 보기$/, "").slice(0, 40);
+
 /** 링크 주소를 보기 좋은 이름으로 ("인스타그램에서 보기" 등) */
 export function linkLabel(url: string) {
   try {

@@ -46,7 +46,7 @@ export function PlanDays({ items, days, startOn, wishes, people, commit, save, c
     if (next && next !== items) commit(next);
   };
   const create = (day: number, option: string | null, start: string | null, near?: string) =>
-    setOpen({ isNew: true, near, item: { id: newItemId(), day, option, start, end: null, title: "", picks: [], picked: null, memo: "", fixed: false } });
+    setOpen({ isNew: true, near, item: { id: newItemId(), day, option, start, end: null, title: "", picks: [], picked: null, links: {}, memo: "", fixed: false } });
 
   /** 갈림 묶음에 다음 안(C안, D안…)을 하나 더 */
   const addOption = (group: PlanItem[]) => {
@@ -321,19 +321,23 @@ function Row({ item, overlap, narrow, onEdit, onPick }: { item: PlanItem; overla
         {(item.picks.length > 0 || links.length > 0) && (
           <div className={cx("flex flex-wrap gap-1.5", !narrow && "pl-[74px]", !narrow && item.end && !memo && !overlap ? "-mt-1.5" : "mt-2")}>
             {item.picks.map((p) => (
-              <button
+              <span
                 key={p}
-                type="button"
-                aria-pressed={item.picked === p}
-                onClick={() => onPick(p)}
                 className={cx(
-                  "rounded-full px-3 py-1.5 text-left text-[13px] font-semibold transition active:scale-[0.97]",
+                  "inline-flex min-w-0 max-w-full items-stretch rounded-full text-[13px] font-semibold transition",
                   item.picked === p ? "bg-brand-100 text-brand-600" : narrow ? "bg-white text-stone-500" : "bg-stone-100 text-stone-500",
                 )}
               >
-                {item.picked === p && "✓ "}
-                {p}
-              </button>
+                <button type="button" aria-pressed={item.picked === p} onClick={() => onPick(p)} className={cx("min-w-0 break-words py-1.5 pl-3 text-left transition active:scale-[0.97]", item.links[p] ? "pr-1.5" : "pr-3")}>
+                  {item.picked === p && "✓ "}
+                  {p}
+                </button>
+                {item.links[p] && (
+                  <a href={item.links[p]} target="_blank" rel="noreferrer" aria-label={`${p} ${linkLabel(item.links[p])}`} className="flex shrink-0 items-center rounded-r-full border-l border-current/15 pl-2 pr-3 text-brand-600">
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                )}
+              </span>
             ))}
             {links.map((url) => (
               <a key={url} href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1.5 text-[13px] font-semibold text-brand-600">
