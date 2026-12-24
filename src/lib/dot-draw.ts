@@ -79,11 +79,12 @@ const BAJI = {
   pal: { o: INK, j: "#e3eefb", w: "#ffffff", s: "#fde3d5", v: "#4a6db0", y: STAR, c: "#4a6db0", b: "#f1e8da", t: "#4a6db0" } as Pal,
 };
 /** 크리스마스 옷: 산타와 루돌프 */
+// 여자 산타: 털 달린 짧은 망토, 퍼지는 원피스, 부츠. 앞으로 내려온 긴 머리(h)도 같이 그려요
 const SANTA = {
-  top: ["..orrrwwwwrrro..", ".orrrrrwwrrrrro.", "orrrrrrwwrrrrrro", "orrorrrwwrrrorro", "owwokkkyykkkowwo", "osorrrrwwrrrroso"],
-  more: "orrrrrrwwrrrrrro",
-  end: ["owwwwwwwwwwwwwwo", "...okko..okko..."],
-  pal: { o: INK, r: "#d63a4a", w: "#fffaf4", k: "#3a2a2c", y: STAR, s: "#ffe1cf" } as Pal,
+  top: ["..ohhwwyywwhho..", ".orhhrrwwrrhhro.", "orrhrrrwwrrrhrro", "owwhwwwwwwwwhwwo", "osohrrrrrrrrhoso", ".oorrkkyykkrroo."],
+  more: ".orrrrrrrrrrrro.",
+  end: ["owwwwwwwwwwwwwwo", "...osso..osso...", "...obbo..obbo...", "...oooo..oooo..."],
+  pal: { o: INK, r: "#d63a4a", w: "#fffaf4", k: "#3a2a2c", y: STAR, s: "#fde3d5", h: "#3b3034", b: "#8a4a34" } as Pal,
 };
 const RUDOLPH = {
   top: ["..orrrrrrrrrro..", ".obbbbbyybbbbbo.", "obbbbccccccbbbbo", "obbobccccccbobbo", "okkobccccccbokko", ".ooobccccccbooo."],
@@ -635,7 +636,8 @@ export function drawDot(c: Ctx, o: DotPose) {
     }
     art({ rows: body.slice(0, neck), pal: s.pal }, 0, 0, P);
     art({ rows, pal: suit.pal }, s.w / 2 - 8, neck, P);
-    body.slice(neck).forEach((r, j) => [...r].forEach((ch, i) => HAIR.includes(s.pal[ch]) && P(i, neck + j, s.pal[ch])));
+    if (suit !== SANTA)
+      body.slice(neck).forEach((r, j) => [...r].forEach((ch, i) => HAIR.includes(s.pal[ch]) && P(i, neck + j, s.pal[ch])));
   } else art({ rows: body, pal: s.pal }, 0, 0, P);
 
   // 표정
