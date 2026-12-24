@@ -16,7 +16,7 @@ import { isBg, isProp } from "@/lib/dot";
 import { daysTogether } from "@/lib/together";
 import { VISIT_PHOTOS_MAX, mergePhotos, mergeReview } from "@/lib/visit";
 import { findLinkTitle } from "@/lib/link-title";
-import { NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, cleanKinds, isNoteKind, splitNote, type KindItem } from "@/lib/notes";
+import { NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, cleanKinds, defaultForm, isNoteKind, splitNote, type KindItem } from "@/lib/notes";
 import { PLAN_MAX, cleanItems, isDate, mergeItems, type PlanItem } from "@/lib/plan";
 
 /** 폼 값 꺼내기. 실수로 아주 긴 글을 붙여넣어도 앱이 무거워지지 않게 길이를 잘라요. */
@@ -890,15 +890,18 @@ export async function deleteFeedback(formData: FormData) {
 // ── 상대방 노트 (나만 봐요) ───────────────────────────
 // 상대에게 알림(notifyPartner)을 보내지 않아요. 노트를 쓴다는 것도 알 수 없어야 해요.
 type NoteInput = { kind: string; label?: string; content: string };
+/** pill: 화면에서 "짧은 단어" 형식이라 한 줄에 하나씩 나눠 담는지 (예전 화면은 안 보내요) */
+type NewNotes = NoteInput & { pill?: boolean };
 export type NoteResult = { ok: boolean; reason?: "gone" | "stale" | "failed" };
 
-const noteLabel = (kind: string, label: unknown) => (kind === "info" && typeof label === "string" ? label.trim().slice(0, NOTE_LABEL_MAX) || null : null);
+const noteLabel = (label: unknown) => (typeof label === "string" ? label.trim().slice(0, NOTE_LABEL_MAX) || null : null);
 
-export async function addNotes(input: NoteInput): Promise<NoteResult> {
+export async function addNotes(input: NewNotes): Promise<NoteResult> {
   const { user, supabase } = await getPeople();
   const { kind } = input;
   if (!isNoteKind(kind)) return { ok: false, reason: "failed" };
-  const items = splitNote(kind, String(input.content ?? ""));
+  const pill = typeof input.pill === "boolean" ? input.pill : defaultForm(kind) === "pill";
+  const items = splitNote(pill ? "pill" : "text", String(input.content ?? ""));
   if (items.length === 0 || items.length > NOTE_BATCH_MAX) return { ok: false, reason: "failed" };
   // 한꺼번에 담아도 적은 순서가 남게 순서 값을 조금씩 다르게 해요 (새것이 위, 그 안에서는 첫 줄이 위)
   const now = Date.now();
@@ -906,7 +909,7 @@ export async function addNotes(input: NoteInput): Promise<NoteResult> {
     items.map((content, i) => ({
       author_id: user.id,
       kind,
-      label: noteLabel(kind, input.label),
+      label: noteLabel(input.label),
       content,
       sort: (now + items.length - 1 - i) / 1000,
     })),
@@ -923,7 +926,7 @@ export async function updateNote(id: string, base: string, input: NoteInput): Pr
   if (!content || !isNoteKind(input.kind)) return { ok: false, reason: "failed" };
   const { data, error } = await supabase
     .from("partner_notes")
-    .update({ kind: input.kind, label: noteLabel(input.kind, input.label), content, updated_at: new Date().toISOString() })
+    .update({ kind: input.kind, label: noteLabel(input.label), content, updated_at: new Date().toISOString() })
     .eq("id", String(id))
     .eq("author_id", user.id)
     .eq("updated_at", String(base))
@@ -967,7 +970,7 @@ export async function deleteNote(id: string): Promise<NoteResult> {
   return { ok: true };
 }
 
-/** 분류의 이름·순서·숨김. base는 화면을 열 때의 updated_at (저장한 적이 없으면 null). */
+/** 분류의 이름·형식·순서·숨김. base는 화면을 열 때의 updated_at (저장한 적이 없으면 null). */
 export async function saveNoteKinds(base: string | null, input: KindItem[]): Promise<NoteResult> {
   const { user, supabase } = await getPeople();
   const kinds = cleanKinds(input);

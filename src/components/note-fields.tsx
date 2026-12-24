@@ -24,7 +24,7 @@ export function KindChips({ kinds, value, onChange }: { kinds: KindItem[]; value
   );
 }
 
-/** "알아둘 것"의 이름: 자주 쓰는 건 누르고, 없으면 직접 적어요 */
+/** "제목 붙은 글"의 제목: 자주 쓰는 건 누르고, 없으면 직접 적어요 */
 export function LabelPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className="flex flex-col gap-2">

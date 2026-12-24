@@ -40,7 +40,9 @@ export function NoteEditor({ note, kinds, userId, partnerName, onClose }: Props)
   const [armed, setArmed] = useState<"close" | "diary" | null>(null);
   const [toWish, setToWish] = useState(false);
 
-  const changed = kind !== note.kind || content !== note.content || (kind === "info" && label !== (note.label ?? ""));
+  // 제목이 있는 노트는 다른 형식의 분류에 있어도 제목을 보고 고칠 수 있어요
+  const labeled = !!note.label || !!label || kinds.find((k) => k.key === kind)?.form === "label";
+  const changed = kind !== note.kind || content !== note.content || label !== (note.label ?? "");
 
   useEffect(() => {
     try {
@@ -122,7 +124,7 @@ export function NoteEditor({ note, kinds, userId, partnerName, onClose }: Props)
     >
       {armed === "close" && <p className="text-xs font-semibold text-danger-600">수정한 내용이 저장되지 않았어요. 버리려면 X를 한 번 더 눌러 주세요.</p>}
       <KindChips kinds={kinds} value={kind} onChange={setKind} />
-      {kind === "info" && <LabelPicker value={label} onChange={setLabel} />}
+      {labeled && <LabelPicker value={label} onChange={setLabel} />}
       <textarea
         value={content}
         onChange={(e) => setContent(e.target.value)}
