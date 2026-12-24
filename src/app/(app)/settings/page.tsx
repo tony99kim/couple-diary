@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Bell, BookOpen, CalendarHeart, ChevronRight, Flower2, HeartHandshake, MessageCircleHeart, Palette, UserRound } from "lucide-react";
+import { Bell, BookOpen, CalendarHeart, ChevronRight, ClipboardList, Flower2, HeartHandshake, MessageCircleHeart, Palette, UserRound } from "lucide-react";
 import { ThemePicker } from "@/components/theme-picker";
 import { getPeople, displayName, getGenders } from "@/lib/data";
 import { saveNickname } from "@/app/actions";
@@ -28,10 +28,11 @@ export default function Settings() {
 
 async function Content() {
   const { me, partner, user, supabase } = await getPeople();
-  const [{ data: together }, { data: off }, genders] = await Promise.all([
+  const [{ data: together }, { data: off }, genders, { data: operator }] = await Promise.all([
     supabase.from("profiles").select("together_since").not("together_since", "is", null).limit(1),
     supabase.from("push_off").select("kind").eq("user_id", user.id),
     getGenders(),
+    supabase.rpc("is_operator"),
   ]);
   const viewer = genders.mine === "m";
   const since = (together?.[0]?.together_since as string | undefined) ?? "";
@@ -117,13 +118,28 @@ async function Content() {
           <ChevronRight className="size-5 text-stone-300" />
         </Card>
       </Link>
+      {operator === true && (
+        <Link href="/operator" className="block">
+          <Card className="flex items-center gap-3">
+            <span className="flex size-7 items-center justify-center rounded-full bg-brand-50 text-brand-500">
+              <ClipboardList className="size-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[15px] font-bold text-stone-800">운영자 화면</p>
+              <p className="text-xs text-stone-500">받은 의견, 가입 인원, 메일을 관리해요. 나에게만 보여요</p>
+            </div>
+            <ChevronRight className="size-5 text-stone-300" />
+          </Card>
+        </Link>
+      )}
       <Card className="flex items-center justify-between gap-3">
         <p className="min-w-0 truncate text-sm text-stone-500">{user.email}</p>
         <LogoutButton />
       </Card>
-      <Link href="/account" className="self-center px-4 py-2 text-xs text-stone-400 underline underline-offset-4">
-        계정 지우기
-      </Link>
+      <div className="flex justify-center gap-2 text-xs text-stone-500 underline underline-offset-4">
+        <Link href="/privacy" className="px-3 py-2">개인정보 처리방침</Link>
+        <Link href="/account" className="px-3 py-2">계정 지우기</Link>
+      </div>
     </>
   );
 }

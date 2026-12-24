@@ -9,7 +9,7 @@ export const PUSH_KINDS = [
   { key: "answer", emoji: "💭", label: "오늘의 질문", desc: "상대가 답했을 때" },
   { key: "wish", emoji: "📍", label: "위시와 일정", desc: "새로 담거나 ♥를 눌렀을 때" },
   { key: "cycle", emoji: "🌷", label: "달력 예정일", desc: "생리 예정일 3일 전과 1일 전 아침에" },
-  { key: "feedback", emoji: "💌", label: "의견", desc: "의견이 오거나 반영됐을 때" },
+  { key: "feedback", emoji: "💌", label: "의견", desc: "보낸 의견이 반영됐을 때" },
 ] as const;
 
 export type PushKind = (typeof PUSH_KINDS)[number]["key"];

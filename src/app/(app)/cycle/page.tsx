@@ -20,12 +20,13 @@ export default function CyclePage(props: PageProps<"/cycle">) {
 
 async function Content({ searchParams }: PageProps<"/cycle">) {
   const [{ user, partner, supabase }, { who }] = await Promise.all([getPeople(), searchParams]);
-  const [genders, settings, periods, logs, shared] = await Promise.all([
+  const [genders, settings, periods, logs, shared, consent] = await Promise.all([
     getGenders(),
     supabase.from("cycle_settings").select("usual_cycle, usual_period, track_ovulation, share_dates, share_ovulation, share_symptoms").eq("user_id", user.id).maybeSingle(),
     supabase.from("cycle_periods").select("id, start_on, end_on").eq("user_id", user.id).order("start_on", { ascending: false }).limit(500),
     supabase.from("cycle_logs").select("day, flow, pain, symptoms, moods, memo, updated_at").eq("user_id", user.id).order("day", { ascending: false }).limit(1000),
     supabase.rpc("partner_cycle"),
+    supabase.from("consents").select("agreed_at").eq("kind", "cycle").is("withdrawn_at", null).limit(1),
   ]);
   if (settings.error || periods.error || logs.error || shared.error) {
     return (
@@ -83,7 +84,7 @@ async function Content({ searchParams }: PageProps<"/cycle">) {
       {!showMine && theirs ? (
         <CyclePartner shared={theirs} today={today} name={partnerName} />
       ) : mine ? (
-        <CycleMine settings={mine} periods={periods.data as (Period & { id: string })[]} logs={logs.data as CycleLog[]} today={today} partnerName={partnerName} />
+        <CycleMine settings={mine} periods={periods.data as (Period & { id: string })[]} logs={logs.data as CycleLog[]} today={today} partnerName={partnerName} agreed={!!consent.error || !!consent.data?.length} />
       ) : (
         <CycleStart today={today} partnerName={partnerName} />
       )}

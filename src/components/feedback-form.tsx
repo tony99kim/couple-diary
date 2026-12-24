@@ -9,7 +9,7 @@ import { FEEDBACK_KIND_LABELS } from "@/lib/feedback";
 
 
 /** 의견 쓰기: 종류 고르고, 적고, 필요하면 화면 캡처를 붙여요 */
-export function FeedbackForm({ partnerName }: { partnerName: string }) {
+export function FeedbackForm() {
   const [kind, setKind] = useState<keyof typeof FEEDBACK_KIND_LABELS>("idea");
   const [content, setContent] = useState("");
   const [photos, setPhotos] = useState<string[]>([]);
@@ -26,7 +26,7 @@ export function FeedbackForm({ partnerName }: { partnerName: string }) {
         uploads.done(true);
         setContent("");
         setPhotos([]);
-        setMsg({ ok: true, text: `보냈어요! ${partnerName}에게 알림이 갔어요 💌` });
+        setMsg({ ok: true, text: "보냈어요! 반영하면 여기와 알림으로 알려 드릴게요 💌" });
       } catch {
         uploads.done(false);
         setMsg({ ok: false, text: "보내지 못했어요. 다시 시도해 주세요." });
