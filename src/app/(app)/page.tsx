@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { BookHeart, ChevronRight, HandHeart, MessageCircleHeart, PenLine } from "lucide-react";
-import { getDots, getPeople, displayName, type Profile } from "@/lib/data";
+import { getBirthdays, getDots, getPeople, displayName, type Profile } from "@/lib/data";
 import { daysAgoISO, formatDate, timeAgo, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { AnswerBox } from "@/components/answer-box";
@@ -16,6 +16,7 @@ import { MoodCard } from "@/components/mood-card";
 import { StartCard } from "@/components/start-card";
 import { TogetherCard } from "@/components/together-card";
 import { findReact, needActive } from "@/lib/mood";
+import { specialFor } from "@/lib/special";
 import { countPings, countReacts } from "@/lib/pings";
 
 export default function Home() {
@@ -47,6 +48,7 @@ async function HomeContent() {
     { data: pings },
     { data: together },
     dots,
+    birthdays,
     mySentReacts,
     myPokes,
     theirPokes,
@@ -72,6 +74,7 @@ async function HomeContent() {
     // 사귄 날 (마이그레이션 전이면 에러 → 없는 것으로)
     supabase.from("profiles").select("together_since").not("together_since", "is", null).limit(1),
     getDots(),
+    getBirthdays(),
     // 횟수는 많이 눌러도 정확하게 DB가 세어 줘요 (줄을 가져와서 세면 상한에 걸려 줄어 보여요)
     countReacts(supabase, user.id),
     countPings(supabase, user.id, "poke"),
@@ -110,7 +113,9 @@ async function HomeContent() {
   const myPrayer = prayers?.find((p) => p.author_id === user.id);
   const partnerPrayer = prayers?.find((p) => p.author_id !== user.id);
   const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" }).format(new Date()));
-  const greeting = hour < 6 ? "늦은 밤이에요" : hour < 12 ? "좋은 아침이에요" : hour < 18 ? "좋은 오후예요" : "오늘 하루 수고했어요";
+  const since = (together?.[0]?.together_since as string | undefined) ?? null;
+  const special = specialFor(today, { partnerName: partner && partnerName, since, myBirthday: birthdays.mine, partnerBirthday: birthdays.partner });
+  const greeting = special?.greeting ?? (hour < 6 ? "늦은 밤이에요" : hour < 12 ? "좋은 아침이에요" : hour < 18 ? "좋은 오후예요" : "오늘 하루 수고했어요");
 
   return (
     <>
@@ -121,20 +126,25 @@ async function HomeContent() {
           {greeting},<br />
           {displayName(me)} {partner && <span className="text-brand-500">♥ {partnerName}</span>}
         </h1>
+        {special && (
+          <p className="mt-2 text-sm font-semibold text-stone-600">
+            {special.emoji} {special.line}
+          </p>
+        )}
       </header>
 
       {!partner && <InviteCard />}
 
       <StartCard hasMood={!!me.mood_updated_at} />
 
-      <TogetherCard since={(together?.[0]?.together_since as string | undefined) ?? null} today={today} />
+      <TogetherCard since={since} today={today} />
 
       {/* 지금 우리 마음 */}
       <section>
         <SectionTitle>지금 우리 마음</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
-          <MoodCard person={me} label="나" mine cared={myNeedCared} received={receivedReacts} dot={dots.mine} />
-          <MoodCard person={partner} label={partner ? partnerName : "상대방"} cared={iCared} dot={dots.partner} />
+          <MoodCard person={me} label="나" mine cared={myNeedCared} received={receivedReacts} dot={dots.mine} outfit={special?.mine} />
+          <MoodCard person={partner} label={partner ? partnerName : "상대방"} cared={iCared} dot={dots.partner} outfit={special?.partner} />
         </div>
         {partner && (
           <div className="mt-3">

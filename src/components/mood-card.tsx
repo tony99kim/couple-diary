@@ -4,6 +4,7 @@ import type { Profile } from "@/lib/data";
 import { timeAgo } from "@/lib/time";
 import { isStale, needActive, parseNeeds, pastDayLabel } from "@/lib/mood";
 import type { Dot } from "@/lib/dot";
+import type { Outfit } from "@/lib/special";
 import { DotStage } from "@/components/dot-stage";
 import { cx } from "@/components/ui";
 
@@ -28,6 +29,7 @@ export function MoodCard({
   cared,
   received,
   dot,
+  outfit,
 }: {
   person: Profile | null;
   label: string;
@@ -35,6 +37,7 @@ export function MoodCard({
   cared?: boolean; // 이 마음의 "필요해"를 상대가 챙겨줬는지
   received?: string[]; // 이 마음에 받은 반응 이모지
   dot?: Dot | null; // 도트 친구 (있는 사람만)
+  outfit?: Outfit; // 특별한 날의 모습
 }) {
   const pastDay = pastDayLabel(person?.mood_updated_at);
   const stale = !!pastDay || isStale(person?.mood_emoji, person?.mood_updated_at);
@@ -55,6 +58,7 @@ export function MoodCard({
           dot={dot}
           emoji={person?.mood_emoji ?? (mine ? "🙂" : "🫥")}
           bubble
+          outfit={outfit}
           faded={stale}
           tapLabel={mine ? undefined : `${label}의 마음 ${person?.mood_emoji ?? "아직 없음"}, 캐릭터 톡 누르기`}
           className="-mx-1.5"

@@ -80,7 +80,7 @@ export function DotDecorate({ dot, emoji }: { dot: Dot; emoji: string | null }) 
       )}
       <Card>
         <p className="mb-1 text-sm font-semibold text-stone-600">배경</p>
-        <p className="mb-3 text-xs text-stone-400">‘지금 계절’은 계절이 바뀌면 저절로 바뀌어요.</p>
+        <p className="mb-3 text-xs text-stone-400">‘지금 계절’은 계절이 바뀌면 저절로 바뀌어요. 생일이나 명절 같은 날에는 홈에서 그날 모습이 나왔다가 다음 날 돌아와요.</p>
         <div className="grid grid-cols-3 gap-2">
           {DOT_BGS.map((b) => (
             <Tile key={b.key} on={picked.bg === b.key} label={b.label} onClick={() => pick({ bg: b.key })}>

@@ -1,4 +1,5 @@
 import { MOODS } from "@/lib/mood";
+import type { SpecialScene } from "@/lib/special";
 
 /**
  * 도트 친구: 마음 칸에서 걸어 다니는 두 사람만의 캐릭터.
@@ -41,6 +42,8 @@ export const SEASONS = [
   { key: "winter", label: "겨울" },
 ] as const;
 export type Season = (typeof SEASONS)[number]["key"];
+/** 그릴 수 있는 풍경 전부 */
+export type Scene = Season | SpecialScene;
 
 /** auto = 지금 계절에 맞춰 저절로 바뀌어요 */
 export const DOT_BGS = [{ key: "auto", label: "지금 계절" }, ...SEASONS] as const;

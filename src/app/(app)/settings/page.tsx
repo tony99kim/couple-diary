@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { Bell, BookOpen, CalendarHeart, ChevronRight, ClipboardList, Flower2, HeartHandshake, MessageCircleHeart, Palette, UserRound } from "lucide-react";
 import { ThemePicker } from "@/components/theme-picker";
-import { getPeople, displayName, getGenders } from "@/lib/data";
+import { getPeople, displayName, getBirthdays, getGenders } from "@/lib/data";
 import { saveNickname } from "@/app/actions";
 import { TogetherForm } from "@/components/together-form";
 import { josa } from "@/lib/josa";
@@ -10,6 +10,7 @@ import { todayKST } from "@/lib/time";
 import { LogoutButton } from "@/components/logout-button";
 import { PushKinds } from "@/components/push-kinds";
 import { PushToggle } from "@/components/push-toggle";
+import { BirthdayForm } from "@/components/birthday-form";
 import { GenderPicker } from "@/components/gender-picker";
 import { SafeForm } from "@/components/safe-form";
 import { SubmitButton } from "@/components/submit-button";
@@ -28,10 +29,11 @@ export default function Settings() {
 
 async function Content() {
   const { me, partner, user, supabase } = await getPeople();
-  const [{ data: together }, { data: off }, genders, { data: operator }] = await Promise.all([
+  const [{ data: together }, { data: off }, genders, birthdays, { data: operator }] = await Promise.all([
     supabase.from("profiles").select("together_since").not("together_since", "is", null).limit(1),
     supabase.from("push_off").select("kind").eq("user_id", user.id),
     getGenders(),
+    getBirthdays(),
     supabase.rpc("is_operator"),
   ]);
   const viewer = genders.mine === "m";
@@ -48,6 +50,12 @@ async function Content() {
             </div>
           </SafeForm>
           <p className="mt-2 px-1 text-xs text-stone-400">{partner ? `${displayName(partner)}의 화면에 이 이름으로 보여요.` : "상대방 화면에 이 이름으로 보여요."}</p>
+          {birthdays.mine !== undefined && (
+            <div id="birthday" className="mt-4 scroll-mt-6 border-t border-brand-100 pt-4">
+              <p className="mb-2 px-1 text-sm font-semibold text-stone-600">생일</p>
+              <BirthdayForm value={birthdays.mine} partnerName={displayName(partner)} />
+            </div>
+          )}
           {genders.mine !== undefined && (
             <div className="mt-4 border-t border-brand-100 pt-4">
               <p className="mb-2 px-1 text-sm font-semibold text-stone-600">성별</p>
