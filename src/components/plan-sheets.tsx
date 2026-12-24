@@ -7,7 +7,7 @@ import { NoteSheet } from "@/components/note-sheet";
 import { DaysPicker } from "@/components/plan-add";
 import { PlanTextarea } from "@/components/plan-textarea";
 import { Button, cx, inputClass } from "@/components/ui";
-import { OPTIONS, PLAN_MAX, delayOf, durationLabel, durationOf, followers, insertItem, moveItem, planToText, reparsePlan, replaceItem, shiftTime, type Plan, type PlanItem } from "@/lib/plan";
+import { OPTIONS, PLAN_MAX, delayOf, durationLabel, durationOf, followers, insertItem, isApart, moveItem, optionLabel, personOption, planToText, reparsePlan, replaceItem, shiftTime, type Plan, type PlanItem, type PlanPerson } from "@/lib/plan";
 
 const failText = (reason?: PlanResult["reason"]) =>
   reason === "gone"
@@ -82,6 +82,7 @@ export function PlanItemSheet({
   item,
   isNew,
   near,
+  people,
   save: send,
   onClose,
 }: {
@@ -90,6 +91,7 @@ export function PlanItemSheet({
   item: PlanItem;
   isNew: boolean;
   near?: string;
+  people: PlanPerson[];
   save: (base: PlanItem[], next: PlanItem[]) => Promise<PlanResult>;
   onClose: () => void;
 }) {
@@ -194,8 +196,8 @@ export function PlanItemSheet({
           <Chips items={Array.from({ length: days }, (_, d) => ({ value: d + 1, label: `${d + 1}일차` }))} value={draft.day} onChange={(day) => set({ day })} />
         </>
       )}
-      <p className={labelClass}>A안·B안 <span className="font-normal text-stone-500">(둘 중 고민될 때)</span></p>
-      <Chips items={[{ value: "", label: "공통" }, ...options.map((o) => ({ value: o, label: `${o}안` }))]} value={draft.option ?? ""} onChange={(o) => set({ option: o || null })} />
+      <p className={labelClass}>누가·어느 안 <span className="font-normal text-stone-500">(나눌 때만 골라요)</span></p>
+      <Chips items={[{ value: "", label: "함께" }, ...(people.length > 1 ? people.map(personOption) : []), ...options].map((o) => (typeof o === "string" ? { value: o, label: isApart(o) ? `${optionLabel(o, people)}만` : `${o}안` } : o))} value={draft.option ?? ""} onChange={(o) => set({ option: o || null })} />
       {!isNew && !changed && !item.start && (canMove(-1) || canMove(1)) && (
         <div className="flex gap-2">
           {([-1, 1] as const).map((by) => (
@@ -235,9 +237,9 @@ export function PlanItemSheet({
 }
 
 /** 전체를 글처럼 고치기 */
-export function PlanTextSheet({ plan, days, onClose }: { plan: Plan; days: number; onClose: () => void }) {
+export function PlanTextSheet({ plan, days, people, onClose }: { plan: Plan; days: number; people: PlanPerson[]; onClose: () => void }) {
   const [base] = useState(plan.items);
-  const [before] = useState(() => planToText(plan.items, days));
+  const [before] = useState(() => planToText(plan.items, days, people));
   // 고치다가 앱이 닫혀도, 그 사이 일정이 안 바뀌었으면 이어서 써요
   const draftKey = `plan-text:${plan.id}`;
   const [text, setText] = useState(() => {
@@ -262,7 +264,7 @@ export function PlanTextSheet({ plan, days, onClose }: { plan: Plan; days: numbe
   });
   const [over, setOver] = useState(false);
   const save = () => {
-    const next = reparsePlan(text, base);
+    const next = reparsePlan(text, base, { people });
     setOver(next.over);
     if (!next.over)
       sheet.run(() => savePlanItems(plan.id, base, next.items, next.days));
@@ -273,7 +275,7 @@ export function PlanTextSheet({ plan, days, onClose }: { plan: Plan; days: numbe
         한 줄이 일정 하나예요. 괄호 안에 / 로 나누면 후보 장소, 그냥 적으면 메모가 돼요.
         {days > 1 && " “1일차” 줄 아래가 그날 일정이에요."}
       </p>
-      <PlanTextarea value={text} onChange={setText} className="max-h-[50dvh] min-h-40 shrink" />
+      <PlanTextarea value={text} onChange={setText} people={people} className="max-h-[50dvh] min-h-40 shrink" />
       {over && <p role="alert" className="text-sm font-semibold text-brand-600">글이 너무 길어요. 일정은 {PLAN_MAX.items}개까지 담을 수 있어요.</p>}
       {sheet.message}
       <div className="flex justify-end">

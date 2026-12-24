@@ -7,10 +7,10 @@ import { savePlanItems } from "@/app/actions";
 import { PlanDays } from "@/components/plan-days";
 import { PlanInfoSheet, PlanTextSheet } from "@/components/plan-sheets";
 import type { PickWish } from "@/components/plan-wishes";
-import { dayLabel, daysLabel, type Plan, type PlanItem } from "@/lib/plan";
+import { dayLabel, daysLabel, type Plan, type PlanItem, type PlanPerson } from "@/lib/plan";
 
 /** 저장된 일정표. 고칠 때마다 바로 저장하고, 상대 화면에도 바로 보여요. */
-export function PlanBoard({ plan, wishes }: { plan: Plan; wishes: PickWish[] }) {
+export function PlanBoard({ plan, wishes, people }: { plan: Plan; wishes: PickWish[]; people: PlanPerson[] }) {
   const [open, setOpen] = useState<"text" | "info" | null>(null);
   const [items, showItems] = useOptimistic(plan.items);
   const [, start] = useTransition();
@@ -64,9 +64,9 @@ export function PlanBoard({ plan, wishes }: { plan: Plan; wishes: PickWish[] }) 
         </p>
       )}
 
-      <PlanDays card items={items} days={days} startOn={plan.start_on} wishes={wishes} commit={commit} save={(base, next) => savePlanItems(plan.id, base, next)} />
+      <PlanDays card items={items} days={days} startOn={plan.start_on} wishes={wishes} people={people} commit={commit} save={(base, next) => savePlanItems(plan.id, base, next)} />
 
-      {open === "text" && <PlanTextSheet plan={shown} days={days} onClose={() => setOpen(null)} />}
+      {open === "text" && <PlanTextSheet plan={shown} days={days} people={people} onClose={() => setOpen(null)} />}
       {open === "info" && <PlanInfoSheet plan={shown} onClose={() => setOpen(null)} />}
     </>
   );

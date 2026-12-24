@@ -4,7 +4,7 @@ export type PlanItem = {
   id: string;
   /** 1일차부터 */
   day: number;
-  /** "A안"/"B안"처럼 갈리는 일정이면 그 글자 */
+  /** "A안"/"B안"처럼 갈리는 일정이면 그 글자, 한 사람만 따로 하는 일정이면 "@프로필 id" */
   option: string | null;
   /** "HH:MM". 시간을 안 적었으면 null */
   start: string | null;
@@ -34,6 +34,31 @@ export const OPTIONS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
 
 /** 이미 있는 안들 다음 글자 (A, B가 있으면 C) */
 export const nextOption = (used: (string | null)[]) => OPTIONS[Math.max(-1, ...used.map((o) => (o ? OPTIONS.indexOf(o) : -1))) + 1] ?? null;
+
+// ── 따로 보내기 ────────────────────────────────────
+/** 따로 보내는 일정의 주인. label은 화면과 글("[이름] 13:00 운동")에 같이 써요. */
+export type PlanPerson = { id: string; label: string };
+
+const APART = /^@[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+export const personOption = (p: PlanPerson) => `@${p.id}`;
+/** 둘 중 고르는 안이 아니라, 한 사람만 따로 하는 일정인지 */
+export const isApart = (option: string | null | undefined) => !!option?.startsWith("@");
+export const optionLabel = (option: string, people: PlanPerson[]) => (isApart(option) ? people.find((p) => personOption(p) === option)?.label ?? "상대" : `${option}안`);
+
+/** 일정표에 나올 사람들. 누가 봐도 같은 순서이고, 글에서 헷갈리지 않게 이름이 서로 달라요. */
+export function planPeople(couple: { id: string; name: string }[], items: PlanItem[] = []): PlanPerson[] {
+  const known = [...couple].sort((a, b) => (a.id < b.id ? -1 : 1));
+  // 지금은 연결이 끊긴 사람의 일정도 글로 고칠 때 사라지지 않게
+  const others = [...new Set(items.flatMap((i) => (isApart(i.option) ? i.option!.slice(1) : [])))].filter((id) => !known.some((p) => p.id === id));
+  const used = new Set<string>();
+  return [...known, ...others.map((id) => ({ id, name: "" }))].map(({ id, name }) => {
+    const base = name.replace(/[\s[\]:：]+/g, " ").trim().slice(0, 20).trim() || "상대";
+    let label = base;
+    for (let n = 2; used.has(label); n++) label = `${base}${n}`;
+    used.add(label);
+    return { id, label };
+  });
+}
 
 export const newItemId = () => crypto.randomUUID().replaceAll("-", "").slice(0, 12);
 
@@ -156,6 +181,16 @@ function readOption(line: string): { option: string; rest: string } | null {
   return letter ? { option: OPTIONS[Number(letter) - 1] ?? letter, rest: line.slice(m[0].length).trim() } : null;
 }
 
+/** "[이름] 13:00 운동", "이름: 운동", 이름만 적은 줄 */
+function readPerson(line: string, people: PlanPerson[]): { option: string; rest: string } | null {
+  for (const p of people) {
+    const rest = [`[${p.label}]`, `${p.label}:`, `${p.label}：`].find((t) => line.startsWith(t));
+    if (rest) return { option: personOption(p), rest: line.slice(rest.length).replace(/^\s*[:：]?\s*/, "") };
+    if (line === p.label) return { option: personOption(p), rest: "" };
+  }
+  return null;
+}
+
 export type ParsedPlan = {
   items: PlanItem[];
   days: number;
@@ -165,11 +200,14 @@ export type ParsedPlan = {
   first: { month: number; date: number } | null;
 };
 
+type ParseOptions = { dates?: boolean; people?: PlanPerson[] };
+const bullet = (line: string) => line.replace(/^[-•*·▪✔✅☐□]\s*(?=\S)/u, "").trim();
+
 /**
  * 글을 한 줄씩 읽어서 일정으로 나눠요. 시간이 없는 줄도 그대로 일정이 돼요.
  * dates면 "12월 24일" 줄로도 날을 나눠요. 첫날 날짜를 받아 쓰는 만드는 화면에서만 켜요 (아니면 날짜가 사라져요).
  */
-export function parsePlan(raw: string, { dates = false } = {}): ParsedPlan {
+export function parsePlan(raw: string, { dates = false, people = [] }: ParseOptions = {}): ParsedPlan {
   let first: ParsedPlan["first"] = null;
   let numbered = false; // "1일차"로 나눈 글
   const items: PlanItem[] = [];
@@ -184,8 +222,9 @@ export function parsePlan(raw: string, { dates = false } = {}): ParsedPlan {
       if (used) option = null;
       continue;
     }
-    const d = readDay(line);
-    const at = dates && !numbered && !d ? readDate(line) : null;
+    const who = readPerson(bullet(line), people);
+    const d = who ? null : readDay(line);
+    const at = dates && !numbered && !d && !who ? readDate(line) : null;
     if (at && (first || items.length === 0)) {
       first ??= at;
       // 12월 31일 다음 1월 1일은 이듬해
@@ -206,9 +245,9 @@ export function parsePlan(raw: string, { dates = false } = {}): ParsedPlan {
       line = d.rest;
       if (!line) continue;
     }
-    line = line.replace(/^[-•*·▪✔✅☐□]\s*(?=\S)/u, "").trim();
+    line = bullet(line);
     let own = option;
-    const o = readOption(line);
+    const o = readPerson(line, people) ?? readOption(line);
     if (o) {
       if (!o.rest) {
         option = o.option;
@@ -289,22 +328,33 @@ export function addOption(text: string, caret: number): { option: string | null;
   return { option, text: lines.join("\n"), caret: lines.slice(0, start + 1).join("\n").length };
 }
 
-// ── 일정 → 글 ──────────────────────────────────────
-function itemLine(i: PlanItem): string {
-  const time = i.start ? (i.end ? `${i.start} ~ ${i.end}` : i.start) : "";
-  return [i.option && `${i.option}안`, time, i.title, i.picks.length > 0 && `(${i.picks.join(" / ")})`, i.memo && `(${i.memo})`].filter(Boolean).join(" ");
+/** 적는 칸의 "따로 보내기" 버튼. 커서 아래에 두 사람의 줄을 넣어요. */
+export function addApart(text: string, caret: number, people: PlanPerson[]): { text: string; caret: number } {
+  const lines = text.split("\n");
+  const at = text.slice(0, caret).split("\n").length - 1;
+  const filled = !!lines[at]?.trim();
+  const start = filled ? at + 1 : at;
+  lines.splice(start, filled ? 0 : 1, ...people.map((p) => `[${p.label}] `));
+  return { text: lines.join("\n"), caret: lines.slice(0, start + 1).join("\n").length };
 }
 
-export function planToText(items: PlanItem[], days: number): string {
+// ── 일정 → 글 ──────────────────────────────────────
+function itemLine(i: PlanItem, people: PlanPerson[]): string {
+  const time = i.start ? (i.end ? `${i.start} ~ ${i.end}` : i.start) : "";
+  const tag = i.option && (isApart(i.option) ? `[${optionLabel(i.option, people)}]` : `${i.option}안`);
+  return [tag, time, i.title, i.picks.length > 0 && `(${i.picks.join(" / ")})`, i.memo && `(${i.memo})`].filter(Boolean).join(" ");
+}
+
+export function planToText(items: PlanItem[], days: number, people: PlanPerson[] = []): string {
   if (items.length === 0) return "";
   return Array.from({ length: days }, (_, d) => {
-    const lines = items.filter((i) => i.day === d + 1).map(itemLine);
+    const lines = items.filter((i) => i.day === d + 1).map((i) => itemLine(i, people));
     return [...(days > 1 ? [`${d + 1}일차`] : []), ...lines].join("\n");
   }).join("\n\n");
 }
 
 /** 글로 고친 결과를 원래 일정과 맞춰요. 그대로 둔 줄은 똑같은 일정으로, 조금 고친 줄은 정한 장소를 이어받게. */
-export function reparsePlan(raw: string, before: PlanItem[], opts?: { dates?: boolean }): ParsedPlan {
+export function reparsePlan(raw: string, before: PlanItem[], opts: ParseOptions = {}): ParsedPlan {
   const { items, days, over, first } = parsePlan(raw, opts);
   const left = new Set(before);
   const take = (test: (o: PlanItem) => boolean) => {
@@ -313,7 +363,7 @@ export function reparsePlan(raw: string, before: PlanItem[], opts?: { dates?: bo
   };
   // 메모에 괄호나 "/"가 들어 있어도 그대로 둔 줄은 그대로이게, 원래 줄을 다시 읽은 모양끼리 비교해요
   const shape = (i: PlanItem) => JSON.stringify([i.option, i.start, i.end, i.title, i.picks, i.memo]);
-  const shapes = new Map(before.map((o) => [o, shape(parsePlan(itemLine(o)).items[0] ?? o)]));
+  const shapes = new Map(before.map((o) => [o, shape(parsePlan(itemLine(o, opts.people ?? []), { people: opts.people }).items[0] ?? o)]));
   const found = items.map((n) => take((o) => o.day === n.day && shapes.get(o) === shape(n)));
   items.forEach((n, i) => (found[i] ??= take((o) => shapes.get(o) === shape(n))));
   const same = new Set(items.filter((_, i) => found[i]));
@@ -333,9 +383,11 @@ export function reparsePlan(raw: string, before: PlanItem[], opts?: { dates?: bo
 }
 
 // ── 보여 주기 ──────────────────────────────────────
-export type PlanBlock = { common: PlanItem[] } | { options: { option: string; items: PlanItem[] }[] };
+export type PlanGroup = { option: string; items: PlanItem[] };
+/** apart면 둘 중 고르는 안이 아니라 두 사람이 따로 보내는 시간 */
+export type PlanBlock = { common: PlanItem[] } | { options: PlanGroup[]; apart: boolean };
 
-/** 하루 일정을 "함께 하는 일정"과 "A안/B안으로 갈리는 일정" 묶음으로 */
+/** 하루 일정을 "함께 하는 일정", "A안/B안으로 갈리는 일정", "따로 보내는 일정" 묶음으로 */
 export function dayBlocks(items: PlanItem[]): PlanBlock[] {
   const blocks: PlanBlock[] = [];
   for (const i of items) {
@@ -344,7 +396,8 @@ export function dayBlocks(items: PlanItem[]): PlanBlock[] {
       if (!last || !("common" in last)) blocks.push((last = { common: [] }));
       last.common.push(i);
     } else {
-      if (!last || !("options" in last)) blocks.push((last = { options: [] }));
+      const apart = isApart(i.option);
+      if (!last || !("options" in last) || last.apart !== apart) blocks.push((last = { options: [], apart }));
       const group = last.options.find((g) => g.option === i.option);
       if (group) group.items.push(i);
       else last.options.push({ option: i.option, items: [i] });
@@ -354,13 +407,28 @@ export function dayBlocks(items: PlanItem[]): PlanBlock[] {
   return blocks;
 }
 
+/** 가장 늦게 끝나는 시간. 끝나는 시간을 안 적은 일정은 시작 시간으로 봐요. */
+export const latestEnd = (items: PlanItem[]) =>
+  items.reduce<string | null>((max, i) => {
+    const end = i.end ?? i.start;
+    return end && (!max || gap(max, end) > 0) ? end : max;
+  }, null);
+
+/** 다시 함께 하는 일정이 시작한 뒤에 끝나는 안(사람)과 늦는 시간(분) */
+export const lateGroups = (groups: PlanGroup[], meet: PlanItem | undefined) =>
+  groups.flatMap((g) => {
+    const end = latestEnd(g.items);
+    const min = end && meet?.start ? gap(meet.start, end) : 0;
+    return min > 0 ? [{ option: g.option, min }] : [];
+  });
+
 // ── 고치기 ─────────────────────────────────────────
-/** 하루 안에서 이어져 있는 갈림 묶음(A안, B안, C안…)들 */
-function optionRuns(day: PlanItem[]): PlanItem[][] {
+/** 하루 안에서 이어져 있는 갈림 묶음(A안, B안, C안… 또는 따로 보내는 두 사람)들 */
+export function optionRuns(day: PlanItem[]): PlanItem[][] {
   const runs: PlanItem[][] = [];
   day.forEach((o, i) => {
     if (!o.option) return;
-    if (i > 0 && day[i - 1].option) runs[runs.length - 1].push(o);
+    if (i > 0 && day[i - 1].option && isApart(day[i - 1].option) === isApart(o.option)) runs[runs.length - 1].push(o);
     else runs.push([o]);
   });
   return runs;
@@ -380,15 +448,16 @@ export function insertItem(items: PlanItem[], item: PlanItem, near?: string): Pl
   }
   const runs = optionRuns(day);
   if (item.option) {
-    // 이미 시작한 마지막 묶음. 그 뒤에 함께 하는 일정이 먼저 있으면 그 묶음은 아니에요.
-    const fits = (run: PlanItem[]) => !later(run[0]) && !day.slice(day.indexOf(run[run.length - 1]) + 1).some((o) => item.start && o.start && !later(o));
-    const run = runs.find((r) => r.some((o) => o.id === near)) ?? runs.findLast(fits);
+    // 이미 시작한 마지막 묶음. 그 뒤에 다시 함께 하는 일정이 있으면, 그보다 이른 시간일 때만 그 묶음이에요.
+    const fits = (run: PlanItem[]) => !later(run[0]) && day.slice(day.indexOf(run[run.length - 1]) + 1).every(later);
+    const same = runs.filter((r) => isApart(r[0].option) === isApart(item.option));
+    const run = same.find((r) => r.some((o) => o.id === near)) ?? same.findLast(fits);
     if (run) {
-      const same = run.filter((o) => o.option === item.option);
-      const before = same.find(later);
+      const mine = run.filter((o) => o.option === item.option);
+      const before = mine.find(later);
       if (before) return put(items.indexOf(before));
       // 글로 볼 때도 A안, B안, C안 순서이게
-      const after = same.at(-1) ?? run.findLast((o) => o.option! < item.option!);
+      const after = mine.at(-1) ?? run.findLast((o) => o.option! < item.option!);
       return put(after ? items.indexOf(after) + 1 : items.indexOf(run[0]));
     }
   }
@@ -397,12 +466,17 @@ export function insertItem(items: PlanItem[], item: PlanItem, near?: string): Pl
   return put(before ? items.indexOf(before) : items.indexOf(day[day.length - 1]) + 1);
 }
 
-/** 이 일정이 늦어지거나 빨라지면 같이 움직일 뒤 일정들 (같은 날, 같은 안). 시간을 고정한 일정부터는 그대로 둬요. */
+/**
+ * 이 일정이 늦어지거나 빨라지면 같이 움직일 뒤 일정들 (같은 날, 같은 안). 시간을 고정한 일정부터는 그대로 둬요.
+ * 따로 보내는 일정이면 그 사람 일정만 움직이고, 다시 만나는 시간은 약속이라 그대로 둬요.
+ */
 export function followers(items: PlanItem[], id: string): PlanItem[] {
   const at = items.findIndex((o) => o.id === id);
   const me = items[at];
   if (!me) return [];
-  const rest = items.slice(at + 1).filter((o) => o.day === me.day && o.start && (!me.option || !o.option || o.option === me.option));
+  const run = optionRuns(items.filter((o) => o.day === me.day)).find((r) => r.includes(me)) ?? [];
+  const moves = (o: PlanItem) => (run.includes(o) ? o.option === me.option : !isApart(me.option));
+  const rest = items.slice(at + 1).filter((o) => o.day === me.day && o.start && moves(o));
   const list: PlanItem[] = [];
   const stopped = new Set<string | null>(); // 고정한 일정을 만난 안
   for (const o of rest) {
@@ -525,7 +599,7 @@ export function cleanItems(raw: unknown): PlanItem[] {
     items.push({
       id,
       day: Number.isInteger(r.day) && Number(r.day) >= 1 && Number(r.day) <= PLAN_MAX.days ? Number(r.day) : 1,
-      option: OPTIONS.includes(r.option as string) ? (r.option as string) : null,
+      option: typeof r.option === "string" && (OPTIONS.includes(r.option) || APART.test(r.option)) ? r.option : null,
       start,
       end: start && isTime(r.end) ? r.end : null,
       title,
@@ -573,11 +647,11 @@ export function mergeItems(base: PlanItem[], next: PlanItem[], now: PlanItem[]):
   return list.map((id) => result.get(id)!);
 }
 
-/** 목록에 보여 줄 짧은 루트: "점심 → CGV 명동 → 카페" */
+/** 목록에 보여 줄 짧은 루트: "점심 → CGV 명동 → 따로 → 저녁" */
 export function planRoute(items: PlanItem[]): string {
   return items
-    .filter((i) => !i.option || i.option === "A")
+    .filter((i, n) => !i.option || i.option === "A" || (isApart(i.option) && !isApart(items[n - 1]?.option)))
     .slice(0, 6)
-    .map((i) => i.picked ?? i.title)
+    .map((i) => (isApart(i.option) ? "따로" : i.picked ?? i.title))
     .join(" → ");
 }
