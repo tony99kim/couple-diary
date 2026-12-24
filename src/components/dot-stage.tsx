@@ -59,8 +59,7 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, tapLabel, 
 
     const paint = (t: number, dt: number) => {
       const { dot: d, emoji: e, outfit: o } = now.current;
-      // 크리스마스에는 긴 생머리가 보이는 그림으로 (없으면 고른 옷 그대로)
-      const skin = skinOf(d.sheet, o?.wear === "xmas" && d.sheet.some((k) => k.key === "dress") ? "dress" : d.skin);
+      const skin = skinOf(d.sheet, d.skin);
       const cols = Math.ceil(el.clientWidth / px);
       if (!skin || !cols) return;
       if (cv.width !== cols * px) {

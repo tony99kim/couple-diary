@@ -628,7 +628,9 @@ export function drawDot(c: Ctx, o: DotPose) {
   if (suit) {
     const neck = s.mouth[1] + 2;
     const space = body.length - neck - suit.top.length - suit.end.length;
-    const rows = [...suit.top, ...Array<string>(Math.max(0, space)).fill(suit.more), ...suit.end];
+    // 키가 작은 그림이면 종아리 줄을 빼서 맞춰요
+    const end = space < 0 ? [suit.end[0], ...suit.end.slice(1 - space)] : suit.end;
+    const rows = [...suit.top, ...Array<string>(Math.max(0, space)).fill(suit.more), ...end];
     // 걸을 때는 한쪽 발(치마는 끝자락)이 들려요
     if (o.frame) {
       const last = rows.length - 1;
