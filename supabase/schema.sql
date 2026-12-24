@@ -654,7 +654,22 @@ end $$;
 revoke execute on function public.clear_my_cycle() from public, anon;
 grant execute on function public.clear_my_cycle() to authenticated;
 
--- ── 생리 달력: 보기만 하는 사람 (2026-12-24) ──
--- true면 기록을 시작하는 화면 대신 늘 상대의 달력을 보는 화면이 나와요. 누가 보는 사람인지는 이 저장소에 적지 않고 DB에서 정해요.
+-- ── 성별 (2026-12-24) ──
+-- 가입할 때나 설정에서 골라요. 생리 달력에서 여자는 기록하는 화면, 남자는 상대의 달력을 보는 화면이 나와요.
 -- 여러 번 실행해도 괜찮아요.
-alter table public.profiles add column if not exists cycle_view boolean not null default false;
+alter table public.profiles add column if not exists gender text check (gender in ('f', 'm'));
+
+-- 가입할 때 고른 성별도 프로필에 담아요
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, nickname, gender)
+  values (
+    new.id,
+    coalesce(nullif(new.raw_user_meta_data ->> 'nickname', ''), split_part(new.email, '@', 1)),
+    case when new.raw_user_meta_data ->> 'gender' in ('f', 'm') then new.raw_user_meta_data ->> 'gender' end
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;

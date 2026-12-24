@@ -18,11 +18,15 @@ export function displayName(p: Profile | null | undefined) {
   return p?.nickname || "상대방";
 }
 
-/** 생리 달력을 보기만 하는 사람인지. 그러면 기록을 시작하는 화면을 보여 주지 않아요. (열이 아직 없으면 false) */
-export const isCycleViewer = cache(async () => {
-  const { user, supabase } = await getPeople();
-  const { data } = await supabase.from("profiles").select("cycle_view").eq("id", user.id).maybeSingle();
-  return data?.cycle_view === true;
+export type Gender = "f" | "m";
+
+/** 두 사람이 고른 성별. 안 골랐으면 null이에요. (성별 열이 아직 없으면 null이 아니라 undefined) */
+export const getGenders = cache(async (): Promise<{ mine?: Gender | null; partner?: Gender | null }> => {
+  const { user, partner, supabase } = await getPeople();
+  const { data, error } = await supabase.from("profiles").select("id, gender");
+  if (error) return {};
+  const of = (id: string | undefined) => (data.find((p) => p.id === id)?.gender ?? null) as Gender | null;
+  return { mine: of(user.id), partner: of(partner?.id) };
 });
 
 /** 나와 상대방 프로필 */

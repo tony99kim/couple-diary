@@ -19,6 +19,20 @@ export function LoginForm({ mode = "login" }: { mode?: "login" | "signup" }) {
       {isSignup && (
         <input name="nickname" required placeholder="이름 (상대방에게 보여요)" className={field} />
       )}
+      {isSignup && (
+        <fieldset className="grid grid-cols-2 gap-2">
+          <legend className="sr-only">성별</legend>
+          {[
+            ["f", "여자"],
+            ["m", "남자"],
+          ].map(([v, label]) => (
+            <label key={v} className="cursor-pointer">
+              <input type="radio" name="gender" value={v} required className="peer sr-only" />
+              <span className="block rounded-2xl bg-white py-3.5 text-center text-[15px] font-semibold text-stone-500 ring-1 ring-brand-100 transition peer-checked:bg-brand-50 peer-checked:text-brand-600 peer-checked:ring-2 peer-checked:ring-brand-400 peer-focus-visible:ring-2">{label}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       <input name="email" type="email" required autoComplete="email" placeholder="이메일" className={field} />
       <input
         name="password"

@@ -3,7 +3,7 @@
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { getPeople, displayName } from "@/lib/data";
+import { getPeople, displayName, type Gender } from "@/lib/data";
 import { sendPush } from "@/lib/push";
 import { isPushKind } from "@/lib/push-kinds";
 import { todayKST } from "@/lib/time";
@@ -519,6 +519,15 @@ export async function saveNickname(formData: FormData) {
   if (!nickname) return;
   const { error } = await supabase.from("profiles").update({ nickname: nickname.slice(0, 20) }).eq("id", user.id);
   if (error) throw new Error("이름을 저장하지 못했어요.");
+  revalidatePath("/", "layout");
+}
+
+/** 성별 고르기. 생리 달력의 화면이 이걸로 나뉘어요. */
+export async function saveGender(gender: Gender) {
+  if (gender !== "f" && gender !== "m") return;
+  const { user, supabase } = await getPeople();
+  const { error } = await supabase.from("profiles").update({ gender }).eq("id", user.id);
+  if (error) throw new Error("성별을 저장하지 못했어요.");
   revalidatePath("/", "layout");
 }
 

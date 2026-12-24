@@ -2,13 +2,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Bell, BookOpen, CalendarHeart, ChevronRight, Flower2, MessageCircleHeart, Palette, UserRound } from "lucide-react";
 import { ThemePicker } from "@/components/theme-picker";
-import { getPeople, displayName, isCycleViewer } from "@/lib/data";
+import { getPeople, displayName, getGenders } from "@/lib/data";
 import { saveNickname } from "@/app/actions";
 import { TogetherForm } from "@/components/together-form";
 import { todayKST } from "@/lib/time";
 import { LogoutButton } from "@/components/logout-button";
 import { PushKinds } from "@/components/push-kinds";
 import { PushToggle } from "@/components/push-toggle";
+import { GenderPicker } from "@/components/gender-picker";
 import { InviteCard } from "@/components/invite-card";
 import { SafeForm } from "@/components/safe-form";
 import { SubmitButton } from "@/components/submit-button";
@@ -27,24 +28,32 @@ export default function Settings() {
 
 async function Content() {
   const { me, partner, user, supabase } = await getPeople();
-  const [{ data: together }, { data: off }, viewer] = await Promise.all([
+  const [{ data: together }, { data: off }, genders] = await Promise.all([
     supabase.from("profiles").select("together_since").not("together_since", "is", null).limit(1),
     supabase.from("push_off").select("kind").eq("user_id", user.id),
-    isCycleViewer(),
+    getGenders(),
   ]);
+  const viewer = genders.mine === "m";
   const since = (together?.[0]?.together_since as string | undefined) ?? "";
   return (
     <>
       {!partner && <InviteCard />}
       <Card>
-        <SectionTitle icon={<UserRound className="size-4" />}>내 이름</SectionTitle>
+        <SectionTitle icon={<UserRound className="size-4" />}>내 정보</SectionTitle>
         <SafeForm action={saveNickname} className="flex flex-col gap-1.5" errorText="저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.">
           <div className="flex items-center gap-2">
-            <input name="nickname" defaultValue={me.nickname ?? ""} required className={inputClass} />
+            <input name="nickname" aria-label="내 이름" defaultValue={me.nickname ?? ""} required className={inputClass} />
             <SubmitButton pendingText="저장 중…">저장</SubmitButton>
           </div>
         </SafeForm>
         <p className="mt-2 px-1 text-xs text-stone-400">{partner ? `${displayName(partner)}의 화면에 이 이름으로 보여요.` : "상대방 화면에 이 이름으로 보여요."}</p>
+        {genders.mine !== undefined && (
+          <div className="mt-4 border-t border-brand-100 pt-4">
+            <p className="mb-2 px-1 text-sm font-semibold text-stone-600">성별</p>
+            <GenderPicker value={genders.mine} />
+            <p className="mt-2 break-keep px-1 text-xs leading-5 text-stone-500">생리 달력에서 여자는 기록하는 화면, 남자는 상대의 달력을 보는 화면이 나와요.</p>
+          </div>
+        )}
       </Card>
       <Card>
         <div id="together" className="scroll-mt-6" />
