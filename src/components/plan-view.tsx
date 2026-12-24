@@ -1,0 +1,83 @@
+"use client";
+
+import { useState } from "react";
+import { Rejoin, RowBody, RowLine, apartColumns } from "@/components/plan-days";
+import { Card, cx } from "@/components/ui";
+import { dayBlocks, dayLabel, overlapOf, type PlanGroup, type PlanItem, type PlanPerson } from "@/lib/plan";
+
+/** 저장된 일정표를 보기만 하는 화면. 버튼과 적는 칸 없이 시간과 할 일, 링크만 보여요. */
+export function PlanView({ items, days, startOn, people }: { items: PlanItem[]; days: number; startOn: string | null; people: PlanPerson[] }) {
+  return Array.from({ length: days }, (_, d) => d + 1).map((day) => {
+    const blocks = dayBlocks(items.filter((i) => i.day === day));
+    return (
+      <Card key={day} className="flex flex-col">
+        {days > 1 && (
+          <h2 className="mb-4 flex items-baseline gap-2 font-bold text-stone-900">
+            {day}일차
+            {startOn && <span className="text-sm font-semibold text-stone-500">{dayLabel(startOn, day)}</span>}
+          </h2>
+        )}
+        {blocks.length === 0 && <p className="text-sm text-stone-500">아직 일정이 없어요.</p>}
+        {blocks.map((b, n) => {
+          if ("common" in b) return <ViewRows key={n} items={b.common} />;
+          const after = blocks[n + 1];
+          return (
+            <div key={n} className={cx(after && "mb-4")}>
+              {b.apart ? <ApartView groups={b.options} people={people} /> : <OptionView groups={b.options} />}
+              {after && "common" in after && <Rejoin apart={b.apart} groups={b.options} meet={after.common[0]} people={people} />}
+            </div>
+          );
+        })}
+      </Card>
+    );
+  });
+}
+
+function ViewRows({ items, narrow }: { items: PlanItem[]; narrow?: boolean }) {
+  return (
+    <ul>
+      {items.map((i, n) => (
+        <li key={i.id} className={cx("group relative flex pb-4", narrow && "last:pb-1")}>
+          {!narrow && <RowLine />}
+          <RowBody item={i} narrow={narrow} overlap={overlapOf(items[n - 1], i)} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function OptionView({ groups }: { groups: PlanGroup[] }) {
+  const [option, setOption] = useState(groups[0].option);
+  const shown = groups.find((g) => g.option === option) ?? groups[0];
+  return (
+    <div>
+      <div className="mb-4 flex gap-1 overflow-x-auto rounded-full bg-brand-50 p-1 [scrollbar-width:none]">
+        {groups.map((g) => (
+          <button
+            key={g.option}
+            type="button"
+            aria-pressed={g === shown}
+            onClick={() => setOption(g.option)}
+            className={cx("min-w-14 flex-1 whitespace-nowrap rounded-full py-2 text-sm font-semibold transition", g === shown ? "bg-white text-brand-600 shadow-soft" : "text-stone-500")}
+          >
+            {g.option}안
+          </button>
+        ))}
+      </div>
+      <ViewRows items={shown.items} />
+    </div>
+  );
+}
+
+function ApartView({ groups, people }: { groups: PlanGroup[]; people: PlanPerson[] }) {
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {apartColumns(people, groups).map((c) => (
+        <section key={c.option} aria-label={`${c.label} 일정`} className={cx("min-w-0 rounded-2xl p-3", c.tone.box)}>
+          <h3 className={cx("mb-2 truncate text-sm font-bold", c.tone.name)}>{c.label}</h3>
+          <ViewRows items={groups.find((g) => g.option === c.option)?.items ?? []} narrow />
+        </section>
+      ))}
+    </div>
+  );
+}
