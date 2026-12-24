@@ -137,8 +137,11 @@ export const GUIDE: GuideSection[] = [
     emoji: "⚙️",
     title: "설정과 알림",
     href: "/settings",
-    intro: "이름, 성별, 사귄 날, 화면 모드, 알림을 바꿔요.",
+    intro: "커플 연결, 이름, 성별, 사귄 날, 화면 모드, 알림을 바꿔요.",
     tips: [
+      { q: "상대와 연결하기", a: "‘커플 연결’에서 초대 링크나 코드를 보내요. 상대가 그 링크로 가입하거나 코드를 넣으면 이어져요. 코드는 7일 동안 쓸 수 있어요." },
+      { q: "연결을 끊으면", a: "함께 쓴 기록은 지워지지 않고 둘 다에게 숨겨져요. 같은 사람과 다시 연결하면 돌아오고, 다른 사람에게는 보이지 않아요. 나만 보기 일기와 노트, 생리 달력은 그대로 남아요." },
+      { q: "계정 지우기", a: "설정 맨 아래에 있어요. 내가 쓴 글과 사진이 모두 지워지고 되돌릴 수 없어요." },
       { q: "앱으로 설치하기 (안드로이드)", a: "Chrome에서 ⋮ 메뉴를 열고 ‘홈 화면에 추가’나 ‘앱 설치’를 골라요." },
       { q: "앱으로 설치하기 (아이폰)", a: "Safari에서 공유 버튼을 누르고 ‘홈 화면에 추가’를 골라요. 아이폰은 설치한 앱에서만 알림을 켤 수 있어요." },
       { q: "알림 골라 받기", a: "‘받을 알림 고르기’를 누르면 목록이 펼쳐지고, 종류별로 켜고 꺼요. 다시 누르면 접혀요. 꺼도 상대의 소식은 앱의 종에 남아요." },
@@ -156,7 +159,7 @@ export function guideFor(pathname: string, kind: string | null): GuideSection | 
       ? "home"
       : pathname.startsWith("/wish/plan") || (pathname === "/wish" && kind === "plan")
         ? "plan"
-        : pathname === "/feedback"
+        : ["/feedback", "/connect", "/account"].includes(pathname)
           ? "settings"
           : pathname.split("/")[1];
   return GUIDE.find((s) => s.key === key) ?? null;

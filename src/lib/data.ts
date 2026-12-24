@@ -29,7 +29,7 @@ export const getGenders = cache(async (): Promise<{ mine?: Gender | null; partne
   return { mine: of(user.id), partner: of(partner?.id) };
 });
 
-/** 나와 상대방 프로필 */
+/** 나와 상대방 프로필. DB 권한(RLS)이 나와 같은 공간의 사람만 돌려줘서, 나 말고 있으면 그 사람이 상대예요. */
 export const getPeople = cache(async () => {
   const [user, supabase] = await Promise.all([getCurrentUser(), createClient()]);
   const { data } = await supabase

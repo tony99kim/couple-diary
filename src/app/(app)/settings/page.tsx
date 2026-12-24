@@ -1,16 +1,16 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Bell, BookOpen, CalendarHeart, ChevronRight, Flower2, MessageCircleHeart, Palette, UserRound } from "lucide-react";
+import { Bell, BookOpen, CalendarHeart, ChevronRight, Flower2, HeartHandshake, MessageCircleHeart, Palette, UserRound } from "lucide-react";
 import { ThemePicker } from "@/components/theme-picker";
 import { getPeople, displayName, getGenders } from "@/lib/data";
 import { saveNickname } from "@/app/actions";
 import { TogetherForm } from "@/components/together-form";
+import { josa } from "@/lib/josa";
 import { todayKST } from "@/lib/time";
 import { LogoutButton } from "@/components/logout-button";
 import { PushKinds } from "@/components/push-kinds";
 import { PushToggle } from "@/components/push-toggle";
 import { GenderPicker } from "@/components/gender-picker";
-import { InviteCard } from "@/components/invite-card";
 import { SafeForm } from "@/components/safe-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Card, Loading, PageHeader, SectionTitle, inputClass } from "@/components/ui";
@@ -37,7 +37,6 @@ async function Content() {
   const since = (together?.[0]?.together_since as string | undefined) ?? "";
   return (
     <>
-      {!partner && <InviteCard />}
       <Card>
         <SectionTitle icon={<UserRound className="size-4" />}>내 정보</SectionTitle>
         <SafeForm action={saveNickname} className="flex flex-col gap-1.5" errorText="저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.">
@@ -55,6 +54,18 @@ async function Content() {
           </div>
         )}
       </Card>
+      <Link href="/connect" className="block">
+        <Card className="flex items-center gap-3">
+          <span className="flex size-7 items-center justify-center rounded-full bg-brand-50 text-brand-500">
+            <HeartHandshake className="size-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-bold text-stone-800">커플 연결</p>
+            <p className="text-xs text-stone-400">{partner ? `${josa(displayName(partner), "과/와")} 연결돼 있어요` : "초대 코드로 상대와 이어져요"}</p>
+          </div>
+          <ChevronRight className="size-5 text-stone-300" />
+        </Card>
+      </Link>
       <Card>
         <div id="together" className="scroll-mt-6" />
         <SectionTitle icon={<CalendarHeart className="size-4" />}>사귄 날</SectionTitle>
@@ -110,6 +121,9 @@ async function Content() {
         <p className="min-w-0 truncate text-sm text-stone-500">{user.email}</p>
         <LogoutButton />
       </Card>
+      <Link href="/account" className="self-center px-4 py-2 text-xs text-stone-400 underline underline-offset-4">
+        계정 지우기
+      </Link>
     </>
   );
 }

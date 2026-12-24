@@ -1,6 +1,6 @@
 # 오늘의 우리 💌
 
-둘만 쓰는 교환일기 웹앱이에요. 휴대폰에서는 홈 화면에 추가해 앱처럼 쓰고, PC에서는 브라우저로 써요.
+커플이 둘만 쓰는 교환일기 웹앱이에요. 커플마다 기록이 따로 나뉘어요. 휴대폰에서는 홈 화면에 추가해 앱처럼 쓰고, PC에서는 브라우저로 써요.
 
 - Next.js 16 (App Router) + Tailwind CSS
 - Supabase (로그인, DB, 사진 저장)
@@ -21,7 +21,12 @@
 2. **SQL Editor**에 [`supabase/schema.sql`](supabase/schema.sql) 내용을 통째로 붙여넣고 **Run**. (표와 권한이 만들어져요)
 3. **Authentication → Sign In / Providers**에서 **Confirm email**을 꺼요. (가입하자마자 바로 들어가게)
 4. **Project Settings → API Keys**에서 Project URL, publishable key, secret key를 복사해 둬요.
-5. 앱 주소의 **/signup**에서 둘이 각자 가입하면 끝이에요. 두 명이 가입하면 그 뒤로는 가입이 자동으로 막혀요.
+5. 앱 주소의 **/signup**에서 한 명이 가입하고 **설정 → 커플 연결**의 초대 링크를 보내면, 상대가 가입하면서 이어져요.
+
+### 여러 커플이 쓰게 열기
+- **가입 인원**: 처음에는 두 명까지만 가입할 수 있어요. SQL Editor에서 `update public.app_config set signup_limit = 20;`처럼 바꾸고, `null`이면 제한이 없어요.
+- **메일**: Supabase 기본 메일은 팀에 속한 주소로만 가요. 다른 사람도 쓰려면 **Authentication → Emails → SMTP Settings**에 메일 서비스를 연결하고, **Confirm signup**과 **Reset password** 메일 내용에 `{{ .Token }}`(확인 번호)을 넣어요. 그다음 **Confirm email**을 켜고, 환경변수 `EMAIL_READY=1`을 넣으면 비밀번호 찾기가 나와요.
+- **새 표를 만들 때**: 함께 보는 표에는 `couple_id`와 권한을 꼭 넣어요. 규칙은 `supabase/schema.sql`의 "여러 커플이 쓸 수 있는 구조"에 있어요.
 
 ### 알림 키 만들기
 ```bash

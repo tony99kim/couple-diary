@@ -1,4 +1,4 @@
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient, readAll } from "@/lib/supabase/admin";
 import { sendPush } from "@/lib/push";
 import { todayKST } from "@/lib/time";
 import { REMIND_DAYS, buildCycle, type Period } from "@/lib/cycle";
@@ -14,23 +14,24 @@ export async function GET(request: Request) {
   if (!admin) return Response.json({ skipped: "no secret key" });
 
   const today = todayKST();
-  const [{ data: profiles, error: noProfiles }, { data: settings, error }, { data: periods }] = await Promise.all([
-    admin.from("profiles").select("id, nickname, gender"),
-    admin.from("cycle_settings").select("user_id, usual_cycle, usual_period, track_ovulation, share_dates"),
-    admin.from("cycle_periods").select("user_id, start_on, end_on").order("start_on", { ascending: false }).limit(1000),
+  const [{ data: profiles }, { data: settings }, { data: periods }] = await Promise.all([
+    readAll((from, to) => admin.from("profiles").select("id, nickname, gender, couple_id").order("id").range(from, to)),
+    readAll((from, to) => admin.from("cycle_settings").select("user_id, usual_cycle, usual_period, track_ovulation, share_dates").order("user_id").range(from, to)),
+    readAll((from, to) => admin.from("cycle_periods").select("user_id, start_on, end_on").order("start_on", { ascending: false }).order("id").range(from, to)),
   ]);
-  if (error || noProfiles) return Response.json({ skipped: "no tables" });
+  if (!profiles || !settings || !periods) return Response.json({ skipped: "read failed" }, { status: 500 });
 
   let sent = 0;
-  for (const s of settings ?? []) {
+  for (const s of settings) {
+    const owner = profiles.find((p) => p.id === s.user_id);
     // 남자를 고른 사람은 보기만 해요. 전에 잘못 켠 기록으로는 알리지 않아요.
-    if (profiles?.find((p) => p.id === s.user_id)?.gender === "m") continue;
-    const own = (periods ?? []).filter((p) => p.user_id === s.user_id) as Period[];
+    if (!owner || owner.gender === "m") continue;
+    const own = periods.filter((p) => p.user_id === s.user_id) as Period[];
     const { daysLeft, next } = buildCycle({ periods: own, usual_cycle: s.usual_cycle, usual_period: s.usual_period, ovulation: s.track_ovulation }, today);
     if (!next || daysLeft === null || !REMIND_DAYS.includes(daysLeft)) continue;
     const when = daysLeft === 1 ? "내일쯤" : `${daysLeft}일 뒤쯤`;
-    const partner = (profiles ?? []).find((p) => p.id !== s.user_id);
-    const name = (profiles ?? []).find((p) => p.id === s.user_id)?.nickname || "상대방";
+    const partner = profiles.find((p) => p.id !== owner.id && p.couple_id === owner.couple_id);
+    const name = owner.nickname || "상대방";
     await Promise.all([
       sendPush([s.user_id], { title: "🌷 내 달력", body: `${when} 예정일이에요. 미리 챙겨 두세요.`, url: "/cycle", tag: "cycle" }),
       s.share_dates && partner ? sendPush([partner.id], { title: `🌷 ${name} 달력`, body: `${when} 예정일이에요. 챙길 것을 미리 볼까요?`, url: "/cycle", tag: "cycle" }) : null,
