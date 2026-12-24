@@ -3,7 +3,7 @@
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { getPeople, displayName, type Gender } from "@/lib/data";
+import { getDots, getPeople, displayName, type Gender } from "@/lib/data";
 import { sendPush } from "@/lib/push";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isPushKind } from "@/lib/push-kinds";
@@ -12,6 +12,7 @@ import { josa } from "@/lib/josa";
 import { removePhotos } from "@/lib/photos";
 import { careWords, findReact, isStale, level, moodVersion, needActive, parseNeeds, REACTS } from "@/lib/mood";
 import { AREA_MAX, WISH_KINDS, isPrice, isWishKind, normalizeUrl } from "@/lib/wish";
+import { isBg, isProp } from "@/lib/dot";
 import { daysTogether } from "@/lib/together";
 import { VISIT_PHOTOS_MAX, mergePhotos, mergeReview } from "@/lib/visit";
 import { findLinkTitle } from "@/lib/link-title";
@@ -273,6 +274,20 @@ export async function saveMood(formData: FormData) {
   );
   revalidatePath("/", "layout");
   if (formData.get("back") === "1") redirect("/");
+}
+
+/** 도트 친구 꾸미기: 고른 것만 바꿔요 */
+export async function saveDot(change: { skin?: string; prop?: string; bg?: string }) {
+  const [{ user, supabase }, { mine }] = await Promise.all([getPeople(), getDots()]);
+  if (!mine) throw new Error("캐릭터가 없어요.");
+  const row: typeof change = {};
+  if (mine.sheet.some((s) => s.key === change.skin)) row.skin = change.skin;
+  if (change.prop && isProp(change.prop)) row.prop = change.prop;
+  if (change.bg && isBg(change.bg)) row.bg = change.bg;
+  if (!Object.keys(row).length) return;
+  const { error } = await supabase.from("dot_friends").update(row).eq("user_id", user.id);
+  if (error) throw new Error("캐릭터를 저장하지 못했어요.");
+  revalidatePath("/", "layout");
 }
 
 /** 상대 마음에 반응 보내기 / 챙겨줬어 / 보고 싶어 콕 */

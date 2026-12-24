@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth";
+import type { Dot } from "@/lib/dot";
 
 export type Profile = {
   id: string;
@@ -48,4 +49,12 @@ export const getPeople = cache(async () => {
   };
   const partner = profiles.find((p) => p.id !== user.id) ?? null;
   return { user, me, partner, supabase };
+});
+
+/** 마음 칸의 도트 친구. DB에 줄이 있는 사람만 있고, 없으면(다른 커플, SQL 실행 전) null이라 화면에 아무것도 안 나와요. */
+export const getDots = cache(async (): Promise<{ mine: Dot | null; partner: Dot | null }> => {
+  const { user, partner, supabase } = await getPeople();
+  const { data } = await supabase.from("dot_friends").select("user_id, sheet, skin, prop, bg");
+  const of = (id: string | undefined) => ((data ?? []).find((d) => d.user_id === id && d.sheet?.length) ?? null) as Dot | null;
+  return { mine: of(user.id), partner: of(partner?.id) };
 });
