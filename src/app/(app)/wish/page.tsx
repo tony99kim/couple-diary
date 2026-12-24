@@ -12,6 +12,8 @@ import { PRICES, WISH_KINDS, isPrice, isWishKind, type WishKind } from "@/lib/wi
 import { Badge, Card, Empty, LinkButton, Loading, PageHeader } from "@/components/ui";
 import { Segments } from "@/components/segments";
 import { cleanItems, dayDate, daysLabel, planRoute } from "@/lib/plan";
+import { milestoneList } from "@/lib/together";
+import { PlanMonth } from "@/components/plan-calendar";
 import { Tip } from "@/components/tip";
 import { Stars } from "@/components/stars";
 
@@ -153,9 +155,14 @@ function WishTabs({ active }: { active: Tab }) {
 
 async function Plans() {
   const { supabase } = await getPeople();
-  const { data, error } = await supabase.from("plans").select("id, title, start_on, days, items").order("created_at", { ascending: false }).limit(200);
+  const [{ data, error }, { data: together }] = await Promise.all([
+    supabase.from("plans").select("id, title, start_on, days, items").order("created_at", { ascending: false }).limit(200),
+    supabase.from("profiles").select("together_since").not("together_since", "is", null).limit(1),
+  ]);
   const today = todayKST();
   const plans = (data ?? []).map((p) => ({ ...p, items: cleanItems(p.items), past: !!p.start_on && dayDate(p.start_on, p.days) < today }));
+  const since = (together?.[0]?.together_since as string | undefined) ?? null;
+  const milestones = since ? milestoneList(since, today, 1000, 1000).map(({ label, date }) => ({ label, date })) : [];
   const byDate = (a: string | null, b: string | null) => (a ?? "9999").localeCompare(b ?? "9999");
   const groups = [
     { title: "", items: plans.filter((p) => !p.past).sort((a, b) => byDate(a.start_on, b.start_on)) },
@@ -174,7 +181,10 @@ async function Plans() {
       ) : plans.length === 0 ? (
         <Empty emoji="🗓" title="아직 일정이 없어요" desc="적어 둔 글을 붙여넣으면 시간별로 나눠지고, 위시에 담은 곳을 골라 넣을 수도 있어요." action={add} />
       ) : (
-        add
+        <>
+          {add}
+          <PlanMonth today={today} plans={plans.flatMap((p) => (p.start_on ? [{ id: p.id, title: p.title, start_on: p.start_on, days: p.days }] : []))} milestones={milestones} />
+        </>
       )}
       {groups.map((g) => (
         <section key={g.title} className="flex flex-col gap-3">
