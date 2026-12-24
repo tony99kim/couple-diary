@@ -43,7 +43,7 @@ async function Content({ searchParams }: Pick<PageProps<"/connect">, "searchPara
         {typeof mine === "string" ? <InviteCode code={mine} /> : <p className="text-sm text-stone-500">코드를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>}
       </Card>
       <p className="break-keep px-2 text-center text-xs leading-5 text-stone-500">
-        혼자 쓰는 동안 올린 ‘함께 보기’ 일기와 기도, 위시도 연결하면 상대에게 보여요. ‘나만 보기’ 일기와 노트는 보이지 않아요.
+        혼자 쓰는 동안 올린 ‘함께 보기’ 일기와 마음, 기도, 질문의 답, 위시, 일정도 연결하면 상대에게 보여요. ‘나만 보기’ 일기와 노트는 보이지 않아요.
       </p>
     </>
   );

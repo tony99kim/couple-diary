@@ -130,7 +130,7 @@ export function LeaveCouple({ partnerName }: { partnerName: string }) {
     <section className="flex flex-col gap-3 rounded-[28px] bg-white/90 p-5 ring-1 ring-brand-200">
       <h2 className="text-[15px] font-bold text-stone-800">{partnerName}님과 연결을 끊을까요?</h2>
       <ul className="flex list-disc flex-col gap-1.5 break-keep pl-5 text-sm leading-6 text-stone-600">
-        <li>함께 쓴 일기, 기도, 질문, 위시, 일정이 둘 다에게 숨겨져요. 지워지지는 않아요.</li>
+        <li>함께 쓴 일기, 기도, 질문, 위시, 일정이 둘 다에게 숨겨져요. 지워지지는 않아요. 홈의 지금 마음은 비워져요.</li>
         <li>같은 두 사람이 다시 연결하면 숨겨 둔 기록이 돌아와요.</li>
         <li>나만 보기 일기, 노트, 챙김 달력은 그대로 남아요.</li>
         <li>상대의 화면에서도 바로 연결이 풀려요. 따로 알림은 가지 않아요.</li>

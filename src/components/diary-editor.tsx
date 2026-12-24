@@ -282,7 +282,11 @@ export function DiaryEditor({ partnerName, initial }: Props) {
         ))}
       </div>
       <p className="-mt-2 px-2 text-xs text-stone-400">
-        {isPrivate ? "나만 볼 수 있어요. 상대방에겐 보이지 않아요." : `올리면 ${partnerName}에게 알림이 가고 댓글을 달 수 있어요.`}
+        {isPrivate
+          ? "나만 볼 수 있어요. 상대방에겐 보이지 않아요."
+          : isDraftMode
+            ? `올리면 ${partnerName}에게 알림이 가고 댓글을 달 수 있어요.`
+            : `${partnerName}도 볼 수 있어요. 수정할 때는 알림이 가지 않아요.`}
       </p>
 
       <div className="rounded-[28px] bg-white/90 p-5 shadow-soft ring-1 ring-brand-100/60">

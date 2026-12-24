@@ -57,7 +57,7 @@ export function PushKinds({ off: initial }: { off: string[] }) {
         </span>
         <ChevronDown aria-hidden className="size-5 shrink-0 text-stone-400 transition group-open:rotate-180" />
       </summary>
-      <p className="mt-1 break-keep px-1 text-xs leading-5 text-stone-500">꺼도 상대의 소식은 앱 오른쪽 위 종에 남아요. 내 모든 기기에 똑같이 적용돼요.</p>
+      <p className="mt-1 break-keep px-1 text-xs leading-5 text-stone-500">꺼도 상대의 소식은 앱 오른쪽 위 종에 남아요. 밤 기도 알림과 월경 예정일 알림은 남지 않아요. 내 모든 기기에 똑같이 적용돼요.</p>
       <ul className="mt-2 flex flex-col">
         {PUSH_KINDS.map((k) => {
           const on = !off.has(k.key);

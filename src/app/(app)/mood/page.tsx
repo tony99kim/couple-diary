@@ -46,7 +46,7 @@ async function MoodForm({ searchParams }: PageProps<"/mood">) {
           </Link>
         )}
       </div>
-      <p className="-mt-3 text-sm text-stone-500">{displayName(partner)}의 홈 화면에 바로 보여요.</p>
+      <p className="-mt-3 text-sm text-stone-500">{displayName(partner)}의 홈 화면에 바로 보이고 알림도 가요.</p>
       {changed === "1" && (
         <p role="alert" className="-mt-1 rounded-2xl bg-brand-50 px-4 py-3 text-sm font-medium text-brand-600">
           다른 곳에서 마음이 먼저 바뀌어서 저장하지 않았어요. 지금 마음을 확인하고 다시 공유해 주세요.
@@ -71,7 +71,7 @@ async function MoodForm({ searchParams }: PageProps<"/mood">) {
       </Card>
       <Card>
         <p className="mb-1 text-sm font-semibold text-stone-600">이거 필요해</p>
-        <p className="mb-3 text-xs text-stone-400">고르면 {displayName(partner)}에게 알림이 가요. 안 골라도 돼요.</p>
+        <p className="mb-3 text-xs text-stone-400">고르면 {displayName(partner)}에게 가는 알림에 같이 적혀요. 안 골라도 돼요.</p>
         <NeedPicker initial={needActive(me.mood_updated_at) ? me.mood_need : null} />
       </Card>
       <Card>
