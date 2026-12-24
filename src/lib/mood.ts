@@ -91,3 +91,6 @@ export function moodVersion(p: {
 }) {
   return JSON.stringify([p.mood_updated_at, p.mood_emoji, p.mood_text, p.mood_need, p.mood_energy, p.mood_love]);
 }
+
+/** 콕·반응을 한 번에 모아 보내는 최대 횟수 (화면과 서버가 같이 써요) */
+export const TAP_BATCH_MAX = 100;

@@ -6,6 +6,7 @@ import { Heart } from "lucide-react";
 import { sendMoodPing } from "@/app/actions";
 import { REACTS, careWords, parseNeeds } from "@/lib/mood";
 import { josa } from "@/lib/josa";
+import { useTaps } from "@/lib/use-taps";
 import { cx } from "@/components/ui";
 
 type Props = {
@@ -21,18 +22,18 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
   const router = useRouter();
   const [pending, start] = useTransition();
   const [isCared, setCared] = useOptimistic(cared);
-  const [sent, setSent] = useState(sentReacts);
   const [reactBump, setReactBump] = useState<{ key: string; n: number }>({ key: "", n: 0 });
-  const [pokes, setPokes] = useState(myPokes);
-  // 화면이 새로 불러와지면(다른 기기에서 보냈거나 날이 바뀌었을 때) 서버 숫자로 맞춰요
-  const [seen, setSeen] = useState({ sentReacts, myPokes });
-  if (seen.sentReacts !== sentReacts || seen.myPokes !== myPokes) {
-    setSeen({ sentReacts, myPokes });
-    setSent(sentReacts);
-    setPokes(myPokes);
-  }
   const [bump, setBump] = useState(0);
   const [error, setError] = useState("");
+  const taps = useTaps(
+    { ...sentReacts, poke: myPokes },
+    async (key, ids) => (await (key === "poke" ? sendMoodPing("poke", undefined, ids) : sendMoodPing("react", key, ids))).count,
+    () => setError("아직 다 보내지 못했어요. 다시 누르면 누른 만큼 같이 보내요."),
+  );
+  const tap = (key: string) => {
+    setError("");
+    taps.tap(key);
+  };
   const needs = parseNeeds(need);
   const words = careWords(needs);
 
@@ -86,7 +87,7 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
 
       <div className="grid grid-cols-4 gap-2">
         {REACTS.map((r) => {
-          const n = sent[r.key] ?? 0;
+          const n = taps.count(r.key);
           const on = n > 0;
           return (
             <button
@@ -94,12 +95,8 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
               type="button"
               aria-label={on ? `${r.label} 보내기 (오늘 ${n}번 보냄)` : `${r.label} 보내기`}
               onClick={() => {
-                setSent((s) => ({ ...s, [r.key]: (s[r.key] ?? 0) + 1 }));
+                tap(r.key);
                 setReactBump((b) => ({ key: r.key, n: b.n + 1 }));
-                run(async () => {
-                  const res = await sendMoodPing("react", r.key);
-                  if (res.count) setSent((s) => ({ ...s, [r.key]: res.count! }));
-                });
               }}
               className={cx(
                 "relative flex flex-col items-center gap-1 rounded-2xl py-2.5 transition active:scale-95",
@@ -125,18 +122,14 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
         })}
       </div>
       <p className="-mt-1 px-1 text-[11px] font-medium text-stone-500">
-        {Object.values(sent).some((x) => x > 0) ? "숫자는 오늘 보낸 횟수예요. 몇 번이든 또 보낼 수 있어요" : "콕처럼 몇 번이든 보낼 수 있어요"}
+        {REACTS.some((r) => taps.count(r.key) > 0) ? "숫자는 오늘 보낸 횟수예요. 몇 번이든 또 보낼 수 있어요" : "콕처럼 몇 번이든 보낼 수 있어요"}
       </p>
 
       <button
         type="button"
         onClick={() => {
-          setPokes((p) => p + 1);
+          tap("poke");
           setBump((b) => b + 1);
-          run(async () => {
-            const res = await sendMoodPing("poke");
-            if (res.count) setPokes(res.count);
-          });
         }}
         className="flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-brand-100 to-brand-50 px-4 py-3 transition active:scale-[0.98]"
       >
@@ -147,7 +140,7 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
           보고 싶어 콕
         </span>
         <span className="flex flex-col items-end text-[11px] font-semibold leading-4 text-stone-500">
-          <span className="whitespace-nowrap">오늘 내가 {pokes}번</span>
+          <span className="whitespace-nowrap">오늘 내가 {taps.count("poke")}번</span>
           <span className="whitespace-nowrap">
             {josa(partnerName, "은/는")} {theirPokes}번
           </span>

@@ -10,7 +10,8 @@ import { isPushKind } from "@/lib/push-kinds";
 import { todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { removePhotos } from "@/lib/photos";
-import { careWords, findReact, isStale, level, moodVersion, needActive, parseNeeds, REACTS } from "@/lib/mood";
+import { countPings, countReacts } from "@/lib/pings";
+import { careWords, findReact, isStale, level, moodVersion, needActive, parseNeeds, REACTS, TAP_BATCH_MAX } from "@/lib/mood";
 import {
   AREA_MAX,
   CUSTOM_KINDS_MAX,
@@ -318,35 +319,40 @@ async function sentRecently(supabase: Awaited<ReturnType<typeof getPeople>>["sup
   return !!count;
 }
 
-export async function sendMoodPing(kind: "react" | "care" | "poke", value?: string): Promise<{ count?: number; gone?: boolean }> {
+/**
+ * ids: 누를 때마다 하나씩 붙인 id (빠르게 누르면 여러 개가 한 번에 와요).
+ * 이미 저장된 id는 건너뛰어서, 답을 못 받아 다시 보내도 두 번 세지 않아요.
+ */
+export async function sendMoodPing(
+  kind: "react" | "care" | "poke",
+  value?: string,
+  ids?: string[],
+): Promise<{ count?: number; gone?: boolean }> {
   const { user, me, partner, supabase } = await getPeople();
   if (!partner) throw new Error("아직 상대가 없어요.");
   const name = displayName(me);
+  const save = (row: { kind: "react" | "poke"; value?: string }) => {
+    const taps = Array.isArray(ids) && ids.length ? ids.slice(0, TAP_BATCH_MAX).map(String) : [crypto.randomUUID()];
+    return supabase
+      .from("mood_pings")
+      .upsert(taps.map((id) => ({ id, to_id: partner.id, ...row })), { onConflict: "id", ignoreDuplicates: true });
+  };
 
   if (kind === "react") {
     const r = findReact(value);
     if (!r) return {};
     // 콕처럼 몇 번이든 보낼 수 있어요. 알림은 하나로 합쳐서, 오늘 보낸 반응 횟수를 모두 보여줘요.
     const quiet = await sentRecently(supabase, user.id, "react");
-    const { error } = await supabase.from("mood_pings").insert({ to_id: partner.id, kind, value: r.key });
+    const { error } = await save({ kind, value: r.key });
     if (error) throw new Error("반응을 보내지 못했어요.");
-    const dayStart = new Date(`${todayKST()}T00:00:00+09:00`).toISOString();
-    const { data: today } = await supabase
-      .from("mood_pings")
-      .select("value")
-      .eq("kind", "react")
-      .eq("from_id", user.id)
-      .gte("created_at", dayStart)
-      .limit(1000);
-    const counts = new Map<string, number>();
-    for (const p of today ?? []) if (p.value) counts.set(p.value, (counts.get(p.value) ?? 0) + 1);
-    const n = counts.get(r.key) || 1;
-    const summary = REACTS.filter((x) => counts.get(x.key))
-      .map((x) => `${x.emoji} ${counts.get(x.key)}`)
+    const counts = await countReacts(supabase, user.id);
+    const n = counts[r.key];
+    const summary = REACTS.filter((x) => counts[x.key])
+      .map((x) => `${x.emoji} ${counts[x.key]}`)
       .join(" · ");
     notifyPartner(partner.id, `${r.emoji} ${josa(name, "이/가")} ${r.push}`, `오늘 받은 마음 ${summary || `${r.emoji} 1`}`, "/", "mood-react", quiet);
     revalidatePath("/", "layout");
-    return { count: n };
+    return { count: n || undefined };
   } else if (kind === "care") {
     const needs = parseNeeds(partner.mood_need);
     // 예전 화면에서 눌렀는데 그사이 상대가 "필요해"를 풀었으면 알려 줘요
@@ -364,19 +370,13 @@ export async function sendMoodPing(kind: "react" | "care" | "poke", value?: stri
       notifyPartner(partner.id, `♥ ${josa(name, "이/가")} ${careWords(needs).push}`, needs.map((n) => `${n.emoji} ${n.care}`).join(" · "), "/", "mood-care");
     }
   } else {
-    const dayStart = new Date(`${todayKST()}T00:00:00+09:00`).toISOString();
     const quiet = await sentRecently(supabase, user.id, "poke");
-    const { error } = await supabase.from("mood_pings").insert({ to_id: partner.id, kind: "poke" });
+    const { error } = await save({ kind: "poke" });
     if (error) throw new Error("보내지 못했어요.");
-    const { count } = await supabase
-      .from("mood_pings")
-      .select("id", { count: "exact", head: true })
-      .eq("kind", "poke")
-      .eq("from_id", user.id)
-      .gte("created_at", dayStart);
-    notifyPartner(partner.id, `🥺 ${josa(name, "이/가")} 보고 싶대요`, `오늘 ${count ?? 1}번째 콕`, "/", "poke", quiet);
+    const count = await countPings(supabase, user.id, "poke");
+    notifyPartner(partner.id, `🥺 ${josa(name, "이/가")} 보고 싶대요`, `오늘 ${count || 1}번째 콕`, "/", "poke", quiet);
     revalidatePath("/", "layout");
-    return { count: count ?? 1 };
+    return { count: count || undefined };
   }
   revalidatePath("/", "layout");
   return {};
