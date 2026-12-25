@@ -128,17 +128,23 @@ const BULB_COLORS = ["#ff5f6d", "#ffd84f", "#7fe0ff", "#ffffff"];
 const BURSTS = [[0.24, 13, "#ff8fab"], [0.72, 11, "#ffd84f"], [0.48, 17, "#8fd8ff"]] as const;
 
 const scenes = new Map<string, HTMLCanvasElement>();
-/** 움직이지 않는 풍경은 한 번만 그려 두고 다시 써요 */
+/**
+ * 휴대폰은 앱을 내려 둔 사이 그려 둔 canvas를 비워 버릴 때가 있어요. 풍경은 빈틈없이 칠하니까, 한 칸이라도 투명하면 지워진 거예요.
+ * 그대로 쓰면 앞 장면이 안 덮여서 캐릭터와 눈이 지나간 자국이 쌓여요.
+ */
+const intact = (cv: HTMLCanvasElement) => cv.getContext("2d")!.getImageData(0, 0, 1, 1).data[3] === 255;
+/** 움직이지 않는 풍경은 한 번만 그려 두고 다시 써요 (지워졌으면 새로 그려요) */
 function scene(season: Scene, W: number, dark: boolean) {
   const key = `${season},${W},${dark}`;
   const saved = scenes.get(key);
-  if (saved) return saved;
+  if (saved && intact(saved)) return saved;
   const H = STAGE_H;
   const h = H - 10; // 땅이 시작하는 높이
   const cv = document.createElement("canvas");
   cv.width = W;
   cv.height = H;
-  const c = cv.getContext("2d")!;
+  // 그래픽 메모리 대신 일반 메모리에 둬서 덜 지워지고, 매번 확인해도 느려지지 않게 해요
+  const c = cv.getContext("2d", { willReadFrequently: true })!;
   const R = (x: number, y: number, w: number, hh: number, f: string) => {
     c.fillStyle = f;
     c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(hh));
@@ -577,6 +583,7 @@ function weather(c: Ctx, season: Scene, W: number, t: number, px: number) {
 
 export function drawScene(c: Ctx, season: Scene, cols: number, px: number, t: number, dark: boolean) {
   c.imageSmoothingEnabled = false;
+  c.clearRect(0, 0, cols * px, STAGE_H * px);
   c.drawImage(scene(season, cols, dark), 0, 0, cols * px, STAGE_H * px);
   weather(c, season, cols, t, px);
 }
