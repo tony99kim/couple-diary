@@ -14,7 +14,7 @@ export default function NotePage() {
 }
 
 async function Content() {
-  const { user, partner, supabase } = await getPeople();
+  const { user, me, partner, supabase } = await getPeople();
   const name = displayName(partner);
   const [{ data, error }, settings, self] = await Promise.all([
     supabase
@@ -29,7 +29,7 @@ async function Content() {
     // 권한(RLS)이 내가 적은 것과 상대가 나에게 알려준 것만 돌려줘요
     supabase
       .from("self_notes")
-      .select("id, author_id, content, shared_with, shared_at, seen_at, created_at, updated_at")
+      .select("id, author_id, title, emoji, color, topic, content, pinned, shared_with, shared_at, seen_at, created_at, updated_at")
       .order("created_at", { ascending: false })
       .limit(1000),
   ]);
@@ -50,10 +50,11 @@ async function Content() {
           ? null
           : { notes, kinds, kindsBase: settings.data?.updated_at ?? null, userId: user.id, partnerName: name, prompt: promptFor(todayKST(), name, visible) }
       }
-      self={self.error ? null : { mine: selfNotes.filter((n) => n.author_id === user.id), received }}
+      self={self.error ? null : { mine: selfNotes.filter((n) => n.author_id === user.id).sort((a, b) => Number(b.pinned) - Number(a.pinned)), received }}
       userId={user.id}
       partnerId={partner?.id ?? null}
       partnerName={name}
+      myName={me.nickname || "나"}
     />
   );
 }

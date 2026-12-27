@@ -15,6 +15,7 @@ type Props = {
   userId: string;
   partnerId: string | null;
   partnerName: string;
+  myName: string;
 };
 
 const failed = <Empty emoji="🌙" title="노트를 불러오지 못했어요" desc="잠시 뒤 다시 열어 주세요." />;
@@ -28,13 +29,13 @@ export function NoteTitle({ children, note }: { children: string; note: string }
   );
 }
 
-/** 노트의 두 칸. 너: 상대가 알려준 것과 내가 적은 상대, 나: 내가 적은 나 */
-export function NoteTabs({ book, self, userId, partnerId, partnerName }: Props) {
+/** 노트의 두 칸. 이름은 각자 정한 별명이에요. you: 상대가 알려준 것과 내가 적은 상대, me: 내가 적은 나 */
+export function NoteTabs({ book, self, userId, partnerId, partnerName, myName }: Props) {
   const [tab, setTab] = useState<"you" | "me">("you");
   const you = tab === "you";
   return (
     <>
-      <PageHeader subtitle={you ? "내가 알아가는 너" : "내가 적는 나"} title={you ? `${partnerName} 노트` : "내 노트"} />
+      <PageHeader subtitle={you ? "내가 알아가는" : "내가 적는 나"} title={you ? `${partnerName} 노트` : `${myName} 노트`} />
       <div className="grid grid-cols-2 gap-1 rounded-full bg-white/80 p-1 ring-1 ring-brand-100">
         {(["you", "me"] as const).map((t) => (
           <button
@@ -42,9 +43,9 @@ export function NoteTabs({ book, self, userId, partnerId, partnerName }: Props) 
             type="button"
             aria-pressed={tab === t}
             onClick={() => setTab(t)}
-            className={cx("rounded-full py-2.5 text-[15px] font-bold transition", tab === t ? "bg-ink text-onink" : "text-stone-500")}
+            className={cx("min-w-0 truncate rounded-full px-3 py-2.5 text-[15px] font-bold transition", tab === t ? "bg-ink text-onink" : "text-stone-500")}
           >
-            {t === "you" ? "너" : "나"}
+            {t === "you" ? partnerName : myName}
           </button>
         ))}
       </div>
@@ -60,7 +61,7 @@ export function NoteTabs({ book, self, userId, partnerId, partnerName }: Props) 
           {book ? <NoteBook {...book} /> : failed}
         </>
       ) : self ? (
-        <NoteSelf notes={self.mine} userId={userId} partnerId={partnerId} partnerName={partnerName} />
+        <NoteSelf notes={self.mine} userId={userId} partnerId={partnerId} partnerName={partnerName} myName={myName} />
       ) : (
         failed
       )}

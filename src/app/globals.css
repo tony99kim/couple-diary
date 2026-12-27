@@ -7,6 +7,12 @@
   --onink: #ffffff;
   --glow-1: #ffe4ea;
   --glow-2: #fff0e2;
+  /* 나를 적는 노트의 종이 색 */
+  --paper-rose: #ffeef1;
+  --paper-butter: #fff7dc;
+  --paper-mint: #e6f5f0;
+  --paper-sky: #e8f2fc;
+  --paper-lilac: #f2edfc;
 }
 
 /* 다크 모드: 설정에서 고르면 html[data-theme] 로 켜져요 (기본은 밝게) */
@@ -18,6 +24,11 @@ html[data-theme="dark"] {
     --onink: #1a1416;
     --glow-1: #36182a;
     --glow-2: #261a16;
+    --paper-rose: #3a212b;
+    --paper-butter: #352b1a;
+    --paper-mint: #1b312d;
+    --paper-sky: #1b2b3a;
+    --paper-lilac: #2c2440;
     /* 카드와 면 */
     --color-white: #221a1d;
     --color-stone-50: #2a2125;
@@ -67,6 +78,11 @@ html[data-theme="dark"] {
     --onink: #1a1416;
     --glow-1: #36182a;
     --glow-2: #261a16;
+    --paper-rose: #3a212b;
+    --paper-butter: #352b1a;
+    --paper-mint: #1b312d;
+    --paper-sky: #1b2b3a;
+    --paper-lilac: #2c2440;
     /* 카드와 면 */
     --color-white: #221a1d;
     --color-stone-50: #2a2125;
@@ -137,6 +153,11 @@ html[data-theme="dark"] {
   --color-foreground: var(--foreground);
   --color-cream: #fffaf6;
   --color-onbrand: #ffffff;
+  --color-paper-rose: var(--paper-rose);
+  --color-paper-butter: var(--paper-butter);
+  --color-paper-mint: var(--paper-mint);
+  --color-paper-sky: var(--paper-sky);
+  --color-paper-lilac: var(--paper-lilac);
   --color-ink: var(--ink);
   --color-onink: var(--onink);
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
