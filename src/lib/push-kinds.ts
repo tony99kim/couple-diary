@@ -8,6 +8,7 @@ export const PUSH_KINDS = [
   { key: "comment", emoji: "💬", label: "댓글과 하트", desc: "댓글이나 하트가 달렸을 때" },
   { key: "answer", emoji: "💭", label: "오늘의 질문", desc: "상대가 답했을 때" },
   { key: "wish", emoji: "📍", label: "위시와 일정", desc: "새로 담거나 ♥를 눌렀을 때" },
+  { key: "note", emoji: "💝", label: "노트", desc: "상대가 나에 대해 알려줬을 때" },
   { key: "cycle", emoji: "🌷", label: "챙김 달력", desc: "월경 예정일 3일 전과 1일 전 아침에" },
   { key: "feedback", emoji: "💌", label: "의견", desc: "보낸 의견이 반영됐을 때" },
 ] as const;

@@ -152,6 +152,28 @@ export function promptFor(day: string, name: string, visible: NoteKind[]) {
   return { kind: p.kind, q: p.q.replace("{name}", name) };
 }
 
+/** 나에 대해 적는 노트. RLS가 내 것과, 상대가 나에게 알려준 것만 돌려줘요. */
+export type SelfNote = {
+  id: string;
+  author_id: string;
+  content: string;
+  shared_with: string | null;
+  shared_at: string | null;
+  seen_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** 나에 대해 적을 때 눌러서 시작하는 말 */
+export const SELF_STARTERS = ["나는 서운하면", "힘들 때는", "이 말을 들으면 힘이 나:", "이건 조금 조심해줘:", "요즘 나는"] as const;
+
+/** 앞머리를 고른 말로 바꿔요. 뒤에 이어 적은 글은 그대로 둬요. */
+export function withStarter(content: string, starter: string) {
+  const now = SELF_STARTERS.find((s) => content.startsWith(s));
+  const rest = (now ? content.slice(now.length) : content).trimStart();
+  return `${starter} ${rest}`;
+}
+
 /** 글 속 링크를 따로 떼어 내요 (목록에서 누를 수 있게) */
 export function pullLinks(content: string): { text: string; links: string[] } {
   const links = [...new Set(content.match(/https?:\/\/[^\s<>"']+/gi) ?? [])];
