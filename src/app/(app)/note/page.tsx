@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import { getPeople, displayName } from "@/lib/data";
 import { todayKST } from "@/lib/time";
-import { mergeKinds, promptFor, type PartnerNote } from "@/lib/notes";
-import { NoteBook } from "@/components/note-book";
-import { Empty, Loading, PageHeader } from "@/components/ui";
+import { mergeKinds, promptFor, type PartnerNote, type SelfNote } from "@/lib/notes";
+import { NoteTabs } from "@/components/note-tabs";
+import { Loading } from "@/components/ui";
 
 export default function NotePage() {
   return (
@@ -16,7 +16,7 @@ export default function NotePage() {
 async function Content() {
   const { user, partner, supabase } = await getPeople();
   const name = displayName(partner);
-  const [{ data, error }, settings] = await Promise.all([
+  const [{ data, error }, settings, self] = await Promise.all([
     supabase
       .from("partner_notes")
       .select("id, kind, label, content, pinned, done_at, created_at, updated_at")
@@ -26,6 +26,12 @@ async function Content() {
       .order("created_at", { ascending: false })
       .limit(1000),
     supabase.from("note_settings").select("kinds, updated_at").eq("author_id", user.id).maybeSingle(),
+    // 권한(RLS)이 내가 적은 것과 상대가 나에게 알려준 것만 돌려줘요
+    supabase
+      .from("self_notes")
+      .select("id, author_id, content, shared_with, shared_at, seen_at, created_at, updated_at")
+      .order("created_at", { ascending: false })
+      .limit(1000),
   ]);
   const notes = (data ?? []) as PartnerNote[];
   const kinds = mergeKinds(
@@ -34,14 +40,20 @@ async function Content() {
   );
   const visible = kinds.filter((k) => !k.hidden).map((k) => k.key);
 
+  const selfNotes = (self.data ?? []) as SelfNote[];
+  const received = selfNotes.filter((n) => n.author_id !== user.id).sort((a, b) => (b.shared_at ?? "").localeCompare(a.shared_at ?? ""));
+
   return (
-    <>
-      <PageHeader subtitle="🔒 나만 보는" title={`${name} 노트`} />
-      {error || settings.error ? (
-        <Empty emoji="🌙" title="노트를 불러오지 못했어요" desc="잠시 뒤 다시 열어 주세요." />
-      ) : (
-        <NoteBook notes={notes} kinds={kinds} kindsBase={settings.data?.updated_at ?? null} userId={user.id} partnerName={name} prompt={promptFor(todayKST(), name, visible)} />
-      )}
-    </>
+    <NoteTabs
+      book={
+        error || settings.error
+          ? null
+          : { notes, kinds, kindsBase: settings.data?.updated_at ?? null, userId: user.id, partnerName: name, prompt: promptFor(todayKST(), name, visible) }
+      }
+      self={self.error ? null : { mine: selfNotes.filter((n) => n.author_id === user.id), received }}
+      userId={user.id}
+      partnerId={partner?.id ?? null}
+      partnerName={name}
+    />
   );
 }

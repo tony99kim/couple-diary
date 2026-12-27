@@ -1130,6 +1130,104 @@ export async function moveNoteToDiary(id: string, base: string): Promise<NoteRes
   return { ok: true, diaryId: String(data) };
 }
 
+// ── 나에 대해 적는 노트 ("알려주기"를 누른 것만 상대에게 보여요) ──────
+
+/** id는 화면에서 정해요. 결과를 못 보고 다시 눌러도 같은 노트가 두 개 생기지 않아요. */
+export async function addSelfNote(id: string, raw: string): Promise<NoteResult> {
+  const { user, supabase } = await getMe();
+  const content = String(raw ?? "").trim().slice(0, MAX.selfNote);
+  if (!content) return { ok: false, reason: "failed" };
+  const { error } = await supabase.from("self_notes").insert({ id: String(id), content });
+  if (error?.code === "23505") {
+    // 앞서 담긴 노트예요. 그 뒤에 더 적었을 수 있어서 글만 맞춰요.
+    const { data, error: again } = await supabase
+      .from("self_notes")
+      .update({ content, updated_at: new Date().toISOString() })
+      .eq("id", String(id))
+      .eq("author_id", user.id)
+      .select("id");
+    if (again || data.length === 0) return { ok: false, reason: "failed" };
+  } else if (error) return { ok: false, reason: "failed" };
+  revalidatePath("/note");
+  return { ok: true };
+}
+
+/** 노트가 그대로 있는데 못 바꿨으면 stale, 없어졌으면 gone */
+async function whySelfNote(id: string): Promise<NoteResult> {
+  const { supabase } = await getMe();
+  const { data: still } = await supabase.from("self_notes").select("id").eq("id", id).maybeSingle();
+  revalidatePath("/note");
+  return { ok: false, reason: still ? "stale" : "gone" };
+}
+
+export async function updateSelfNote(id: string, base: string, raw: string): Promise<NoteResult> {
+  const { user, supabase } = await getMe();
+  const content = String(raw ?? "").trim().slice(0, MAX.selfNote);
+  if (!content) return { ok: false, reason: "failed" };
+  const { data, error } = await supabase
+    .from("self_notes")
+    .update({ content, updated_at: new Date().toISOString() })
+    .eq("id", String(id))
+    .eq("author_id", user.id)
+    .eq("updated_at", String(base))
+    .select("id");
+  if (error) return { ok: false, reason: "failed" };
+  if (data.length === 0) return whySelfNote(String(id));
+  revalidatePath("/note");
+  return { ok: true };
+}
+
+export async function deleteSelfNote(id: string): Promise<NoteResult> {
+  const { user, supabase } = await getMe();
+  const { error } = await supabase.from("self_notes").delete().eq("id", String(id)).eq("author_id", user.id);
+  if (error) return { ok: false, reason: "failed" };
+  await clearNoteNotices(user.id);
+  revalidatePath("/note");
+  return { ok: true };
+}
+
+/** 상대에게 알려줘요. 휴대폰 알림과 알림함에는 노트 내용을 넣지 않아요. */
+export async function shareSelfNote(id: string, base: string): Promise<NoteResult> {
+  const { partner, supabase } = await getPeople();
+  if (!partner) return { ok: false, reason: "failed" };
+  const { data, error } = await supabase.rpc("share_self_note", { note_id: String(id), base: String(base) });
+  if (error) return { ok: false, reason: "failed" };
+  if (!data) return whySelfNote(String(id));
+  notifyPartner(partner.id, "💌 새로 알려준 게 있어요", "노트에서 확인해 보세요", "/note", "note");
+  revalidatePath("/note");
+  return { ok: true };
+}
+
+/** 다시 나만 보기로 */
+export async function unshareSelfNote(id: string): Promise<NoteResult> {
+  const { user, supabase } = await getMe();
+  const { data, error } = await supabase.rpc("unshare_self_note", { note_id: String(id) });
+  if (error) return { ok: false, reason: "failed" };
+  if (!data) return whySelfNote(String(id));
+  await clearNoteNotices(user.id);
+  revalidatePath("/note");
+  return { ok: true };
+}
+
+/** 상대가 알려준 글에 "알겠어" */
+export async function ackSelfNote(id: string, base: string): Promise<NoteResult> {
+  const { supabase } = await getMe();
+  const { data, error } = await supabase.rpc("ack_self_note", { note_id: String(id), base: String(base) });
+  if (error) return { ok: false, reason: "failed" };
+  if (!data) return whySelfNote(String(id));
+  revalidatePath("/note");
+  return { ok: true };
+}
+
+/** 상대가 아직 답하지 않은 글이 하나도 안 남으면, 상대 알림함의 "새로 알려준 게 있어요"도 지워요 (열어 봐도 없으니까요) */
+async function clearNoteNotices(from: string) {
+  const { supabase } = await getMe();
+  const { data, error } = await supabase.from("self_notes").select("id").eq("author_id", from).not("shared_with", "is", null).is("seen_at", null).limit(1);
+  if (error || data.length > 0) return;
+  const { error: failed } = (await createAdminClient()?.from("notices").delete().eq("from_id", from).eq("tag", "note")) ?? {};
+  if (failed) console.error("notices", failed.message);
+}
+
 // ── 데이트·여행 일정표 ──────────────────────────────────
 export type PlanResult = { ok: boolean; reason?: "gone" | "stale" | "failed" };
 
