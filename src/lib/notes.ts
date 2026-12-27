@@ -152,11 +152,35 @@ export function promptFor(day: string, name: string, visible: NoteKind[]) {
   return { kind: p.kind, q: p.q.replace("{name}", name) };
 }
 
+/** 나에 대해 적는 노트의 종이 색 (globals.css의 --paper-*). null이면 흰 종이 */
+export const PAPERS = {
+  rose: { label: "분홍", bg: "bg-paper-rose" },
+  butter: { label: "노랑", bg: "bg-paper-butter" },
+  mint: { label: "민트", bg: "bg-paper-mint" },
+  sky: { label: "하늘", bg: "bg-paper-sky" },
+  lilac: { label: "보라", bg: "bg-paper-lilac" },
+} as const;
+export type Paper = keyof typeof PAPERS;
+export const PAPER_KEYS = Object.keys(PAPERS) as Paper[];
+export const isPaper = (c: unknown): c is Paper => typeof c === "string" && Object.hasOwn(PAPERS, c);
+
+export const SELF_EMOJIS = ["💗", "🥺", "😤", "😴", "🤒", "🫂", "☕", "🍓", "🍜", "🎵", "🎬", "📚", "🌙", "☀️", "🌧️", "🌱", "🐶", "🐱", "✈️", "🏠", "💼", "🎂", "⭐"] as const;
+
+/** 적은 글에서 맨 앞 이모지 하나만. 이모지가 아니면 null */
+export function oneEmoji(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const first = [...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(raw.trim())][0]?.segment ?? "";
+  return first.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(first) ? first : null;
+}
+
+/** 나에 대해 적는 칸들. 글만 적어도, 제목만 적어도 돼요. */
+export type SelfPage = { title: string | null; emoji: string | null; color: Paper | null; topic: string | null; content: string };
+
 /** 나에 대해 적는 노트. RLS가 내 것과, 상대가 나에게 알려준 것만 돌려줘요. */
-export type SelfNote = {
+export type SelfNote = SelfPage & {
   id: string;
   author_id: string;
-  content: string;
+  pinned: boolean;
   shared_with: string | null;
   shared_at: string | null;
   seen_at: string | null;
@@ -164,15 +188,24 @@ export type SelfNote = {
   updated_at: string;
 };
 
-/** 나에 대해 적을 때 눌러서 시작하는 말 */
-export const SELF_STARTERS = ["나는 서운하면", "힘들 때는", "이 말을 들으면 힘이 나:", "이건 조금 조심해줘:", "요즘 나는"] as const;
-
-/** 앞머리를 고른 말로 바꿔요. 뒤에 이어 적은 글은 그대로 둬요. */
-export function withStarter(content: string, starter: string) {
-  const now = SELF_STARTERS.find((s) => content.startsWith(s));
-  const rest = (now ? content.slice(now.length) : content).trimStart();
-  return `${starter} ${rest}`;
-}
+/** 뭘 적을지 막막할 때 눌러서 시작하는 말 */
+export const SELF_STARTERS = [
+  "나는 서운하면",
+  "힘들 때는",
+  "이 말을 들으면 힘이 나:",
+  "이건 조금 조심해줘:",
+  "요즘 나는",
+  "내가 제일 좋아하는 건",
+  "피곤하면 나는",
+  "사랑받는다고 느낄 때는",
+  "화해하고 싶을 때 나는",
+  "혼자 있고 싶을 때는",
+  "언젠가 꼭 해보고 싶은 건",
+  "사실 나는",
+  "어릴 때 나는",
+  "먹으면 기분 좋아지는 건",
+  "나를 웃게 하는 건",
+] as const;
 
 /** 글 속 링크를 따로 떼어 내요 (목록에서 누를 수 있게) */
 export function pullLinks(content: string): { text: string; links: string[] } {

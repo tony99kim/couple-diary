@@ -34,7 +34,7 @@ import { isBg, isProp } from "@/lib/dot";
 import { daysTogether } from "@/lib/together";
 import { VISIT_PHOTOS_MAX, mergePhotos, mergeReview } from "@/lib/visit";
 import { findLinkTitle } from "@/lib/link-title";
-import { NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, cleanKinds, defaultForm, isNoteKind, splitNote, type KindItem } from "@/lib/notes";
+import { NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, cleanKinds, defaultForm, isNoteKind, splitNote, isPaper, oneEmoji, type KindItem, type SelfPage } from "@/lib/notes";
 import { PLAN_MAX, cleanItems, isDate, mergeItems, type PlanItem } from "@/lib/plan";
 
 /** 폼 값 꺼내기. 실수로 아주 긴 글을 붙여넣어도 앱이 무거워지지 않게 길이를 잘라요. */
@@ -1132,17 +1132,29 @@ export async function moveNoteToDiary(id: string, base: string): Promise<NoteRes
 
 // ── 나에 대해 적는 노트 ("알려주기"를 누른 것만 상대에게 보여요) ──────
 
+/** 받은 칸만 다듬어서 돌려줘요. 예전 화면은 글만 문자열로 보내요. 담을 게 없으면 null. */
+function selfFields(raw: Partial<SelfPage> | string) {
+  const page = typeof raw === "string" ? { content: raw } : (raw ?? {});
+  const line = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max).trim() || null : null);
+  const out: Partial<SelfPage> & { content: string } = { content: String(page.content ?? "").trim().slice(0, MAX.selfNote) };
+  if ("title" in page) out.title = line(page.title, MAX.selfTitle);
+  if ("topic" in page) out.topic = line(page.topic, MAX.selfTopic);
+  if ("emoji" in page) out.emoji = oneEmoji(page.emoji);
+  if ("color" in page) out.color = isPaper(page.color) ? page.color : null;
+  return out.content || out.title ? out : null;
+}
+
 /** id는 화면에서 정해요. 결과를 못 보고 다시 눌러도 같은 노트가 두 개 생기지 않아요. */
-export async function addSelfNote(id: string, raw: string): Promise<NoteResult> {
+export async function addSelfNote(id: string, raw: Partial<SelfPage> | string): Promise<NoteResult> {
   const { user, supabase } = await getMe();
-  const content = String(raw ?? "").trim().slice(0, MAX.selfNote);
-  if (!content) return { ok: false, reason: "failed" };
-  const { error } = await supabase.from("self_notes").insert({ id: String(id), content });
+  const fields = selfFields(raw);
+  if (!fields) return { ok: false, reason: "failed" };
+  const { error } = await supabase.from("self_notes").insert({ id: String(id), ...fields });
   if (error?.code === "23505") {
     // 앞서 담긴 노트예요. 그 뒤에 더 적었을 수 있어서 글만 맞춰요.
     const { data, error: again } = await supabase
       .from("self_notes")
-      .update({ content, updated_at: new Date().toISOString() })
+      .update({ ...fields, updated_at: new Date().toISOString() })
       .eq("id", String(id))
       .eq("author_id", user.id)
       .select("id");
@@ -1160,17 +1172,27 @@ async function whySelfNote(id: string): Promise<NoteResult> {
   return { ok: false, reason: still ? "stale" : "gone" };
 }
 
-export async function updateSelfNote(id: string, base: string, raw: string): Promise<NoteResult> {
+export async function updateSelfNote(id: string, base: string, raw: Partial<SelfPage> | string): Promise<NoteResult> {
   const { user, supabase } = await getMe();
-  const content = String(raw ?? "").trim().slice(0, MAX.selfNote);
-  if (!content) return { ok: false, reason: "failed" };
+  const fields = selfFields(raw);
+  if (!fields) return { ok: false, reason: "failed" };
   const { data, error } = await supabase
     .from("self_notes")
-    .update({ content, updated_at: new Date().toISOString() })
+    .update({ ...fields, updated_at: new Date().toISOString() })
     .eq("id", String(id))
     .eq("author_id", user.id)
     .eq("updated_at", String(base))
     .select("id");
+  if (error) return { ok: false, reason: "failed" };
+  if (data.length === 0) return whySelfNote(String(id));
+  revalidatePath("/note");
+  return { ok: true };
+}
+
+/** 맨 위 고정. 상대에게 보이는 글은 그대로라 updated_at은 안 바꿔요. */
+export async function pinSelfNote(id: string, pinned: boolean): Promise<NoteResult> {
+  const { user, supabase } = await getMe();
+  const { data, error } = await supabase.from("self_notes").update({ pinned: pinned === true }).eq("id", String(id)).eq("author_id", user.id).select("id");
   if (error) return { ok: false, reason: "failed" };
   if (data.length === 0) return whySelfNote(String(id));
   revalidatePath("/note");
