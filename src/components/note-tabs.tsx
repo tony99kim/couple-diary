@@ -2,16 +2,15 @@
 
 import { useState, type ComponentProps } from "react";
 import { NoteBook } from "@/components/note-book";
-import { NoteReceived } from "@/components/note-received";
 import { NoteSelf } from "@/components/note-self";
 import { Empty, PageHeader, cx } from "@/components/ui";
-import { josa } from "@/lib/josa";
-import type { SelfNote } from "@/lib/notes";
+import type { KindItem, SelfNote } from "@/lib/notes";
 
 type Props = {
   /** 못 불러왔으면 null */
   book: ComponentProps<typeof NoteBook> | null;
-  self: { mine: SelfNote[]; received: SelfNote[] } | null;
+  mine: SelfNote[] | null;
+  kinds: KindItem[];
   userId: string;
   partnerId: string | null;
   partnerName: string;
@@ -20,22 +19,13 @@ type Props = {
 
 const failed = <Empty emoji="🌙" title="노트를 불러오지 못했어요" desc="잠시 뒤 다시 열어 주세요." />;
 
-export function NoteTitle({ children, note }: { children: string; note: string }) {
-  return (
-    <div className="flex items-center justify-between gap-3 px-1 pt-1">
-      <h2 className="text-[15px] font-bold text-stone-800">{children}</h2>
-      <span className="shrink-0 text-xs font-semibold text-stone-400">{note}</span>
-    </div>
-  );
-}
-
-/** 노트의 두 칸. 이름은 각자 정한 별명이에요. you: 상대가 알려준 것과 내가 적은 상대, me: 내가 적은 나 */
-export function NoteTabs({ book, self, userId, partnerId, partnerName, myName }: Props) {
+/** 노트의 두 칸. 이름은 각자 정한 별명이에요. 두 칸에 같은 분류가 있어서 서로 같은 걸 채워요. */
+export function NoteTabs({ book, mine, kinds, userId, partnerId, partnerName, myName }: Props) {
   const [tab, setTab] = useState<"you" | "me">("you");
   const you = tab === "you";
   return (
     <>
-      <PageHeader subtitle={you ? "내가 알아가는" : "내가 적는 나"} title={you ? `${partnerName} 노트` : `${myName} 노트`} />
+      <PageHeader subtitle={you ? (partnerId ? "둘이 같이 채우는" : "🔒 나만 보는") : "내가 알려주는 나"} title={you ? `${partnerName} 노트` : `${myName} 노트`} />
       <div className="grid grid-cols-2 gap-1 rounded-full bg-white/80 p-1 ring-1 ring-brand-100">
         {(["you", "me"] as const).map((t) => (
           <button
@@ -50,18 +40,13 @@ export function NoteTabs({ book, self, userId, partnerId, partnerName, myName }:
         ))}
       </div>
       {you ? (
-        <>
-          {partnerId && self && (
-            <>
-              <NoteTitle note="둘이 같이 봐요">{`💌 ${josa(partnerName, "이/가")} 알려준 것`}</NoteTitle>
-              <NoteReceived notes={self.received} partnerName={partnerName} />
-            </>
-          )}
-          <NoteTitle note="🔒 나만 봐요">{`내가 적은 ${partnerName}`}</NoteTitle>
-          {book ? <NoteBook {...book} /> : failed}
-        </>
-      ) : self ? (
-        <NoteSelf notes={self.mine} userId={userId} partnerId={partnerId} partnerName={partnerName} myName={myName} />
+        book ? (
+          <NoteBook {...book} />
+        ) : (
+          failed
+        )
+      ) : mine ? (
+        <NoteSelf notes={mine} kinds={kinds} userId={userId} partnerId={partnerId} partnerName={partnerName} />
       ) : (
         failed
       )}
