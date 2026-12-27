@@ -34,7 +34,7 @@ import { isBg, isProp } from "@/lib/dot";
 import { daysTogether } from "@/lib/together";
 import { VISIT_PHOTOS_MAX, mergePhotos, mergeReview } from "@/lib/visit";
 import { findLinkTitle } from "@/lib/link-title";
-import { NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, cleanKinds, defaultForm, isNoteKind, splitNote, isPaper, oneEmoji, type KindItem, type SelfPage } from "@/lib/notes";
+import { NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, cleanKinds, defaultForm, isNoteKind, splitNote, isSharedKind, type KindItem } from "@/lib/notes";
 import { PLAN_MAX, cleanItems, isDate, mergeItems, type PlanItem } from "@/lib/plan";
 
 /** 폼 값 꺼내기. 실수로 아주 긴 글을 붙여넣어도 앱이 무거워지지 않게 길이를 잘라요. */
@@ -980,7 +980,7 @@ export async function deleteFeedback(formData: FormData) {
 type NoteInput = { kind: string; label?: string; content: string };
 /** pill: 화면에서 "짧은 단어" 형식이라 한 줄에 하나씩 나눠 담는지 (예전 화면은 안 보내요) */
 type NewNotes = NoteInput & { pill?: boolean };
-export type NoteResult = { ok: boolean; reason?: "gone" | "stale" | "failed" };
+export type NoteResult = { ok: boolean; reason?: "gone" | "stale" | "failed" | "unshown" };
 
 const noteLabel = (label: unknown) => (typeof label === "string" ? label.trim().slice(0, NOTE_LABEL_MAX) || null : null);
 
@@ -1130,36 +1130,34 @@ export async function moveNoteToDiary(id: string, base: string): Promise<NoteRes
   return { ok: true, diaryId: String(data) };
 }
 
-// ── 나에 대해 적는 노트 ("알려주기"를 누른 것만 상대에게 보여요) ──────
+// ── 나에 대해 적는 노트 (보여주기로 고른 것만 상대에게 보여요) ──────
+/** show: 상대에게 보여줄지 */
+type SelfInput = { kind: string; label?: string; content: string; show: boolean };
 
-/** 받은 칸만 다듬어서 돌려줘요. 예전 화면은 글만 문자열로 보내요. 담을 게 없으면 null. */
-function selfFields(raw: Partial<SelfPage> | string) {
-  const page = typeof raw === "string" ? { content: raw } : (raw ?? {});
-  const line = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max).trim() || null : null);
-  const out: Partial<SelfPage> & { content: string } = { content: String(page.content ?? "").trim().slice(0, MAX.selfNote) };
-  if ("title" in page) out.title = line(page.title, MAX.selfTitle);
-  if ("topic" in page) out.topic = line(page.topic, MAX.selfTopic);
-  if ("emoji" in page) out.emoji = oneEmoji(page.emoji);
-  if ("color" in page) out.color = isPaper(page.color) ? page.color : null;
-  return out.content || out.title ? out : null;
+const selfLabel = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, MAX.selfLabel).trim() || null : null);
+
+/** 지금 상대에게 보여줘요. 휴대폰 알림과 알림함에는 노트 내용을 넣지 않아요. */
+async function showSelfNotes(ids: string[]) {
+  const { partner, supabase } = await getPeople();
+  if (!partner) return false;
+  const { data, error } = await supabase.rpc("share_self_notes", { ids });
+  if (error) return false;
+  if (data > 0) notifyPartner(partner.id, "💌 새로 알려준 게 있어요", "노트에서 확인해 보세요", "/note", "note");
+  return true;
 }
 
-/** id는 화면에서 정해요. 결과를 못 보고 다시 눌러도 같은 노트가 두 개 생기지 않아요. */
-export async function addSelfNote(id: string, raw: Partial<SelfPage> | string): Promise<NoteResult> {
-  const { user, supabase } = await getMe();
-  const fields = selfFields(raw);
-  if (!fields) return { ok: false, reason: "failed" };
-  const { error } = await supabase.from("self_notes").insert({ id: String(id), ...fields });
-  if (error?.code === "23505") {
-    // 앞서 담긴 노트예요. 그 뒤에 더 적었을 수 있어서 글만 맞춰요.
-    const { data, error: again } = await supabase
-      .from("self_notes")
-      .update({ ...fields, updated_at: new Date().toISOString() })
-      .eq("id", String(id))
-      .eq("author_id", user.id)
-      .select("id");
-    if (again || data.length === 0) return { ok: false, reason: "failed" };
-  } else if (error) return { ok: false, reason: "failed" };
+/** ids는 화면에서 정해요. 결과를 못 보고 다시 눌러도 같은 노트가 두 개 생기지 않아요. */
+export async function addSelfNotes(ids: string[], input: SelfInput & { pill: boolean }): Promise<NoteResult> {
+  const { supabase } = await getMe();
+  const { kind } = input;
+  const items = splitNote(input.pill === true ? "pill" : "text", String(input.content ?? ""));
+  if (!isSharedKind(kind) || items.length === 0 || items.length > NOTE_BATCH_MAX || !Array.isArray(ids) || ids.length < items.length) return { ok: false, reason: "failed" };
+  const now = Date.now();
+  const rows = items.map((content, i) => ({ id: String(ids[i]), kind, title: selfLabel(input.label), content, sort: (now + items.length - 1 - i) / 1000 }));
+  const { error } = await supabase.from("self_notes").upsert(rows, { onConflict: "id", ignoreDuplicates: true });
+  if (error) return { ok: false, reason: "failed" };
+  // 못 보여줬으면 나만 보기로 담겨 있어요. 같은 ids로 다시 누르면 보여주기만 다시 해요.
+  if (input.show === true && !(await showSelfNotes(rows.map((r) => r.id)))) return { ok: false, reason: "failed" };
   revalidatePath("/note");
   return { ok: true };
 }
@@ -1172,19 +1170,40 @@ async function whySelfNote(id: string): Promise<NoteResult> {
   return { ok: false, reason: still ? "stale" : "gone" };
 }
 
-export async function updateSelfNote(id: string, base: string, raw: Partial<SelfPage> | string): Promise<NoteResult> {
+export async function updateSelfNote(id: string, base: string, input: SelfInput): Promise<NoteResult> {
   const { user, supabase } = await getMe();
-  const fields = selfFields(raw);
-  if (!fields) return { ok: false, reason: "failed" };
+  const content = String(input.content ?? "").trim().slice(0, MAX.selfNote);
+  const title = selfLabel(input.label);
+  if (!isSharedKind(input.kind) || (!content && !title)) return { ok: false, reason: "failed" };
+  // 감출 때는 먼저 감추고 고쳐요 (고친 글이 잠깐이라도 보이지 않게)
+  if (input.show !== true) {
+    const { data, error } = await supabase.rpc("unshare_self_note", { note_id: String(id) });
+    if (error) return { ok: false, reason: "failed" };
+    if (!data) return whySelfNote(String(id));
+  }
   const { data, error } = await supabase
     .from("self_notes")
-    .update({ ...fields, updated_at: new Date().toISOString() })
+    // 예전 빈 종이의 그림과 묶음은 제목에 합쳐서 보여 주니까, 고칠 때 제목으로 옮겨요
+    .update({ kind: input.kind, title, content, emoji: null, topic: null, updated_at: new Date().toISOString() })
     .eq("id", String(id))
     .eq("author_id", user.id)
     .eq("updated_at", String(base))
     .select("id");
   if (error) return { ok: false, reason: "failed" };
   if (data.length === 0) return whySelfNote(String(id));
+  const shown = input.show !== true || (await showSelfNotes([String(id)]));
+  if (input.show !== true) await clearNoteNotices(user.id);
+  revalidatePath("/note");
+  return shown ? { ok: true } : { ok: false, reason: "unshown" };
+}
+
+/** 꾹 눌러 옮긴 순서. 한 분류의 글 번호를 위에서부터 받아요. */
+export async function reorderSelfNotes(ids: string[]): Promise<NoteResult> {
+  const { supabase } = await getMe();
+  const list = [...new Set(ids.filter((id) => typeof id === "string"))].slice(0, 1000);
+  if (list.length < 2) return { ok: false, reason: "failed" };
+  const { error } = await supabase.rpc("reorder_self_notes", { ids: list });
+  if (error) return { ok: false, reason: "failed" };
   revalidatePath("/note");
   return { ok: true };
 }
@@ -1208,27 +1227,10 @@ export async function deleteSelfNote(id: string): Promise<NoteResult> {
   return { ok: true };
 }
 
-/** 상대에게 알려줘요. 휴대폰 알림과 알림함에는 노트 내용을 넣지 않아요. */
-export async function shareSelfNote(id: string, base: string): Promise<NoteResult> {
-  const { partner, supabase } = await getPeople();
-  if (!partner) return { ok: false, reason: "failed" };
-  const { data, error } = await supabase.rpc("share_self_note", { note_id: String(id), base: String(base) });
-  if (error) return { ok: false, reason: "failed" };
-  if (!data) return whySelfNote(String(id));
-  notifyPartner(partner.id, "💌 새로 알려준 게 있어요", "노트에서 확인해 보세요", "/note", "note");
-  revalidatePath("/note");
-  return { ok: true };
-}
-
-/** 다시 나만 보기로 */
-export async function unshareSelfNote(id: string): Promise<NoteResult> {
-  const { user, supabase } = await getMe();
-  const { data, error } = await supabase.rpc("unshare_self_note", { note_id: String(id) });
-  if (error) return { ok: false, reason: "failed" };
-  if (!data) return whySelfNote(String(id));
-  await clearNoteNotices(user.id);
-  revalidatePath("/note");
-  return { ok: true };
+/** 상대가 보여준 것을 봤다고 표시해요. 다음에 열 때 새것 표시가 사라져요 (지금 화면은 그대로 둬요). */
+export async function seeSelfNotes(ids: string[]) {
+  const { supabase } = await getMe();
+  await supabase.rpc("see_self_notes", { ids: ids.filter((id) => typeof id === "string").slice(0, 1000) });
 }
 
 /** 상대가 알려준 글에 "알겠어" */

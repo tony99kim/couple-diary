@@ -1,51 +1,37 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check } from "lucide-react";
 import { ackSelfNote } from "@/app/actions";
-import { SelfLinks, SelfPaper } from "@/components/self-paper";
-import { Button, Card, cx } from "@/components/ui";
-import { josa } from "@/lib/josa";
+import { Links, Mark, pillClass } from "@/components/note-list";
+import { Button, cx } from "@/components/ui";
+import { pullLinks, type NoteForm, type SelfNote } from "@/lib/notes";
 import { formatDate } from "@/lib/time";
-import { PAPERS, type SelfNote } from "@/lib/notes";
 
-const PREVIEW = 3;
-
-/** 상대가 나에게 알려준 것. 아직 답하지 않은 글은 접지 않고 늘 보여 줘요. */
-export function NoteReceived({ notes, partnerName }: { notes: SelfNote[]; partnerName: string }) {
-  const [open, setOpen] = useState(false);
-  if (notes.length === 0)
-    return (
-      <Card className="!py-4">
-        <p className="break-keep text-center text-sm leading-6 text-stone-500">아직 없어요. {josa(partnerName, "이/가")} 알려주면 여기에 보여요.</p>
-      </Card>
-    );
-  const fresh = notes.filter((n) => !n.seen_at);
-  const list = [...fresh, ...notes.filter((n) => n.seen_at)];
-  const shown = open ? list : list.slice(0, Math.max(PREVIEW, fresh.length));
-  return (
-    <div className="flex flex-col gap-3">
-      <ul className="flex flex-col gap-3">
-        {shown.map((n) => (
-          <Item key={n.id} note={n} />
-        ))}
-      </ul>
-      {list.length > shown.length && (
-        <button type="button" onClick={() => setOpen(true)} className="w-full py-3 text-center text-sm font-semibold text-stone-400">
-          {list.length - shown.length}개 더 보기
-        </button>
-      )}
-    </div>
-  );
-}
-
-function Item({ note: n }: { note: SelfNote }) {
+/** 상대가 알려준 것 한 줄. 내가 적은 노트와 같은 목록에 나란히 보여요. */
+export function NoteReceived({ note: n, form }: { note: SelfNote; form: NoteForm }) {
+  const [full, setFull] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [full, setFull] = useState(false);
-  const long = n.content.length > 160 || n.content.split("\n").length > 6;
-  const shared = n.shared_at ?? n.created_at;
-  const edited = Date.parse(n.updated_at) > Date.parse(shared);
+  const { text, links } = pullLinks(n.content);
+  const fresh = !n.seen_at;
+  const dot = fresh && <span role="img" aria-label="새로 알려줬어요" className="size-1.5 shrink-0 rounded-full bg-brand-500" />;
+
+  if (form === "pill")
+    return (
+      <li className="flex max-w-full flex-wrap items-center gap-1">
+        <button type="button" aria-expanded={full} onClick={() => setFull(!full)} className={pillClass("open")}>
+          <Mark mark="open" />
+          <span className={cx("min-w-0 break-words", !full && "line-clamp-3")}>
+            {n.label && <span className="font-bold">{n.label} </span>}
+            {text || (links.length > 0 ? "링크" : "")}
+          </span>
+          {dot}
+        </button>
+        <Links links={links} />
+      </li>
+    );
+
+  const heart = n.kind === "heart";
   const ack = () => {
     setError(null);
     start(async () => {
@@ -54,32 +40,34 @@ function Item({ note: n }: { note: SelfNote }) {
     });
   };
   return (
-    <li className={cx("flex flex-col gap-2 rounded-[28px] p-4 shadow-soft ring-1 ring-brand-100/60", n.color ? PAPERS[n.color].bg : "bg-white/90")}>
-      <div>
-        <SelfPaper page={n} clamp={long && !full} />
-        {long && (
-          <button type="button" onClick={() => setFull(!full)} className="-mx-2 px-2 py-1.5 text-[13px] font-semibold text-stone-500">
-            {full ? "접기" : "이어서 읽기"}
-          </button>
+    <li className="flex items-start gap-2 py-3">
+      <span className="flex h-6 w-4 shrink-0 items-center justify-center">
+        <Mark mark="open" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <button type="button" aria-expanded={full} onClick={() => setFull(!full)} className="block w-full text-left">
+          {n.label && <span className="mb-0.5 block text-xs font-semibold text-brand-500">{n.label}</span>}
+          <span className={cx("whitespace-pre-wrap break-words text-[15px] leading-6 text-stone-800", !full && "line-clamp-6")}>{text || (links.length > 0 ? "링크" : "")}</span>
+          {form === "date" && <span className="mt-0.5 block text-xs text-stone-400">{formatDate(n.created_at)}</span>}
+        </button>
+        {links.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <Links links={links} />
+          </div>
         )}
-        <SelfLinks content={n.content} />
-      </div>
-      <div className="flex min-h-9 items-center justify-between gap-2">
-        <span className="text-xs text-stone-500">{n.seen_at ? formatDate(shared) : <b className="text-brand-500">{edited ? "글이 바뀌었어요" : "새로 알려줬어요"}</b>}</span>
-        {n.seen_at ? (
-          <span className="flex items-center gap-1 text-xs font-semibold text-stone-500">
-            <Check className="size-3.5" /> 알겠다고 했어요
-          </span>
-        ) : (
-          <Button size="sm" disabled={pending} onClick={ack}>
-            알겠어 💗
-          </Button>
+        {heart && !fresh && <p className="mt-1 text-xs font-semibold text-stone-400">✓ 알겠다고 했어요</p>}
+        {error && (
+          <p role="alert" className="mt-1 text-xs font-semibold text-danger-600">
+            {error}
+          </p>
         )}
       </div>
-      {error && (
-        <p role="alert" className="text-xs font-semibold text-danger-600">
-          {error}
-        </p>
+      {heart && fresh ? (
+        <Button size="sm" variant="soft" disabled={pending} onClick={ack}>
+          알겠어 💗
+        </Button>
+      ) : (
+        <span className="flex h-6 items-center">{dot}</span>
       )}
     </li>
   );

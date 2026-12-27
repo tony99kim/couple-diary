@@ -3,6 +3,7 @@ export const NOTE_KINDS = {
   like: { label: "좋아하는 것", emoji: "💗", placeholder: "예: 딸기 케이크\n한 줄에 하나씩 적으면 따로 담겨요" },
   dislike: { label: "싫어하는 것", emoji: "🙅", placeholder: "예: 오이\n한 줄에 하나씩 적으면 따로 담겨요" },
   info: { label: "알아둘 것", emoji: "📌", placeholder: "예: 11월 3일" },
+  heart: { label: "속마음", emoji: "💭", placeholder: "서운할 때, 힘들 때, 고마울 때의 마음" },
   moment: { label: "기억할 순간", emoji: "🌷", placeholder: "고마웠던 일, 귀여웠던 말, 같이 웃은 순간" },
   idea: { label: "해주고 싶은 것", emoji: "🎁", placeholder: "선물, 데이트, 데려가고 싶은 곳 (링크도 돼요)" },
   promise: { label: "나의 다짐", emoji: "🌱", placeholder: "예: 끝까지 듣고 대답하기" },
@@ -12,6 +13,11 @@ export const NOTE_KINDS = {
 export type BuiltinKind = keyof typeof NOTE_KINDS;
 /** 기본 분류 이름이거나, 직접 만든 분류의 번호("c_…") */
 export type NoteKind = string;
+/** 두 사람이 똑같이 채우는 분류. 나머지는 상대에 대해 나만 적는 분류예요. */
+export const SHARED_KINDS = ["like", "dislike", "info", "heart"] as const;
+export type SharedKind = (typeof SHARED_KINDS)[number];
+export const isSharedKind = (k: unknown): k is SharedKind => SHARED_KINDS.some((x) => x === k);
+
 const BUILTIN_KEYS = Object.keys(NOTE_KINDS) as BuiltinKind[];
 
 export function isBuiltinKind(k: string): k is BuiltinKind {
@@ -38,7 +44,7 @@ function isNoteForm(f: unknown): f is NoteForm {
   return typeof f === "string" && Object.hasOwn(NOTE_FORMS, f);
 }
 
-const BUILTIN_FORMS: Record<BuiltinKind, NoteForm> = { like: "pill", dislike: "pill", info: "label", moment: "date", idea: "check", promise: "text", letter: "text" };
+const BUILTIN_FORMS: Record<BuiltinKind, NoteForm> = { like: "pill", dislike: "pill", info: "label", heart: "text", moment: "date", idea: "check", promise: "text", letter: "text" };
 
 /** 형식을 고른 적이 없을 때의 형식 */
 export function defaultForm(kind: NoteKind): NoteForm {
@@ -50,7 +56,7 @@ export type KindItem = { key: NoteKind; label: string; emoji: string; hidden: bo
 
 export const KIND_LABEL_MAX = 12;
 export const KINDS_MAX = 30;
-export const KIND_EMOJIS = ["💗", "🙅", "📌", "🌷", "🎁", "🌱", "✉️", "✈️", "🍽️", "☕", "🎬", "🎵", "📚", "👗", "💄", "💊", "🏃", "🐶", "👨‍👩‍👧", "💼", "🎂", "💡", "😂", "⭐"] as const;
+export const KIND_EMOJIS = ["💗", "🙅", "📌", "🌷", "🎁", "🌱", "✉️", "✈️", "🍽️", "☕", "🎬", "🎵", "📚", "👗", "💄", "💊", "🏃", "🐶", "👨‍👩‍👧", "💼", "🎂", "💡", "💭", "😂", "⭐"] as const;
 
 /** 저장하거나 불러온 분류 목록에서 쓸 수 있는 것만 남겨요 */
 export function cleanKinds(raw: unknown): KindItem[] {
@@ -152,60 +158,13 @@ export function promptFor(day: string, name: string, visible: NoteKind[]) {
   return { kind: p.kind, q: p.q.replace("{name}", name) };
 }
 
-/** 나에 대해 적는 노트의 종이 색 (globals.css의 --paper-*). null이면 흰 종이 */
-export const PAPERS = {
-  rose: { label: "분홍", bg: "bg-paper-rose" },
-  butter: { label: "노랑", bg: "bg-paper-butter" },
-  mint: { label: "민트", bg: "bg-paper-mint" },
-  sky: { label: "하늘", bg: "bg-paper-sky" },
-  lilac: { label: "보라", bg: "bg-paper-lilac" },
-} as const;
-export type Paper = keyof typeof PAPERS;
-export const PAPER_KEYS = Object.keys(PAPERS) as Paper[];
-export const isPaper = (c: unknown): c is Paper => typeof c === "string" && Object.hasOwn(PAPERS, c);
-
-export const SELF_EMOJIS = ["💗", "🥺", "😤", "😴", "🤒", "🫂", "☕", "🍓", "🍜", "🎵", "🎬", "📚", "🌙", "☀️", "🌧️", "🌱", "🐶", "🐱", "✈️", "🏠", "💼", "🎂", "⭐"] as const;
-
-/** 적은 글에서 맨 앞 이모지 하나만. 이모지가 아니면 null */
-export function oneEmoji(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const first = [...new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(raw.trim())][0]?.segment ?? "";
-  return first.length <= 16 && /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(first) ? first : null;
-}
-
-/** 나에 대해 적는 칸들. 글만 적어도, 제목만 적어도 돼요. */
-export type SelfPage = { title: string | null; emoji: string | null; color: Paper | null; topic: string | null; content: string };
-
-/** 나에 대해 적는 노트. RLS가 내 것과, 상대가 나에게 알려준 것만 돌려줘요. */
-export type SelfNote = SelfPage & {
-  id: string;
+/** 나에 대해 적는 노트. 상대에 대한 노트와 같은 모양이라 목록을 같이 써요. RLS가 내 것과, 상대가 나에게 보여준 것만 돌려줘요. */
+export type SelfNote = PartnerNote & {
+  kind: SharedKind;
   author_id: string;
-  pinned: boolean;
   shared_with: string | null;
-  shared_at: string | null;
   seen_at: string | null;
-  created_at: string;
-  updated_at: string;
 };
-
-/** 뭘 적을지 막막할 때 눌러서 시작하는 말 */
-export const SELF_STARTERS = [
-  "나는 서운하면",
-  "힘들 때는",
-  "이 말을 들으면 힘이 나:",
-  "이건 조금 조심해줘:",
-  "요즘 나는",
-  "내가 제일 좋아하는 건",
-  "피곤하면 나는",
-  "사랑받는다고 느낄 때는",
-  "화해하고 싶을 때 나는",
-  "혼자 있고 싶을 때는",
-  "언젠가 꼭 해보고 싶은 건",
-  "사실 나는",
-  "어릴 때 나는",
-  "먹으면 기분 좋아지는 건",
-  "나를 웃게 하는 건",
-] as const;
 
 /** 글 속 링크를 따로 떼어 내요 (목록에서 누를 수 있게) */
 export function pullLinks(content: string): { text: string; links: string[] } {

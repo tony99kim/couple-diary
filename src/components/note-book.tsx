@@ -1,20 +1,25 @@
 "use client";
 
-import { useCallback, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { Lightbulb, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { flushSync } from "react-dom";
-import { addNotes, reorderNotes } from "@/app/actions";
+import { addNotes, reorderNotes, seeSelfNotes } from "@/app/actions";
 import { NoteEditor } from "@/components/note-editor";
 import { KindChips, LabelPicker } from "@/components/note-fields";
 import { NoteKinds } from "@/components/note-kinds";
 import { NoteList } from "@/components/note-list";
+import { NoteReceived } from "@/components/note-received";
 import { NoteSheet } from "@/components/note-sheet";
+import { NoteLegend } from "@/components/note-legend";
 import { Button, Card, cx, inputClass } from "@/components/ui";
+import { josa } from "@/lib/josa";
 import { useBottomBar } from "@/lib/bottom-bar";
-import { NOTE_BATCH_MAX, NOTE_MAX, isNoteKind, placeholderFor, defaultForm, splitNote, type KindItem, type NoteForm, type NoteKind, type PartnerNote } from "@/lib/notes";
+import { NOTE_BATCH_MAX, NOTE_MAX, isNoteKind, isSharedKind, placeholderFor, defaultForm, splitNote, type KindItem, type NoteForm, type NoteKind, type PartnerNote, type SelfNote } from "@/lib/notes";
 
 type Props = {
   notes: PartnerNote[];
+  /** 상대가 나에게 알려준 것. 연결한 상대가 없으면 null */
+  received: SelfNote[] | null;
   kinds: KindItem[];
   /** 분류를 마지막으로 바꾼 때 (바꾼 적이 없으면 null) */
   kindsBase: string | null;
@@ -23,10 +28,11 @@ type Props = {
   prompt: { kind: NoteKind; q: string } | null;
 };
 
-const PREVIEW = 6;
+export const PREVIEW = 6;
+export const PREVIEW_PILLS = 20;
 
 /** ids에 있는 노트끼리만 자리를 바꿔요 */
-function applyOrder(notes: PartnerNote[], ids: string[]) {
+export function applyOrder<T extends { id: string }>(notes: T[], ids: string[]): T[] {
   const byId = new Map(notes.map((n) => [n.id, n]));
   const queue = ids.flatMap((id) => byId.get(id) ?? []);
   const moving = new Set(ids);
@@ -39,7 +45,7 @@ const allSaved = (notes: PartnerNote[], kind: NoteKind, form: NoteForm, content:
   return pieces.length > 0 && pieces.every((p) => notes.some((n) => n.kind === kind && n.content === p));
 };
 
-export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt }: Props) {
+export function NoteBook({ notes, received, kinds, kindsBase, userId, partnerName, prompt }: Props) {
   const [kind, setKind] = useState<NoteKind>(() => kinds.find((k) => !k.hidden)?.key ?? "like");
   const [label, setLabel] = useState("");
   const [content, setContent] = useState("");
@@ -64,6 +70,11 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
   const ready = useRef(false);
   // 담기를 누른 뒤 결과를 못 본 글. 노트에 담긴 게 보이면 입력칸에서 지워요 (두 번 담지 않게).
   const unsure = useRef<{ kind: NoteKind; form: NoteForm; content: string } | null>(null);
+  // 새로 온 것은 이번에 본 걸로 남겨요. 속마음은 "알겠어"를 눌러야 해서 빼요.
+  const fresh = (received ?? []).flatMap((n) => (n.kind !== "heart" && !n.seen_at ? n.id : [])).join();
+  useEffect(() => {
+    if (fresh) seeSelfNotes(fresh.split(",")).catch(() => {});
+  }, [fresh]);
   useEffect(() => {
     try {
       const d = JSON.parse(localStorage.getItem(draftKey) ?? "null");
@@ -158,7 +169,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
 
   const q = query.trim().toLowerCase();
   // 옮긴 순서는 저장이 끝나기 전에도 바로 보여 줘요. 저장에 실패하면 원래 순서로 돌아가요.
-  const [ordered, setOrdered] = useOptimistic(notes, applyOrder);
+  const [ordered, setOrdered] = useOptimistic(notes, applyOrder<PartnerNote>);
   const [, startMove] = useTransition();
   const [moveFailed, setMoveFailed] = useState<NoteKind | null>(null);
   const move = (k: NoteKind, moved: string[], list: PartnerNote[]) => {
@@ -172,11 +183,15 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
     });
   };
 
+  const told = (received ?? []).filter((n) => !q || `${n.label ?? ""} ${n.content}`.toLowerCase().includes(q));
   const shown = q ? ordered.filter((n) => `${n.label ?? ""} ${n.content}`.toLowerCase().includes(q)) : ordered;
 
   const current = kinds.find((k) => k.key === kind) ?? kinds[0];
-  const visible = kinds.filter((k) => !k.hidden);
-  const hidden = kinds.filter((k) => k.hidden);
+  // 같이 채우는 분류가 늘 위. 숨긴 분류라도 상대가 알려준 게 있으면 보여 줘요.
+  const visible = kinds.filter((k) => !k.hidden || received?.some((n) => n.kind === k.key));
+  const inOrder = [...visible.filter((k) => isSharedKind(k.key)), ...visible.filter((k) => !isSharedKind(k.key))];
+  const firstOwn = inOrder.find((k) => !isSharedKind(k.key))?.key;
+  const hidden = kinds.filter((k) => !visible.includes(k));
   const counts = new Map<NoteKind, number>();
   for (const n of notes) counts.set(n.kind, (counts.get(n.kind) ?? 0) + 1);
   const hiddenNotes = hidden.reduce((sum, k) => sum + (counts.get(k.key) ?? 0), 0);
@@ -184,6 +199,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
 
   return (
     <>
+      {received && <NoteLegend open={`${josa(partnerName, "이/가")} 알려줬어요`} lock="내가 적었어요 (나만 봐요)" />}
       {prompt && (
         <button
           type="button"
@@ -223,53 +239,67 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
         </button>
       </div>
       {!q && notes.length > 0 && <p className="-mt-2 px-2 text-xs text-stone-400">누르면 수정하거나 맨 위에 고정하고, 꾹 눌러 끌면 순서를 바꿔요</p>}
-      {q && shown.length === 0 && <p className="py-6 text-center text-sm text-stone-400">찾는 내용이 없어요</p>}
+      {q && shown.length + told.length === 0 && <p className="py-6 text-center text-sm text-stone-400">찾는 내용이 없어요</p>}
 
-      {(q ? kinds : visible).map(({ key: k, label: name, emoji, form: shape }) => {
+      {(q ? kinds : inOrder).map(({ key: k, label: name, emoji, form: shape }) => {
         const all = shown.filter((n) => n.kind === k);
-        if (q && all.length === 0) return null;
+        const theirs = told.filter((n) => n.kind === k);
+        if (q && all.length + theirs.length === 0) return null;
+        const both = !!received && isSharedKind(k);
         // 체크한 건 아래로
         const list = shape === "check" ? [...all.filter((n) => !n.done_at), ...all.filter((n) => n.done_at)] : all;
-        const limit = shape === "pill" ? 20 : PREVIEW;
+        const limit = shape === "pill" ? PREVIEW_PILLS : PREVIEW;
         const open = !!q || expanded.has(k);
         const visible = open ? list : list.slice(0, limit);
         return (
-          <Card key={k} className={cx(list.length === 0 && "!py-3.5")}>
-            <div className="flex items-center gap-2">
-              <span className="text-lg">{emoji}</span>
-              <h2 className="text-[15px] font-bold text-stone-800">{name}</h2>
-              {list.length > 0 && <span className="text-xs font-semibold text-stone-400">{list.length}</span>}
-              <button
-                type="button"
-                aria-label={`${name} 적기`}
-                onClick={() => write(k)}
-                className="ml-auto flex size-9 items-center justify-center rounded-full bg-brand-50 text-brand-500 active:scale-90"
-              >
-                <Plus className="size-4" strokeWidth={2.5} />
-              </button>
-            </div>
-            {list.length > 0 && (
-              <NoteList
-                kind={k}
-                form={shape}
-                notes={visible}
-                sortable={!q}
-                onOpen={setEditing}
-                onLift={() => setExpanded((e) => new Set(e).add(k))}
-                onMove={(moved) => move(k, moved, list)}
-              />
+          <Fragment key={k}>
+            {!q && received && k === firstOwn && (
+              <div className="flex items-center justify-between gap-3 px-1 pt-1">
+                <h2 className="min-w-0 truncate text-[15px] font-bold text-stone-800">내가 {partnerName}에 대해 적는 것</h2>
+                <span className="shrink-0 text-xs font-semibold text-stone-400">🔒 나만 봐요</span>
+              </div>
             )}
-            {moveFailed === k && (
-              <p role="alert" className="mt-2 text-xs font-semibold text-danger-600">
-                순서를 저장하지 못했어요. 다시 옮겨 주세요.
-              </p>
-            )}
-            {!open && list.length > limit && (
-              <button type="button" onClick={() => setExpanded((s) => new Set(s).add(k))} className="mt-2 w-full py-2 text-center text-sm font-semibold text-stone-400">
-                {list.length - limit}개 더 보기
-              </button>
-            )}
-          </Card>
+            <Card className={cx(list.length + theirs.length === 0 && "!py-3.5")}>
+              <div className="flex items-center gap-2">
+                <span className="text-lg">{emoji}</span>
+                <h2 className="text-[15px] font-bold text-stone-800">{name}</h2>
+                {list.length + theirs.length > 0 && <span className="text-xs font-semibold text-stone-400">{list.length + theirs.length}</span>}
+                <button
+                  type="button"
+                  aria-label={`${name} 적기`}
+                  onClick={() => write(k)}
+                  className="ml-auto flex size-9 items-center justify-center rounded-full bg-brand-50 text-brand-500 active:scale-90"
+                >
+                  <Plus className="size-4" strokeWidth={2.5} />
+                </button>
+              </div>
+              {list.length + theirs.length > 0 && (
+                <NoteList
+                  kind={k}
+                  form={shape}
+                  notes={visible}
+                  sortable={!q}
+                  onOpen={setEditing}
+                  onLift={() => setExpanded((e) => new Set(e).add(k))}
+                  onMove={(moved) => move(k, moved, list)}
+                  mark={() => (both && shape !== "check" ? "lock" : null)}
+                  lead={(open ? theirs : theirs.slice(0, limit)).map((n) => (
+                    <NoteReceived key={n.id} note={n} form={shape} />
+                  ))}
+                />
+              )}
+              {moveFailed === k && (
+                <p role="alert" className="mt-2 text-xs font-semibold text-danger-600">
+                  순서를 저장하지 못했어요. 다시 옮겨 주세요.
+                </p>
+              )}
+              {!open && (list.length > limit || theirs.length > limit) && (
+                <button type="button" onClick={() => setExpanded((s) => new Set(s).add(k))} className="mt-2 w-full py-2 text-center text-sm font-semibold text-stone-400">
+                  {Math.max(0, list.length - limit) + Math.max(0, theirs.length - limit)}개 더 보기
+                </button>
+              )}
+            </Card>
+          </Fragment>
         );
       })}
 
