@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { getPeople, displayName } from "@/lib/data";
 import { formatDay, formatMonth, monthRange, parseMonth, todayKST } from "@/lib/time";
 import { questionFor } from "@/lib/questions";
+import { ChevronDown } from "lucide-react";
 import { AnswerBox } from "@/components/answer-box";
 import { MonthNav } from "@/components/month-nav";
 import { Card, Empty, Loading, PageHeader, cx } from "@/components/ui";
@@ -73,6 +74,31 @@ async function List({ searchParams }: PageProps<"/question">) {
       <ul className="flex flex-col gap-3">
         {days.map((day) => {
           const a = byDay.get(day) ?? {};
+          // 안 답한 지난 질문은 한 줄로 접어 둬요
+          if (day !== today && !a.mine) {
+            return (
+              <li key={day}>
+                <Card className="!p-0">
+                  <details className="group">
+                    <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs font-bold text-stone-400">{formatDay(day)}</span>
+                        <span className="mt-1 block font-bold text-stone-900">Q. {questionFor(day)}</span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-0.5 text-xs font-bold text-brand-600">
+                        <span className="group-open:hidden">답하기</span>
+                        <ChevronDown className="size-4 transition group-open:rotate-180" />
+                      </span>
+                    </summary>
+                    <div className="flex flex-col gap-2 px-4 pb-4">
+                      <AnswerBox day={day} content={null} tone="stone" submitLabel="답하기" />
+                      {partner && <p className="px-1 text-xs text-stone-400">답하면 {them}의 답도 보여요.</p>}
+                    </div>
+                  </details>
+                </Card>
+              </li>
+            );
+          }
           return (
             <li key={day}>
               <Card className="p-4">

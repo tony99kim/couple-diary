@@ -4,8 +4,7 @@ import { formatMonth, shiftMonth, todayKST } from "@/lib/time";
 import { cx } from "@/components/ui";
 
 /** ‹ 2026년 12월 › 이동 바. href(month)로 각 달의 주소를 만들어요. */
-export function MonthNav({ month, href }: { month: string; href: (month: string) => string }) {
-  const cur = todayKST().slice(0, 7);
+export function MonthNav({ month, href, cur = todayKST().slice(0, 7) }: { month: string; href: (month: string) => string; /** 이번 달 */ cur?: string }) {
   const prev = shiftMonth(month, -1);
   const next = shiftMonth(month, 1);
   const canNext = next <= cur;

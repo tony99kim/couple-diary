@@ -12,6 +12,7 @@ import { deleteWish, toggleWish } from "@/app/actions";
 import { VisitForm } from "@/components/visit-form";
 import { WishInfo } from "@/components/wish-info";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { SafeForm } from "@/components/safe-form";
 import { Card, Loading, cx } from "@/components/ui";
 
 export default function WishDetail(props: PageProps<"/wish/[id]">) {
@@ -107,7 +108,7 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
       {w.kind === "gift" && (
         <Card className="flex items-center gap-3">
           <p className="flex-1 text-sm font-semibold text-stone-600">{w.done ? "🎁 받았어요" : "아직 못 받았어요"}</p>
-          <form action={toggleWish}>
+          <SafeForm action={toggleWish} errorText="저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.">
             <input type="hidden" name="id" value={w.id} />
             <input type="hidden" name="to" value={String(!w.done)} />
             <button
@@ -118,11 +119,11 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
             >
               {w.done ? "아직으로 바꾸기" : "받았어요"}
             </button>
-          </form>
+          </SafeForm>
         </Card>
       )}
 
-      <form action={deleteWish} className="flex justify-center">
+      <SafeForm action={deleteWish} errorText="삭제하지 못했어요. 잠시 뒤 다시 눌러 주세요." className="flex flex-col items-center gap-2">
         <input type="hidden" name="id" value={w.id} />
         <input type="hidden" name="back" value="1" />
         <ConfirmDelete
@@ -130,7 +131,7 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
           title={`${josa(w.title, "을/를")} 삭제할까요?`}
           desc={`${w.done && (w.review || w.photos?.length) ? "남긴 후기와 사진도 함께 지워져요. " : ""}${partner ? "상대의 목록에서도 사라지고 " : ""}되돌릴 수 없어요.`}
         />
-      </form>
+      </SafeForm>
     </>
   );
 }

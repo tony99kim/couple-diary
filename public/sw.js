@@ -1,6 +1,6 @@
 const CACHE = "oneul-v3"; // 오프라인 화면, 아이콘
 const STATIC = "oneul-static-v1"; // 앱 파일·글꼴 (배포할 때마다 새 파일이 생겨서 개수를 제한해요)
-const PAGES = "oneul-pages-v1"; // 최근에 본 화면 (오프라인에서 보기)
+const PAGES = "oneul-pages-v2"; // 최근에 본 화면 (오프라인에서 보기)
 const PHOTOS = "oneul-photos-v2"; // 사진 (파일 이름이 안 바뀌어서 한 번 받으면 끝)
 const KEEP = [CACHE, STATIC, PAGES, PHOTOS];
 const PRECACHE = ["/offline.html", "/icons/icon-192.png", "/icons/icon-512.png"];
@@ -70,7 +70,7 @@ self.addEventListener("fetch", (event) => {
   // 페이지 이동: 네트워크 우선. 받은 화면은 저장해 두고, 끊기면 마지막으로 본 화면을 보여 줘요.
   if (req.mode === "navigate") {
     // 상대방 노트, 월경 달력, 초대 코드, 운영자 화면은 민감해서 이 기기에 화면을 저장해 두지 않아요
-    if (["/note", "/cycle", "/connect", "/operator"].includes(url.pathname)) {
+    if (["/note", "/cycle", "/connect", "/operator"].some((p) => url.pathname === p || url.pathname.startsWith(`${p}/`))) {
       event.respondWith(fetch(req).catch(() => caches.match("/offline.html")));
       return;
     }

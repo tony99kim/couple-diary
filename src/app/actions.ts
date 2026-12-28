@@ -9,7 +9,7 @@ import { sendPush } from "@/lib/push";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isPushKind } from "@/lib/push-kinds";
 import { MAX } from "@/lib/limits";
-import { todayKST } from "@/lib/time";
+import { prayerDay, shiftDay, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { ASK_TAG, askedToday } from "@/lib/note-ask";
 import { removePhotos } from "@/lib/photos";
@@ -137,6 +137,8 @@ export async function publishDiary(input: DraftInput) {
     updated_at: now,
   };
 
+  const tellPartner = (diaryId: string) => notifyPartner(partner?.id, `📔 ${displayName(me)}의 새 일기`, row.title ?? content.slice(0, 40), `/diary/${diaryId}`, "diary");
+
   let id = input.id ?? null;
   if (id) {
     const { data: existing } = await supabase.from("diaries").select("is_draft, is_private, photos").eq("id", id).eq("author_id", user.id).maybeSingle();
@@ -150,6 +152,8 @@ export async function publishDiary(input: DraftInput) {
       await cleanupRemovedPhotos(supabase, existing.photos, row.photos);
       if (!existing.is_draft) {
         if (input.is_private && !existing.is_private) await clearDiaryNotices(user.id, id);
+        // 나만 보던 일기를 함께 보기로 바꾸면 상대에게는 새 일기예요. 날짜는 쓴 날 그대로 둬요.
+        if (!input.is_private && existing.is_private) tellPartner(id);
         revalidatePath("/", "layout");
         redirect(`/diary/${id}`);
       }
@@ -161,9 +165,7 @@ export async function publishDiary(input: DraftInput) {
     id = data.id as string;
   }
 
-  if (!input.is_private) {
-    notifyPartner(partner?.id, `📔 ${displayName(me)}의 새 일기`, row.title ?? content.slice(0, 40), `/diary/${id}`, "diary");
-  }
+  if (!input.is_private) tellPartner(id);
   revalidatePath("/", "layout");
   redirect(`/diary/${id}`);
 }
@@ -185,7 +187,8 @@ export async function discardDraft(id: string) {
 export async function deleteDiary(formData: FormData) {
   const { user, supabase } = await getMe();
   const id = text(formData, "id");
-  const { data } = await supabase.from("diaries").delete().eq("id", id).eq("author_id", user.id).select("photos");
+  const { data, error } = await supabase.from("diaries").delete().eq("id", id).eq("author_id", user.id).select("photos");
+  if (error) throw new Error("삭제하지 못했어요.");
   if (data?.length) await clearDiaryNotices(user.id, id);
   await removePhotos(supabase, (data ?? []).flatMap((d) => d.photos ?? []));
   revalidatePath("/", "layout");
@@ -222,7 +225,8 @@ export async function updateComment(formData: FormData): Promise<{ gone?: boolea
 
 export async function deleteComment(formData: FormData) {
   const { supabase } = await getMe();
-  await supabase.from("comments").delete().eq("id", text(formData, "id"));
+  const { error } = await supabase.from("comments").delete().eq("id", text(formData, "id"));
+  if (error) throw new Error("삭제하지 못했어요.");
   revalidatePath(`/diary/${text(formData, "diary_id")}`);
 }
 
@@ -231,13 +235,17 @@ export async function savePrayer(formData: FormData) {
   const { user, me, partner, supabase } = await getPeople();
   const content = text(formData, "content", MAX.prayer);
   if (!content) return;
-  const today = todayKST();
-  const { data: existing } = await supabase
+  const today = prayerDay();
+  // 새벽 4시를 넘기며 고친 기도는 새 날의 기도가 아니라 고치던 기도에 저장해요 (어제 것까지만)
+  const editing = text(formData, "date");
+  const day = editing === shiftDay(today, -1) ? editing : today;
+  const { data: found, error: unread } = await supabase
     .from("prayers")
-    .select("id")
+    .select("id, for_date")
     .eq("author_id", user.id)
-    .eq("for_date", today)
-    .maybeSingle();
+    .in("for_date", [day, today]);
+  if (unread) throw new Error("기도를 저장하지 못했어요.");
+  const existing = found.find((p) => p.for_date === day) ?? found[0];
 
   if (existing) {
     const { error } = await supabase.from("prayers").update({ content }).eq("id", existing.id);
@@ -427,17 +435,19 @@ export async function toggleWish(formData: FormData) {
   // 화면이 예전 상태여도 누른 버튼대로 바뀌게, "바꿀 값"을 받아요 (예전 화면은 "지금 값"을 보내요)
   const to = formData.get("to");
   const done = typeof to === "string" ? to === "true" : formData.get("done") !== "true";
-  await supabase
+  const { error } = await supabase
     .from("wishes")
     .update({ done, done_at: done ? new Date().toISOString() : null })
     .eq("id", text(formData, "id"))
     .neq("done", done);
+  if (error) throw new Error("저장하지 못했어요.");
   refreshWishAndPlan();
 }
 
 export async function deleteWish(formData: FormData) {
   const { supabase } = await getMe();
-  const { data } = await supabase.from("wishes").delete().eq("id", text(formData, "id")).select("photos, kind");
+  const { data, error } = await supabase.from("wishes").delete().eq("id", text(formData, "id")).select("photos, kind");
+  if (error) throw new Error("삭제하지 못했어요.");
   await removePhotos(supabase, (data ?? []).flatMap((w) => w.photos ?? []));
   revalidatePath("/wish");
   if (formData.get("back") === "1") redirect(`/wish?kind=${data?.[0]?.kind ?? "place"}`);
@@ -761,18 +771,21 @@ export async function sendTestPush() {
 /** want: 누른 뒤 바라는 상태 (true = 하트 켜기). 예전 화면에서 눌러도 반대로 바뀌지 않게 해요. */
 export async function toggleReaction(type: "diary" | "prayer", targetId: string, want?: boolean) {
   const { user, me, partner, supabase } = await getPeople();
-  const { data: existing } = await supabase
+  const { data: existing, error: unread } = await supabase
     .from("reactions")
     .select("id")
     .eq("target_type", type)
     .eq("target_id", targetId)
     .eq("user_id", user.id)
     .maybeSingle();
+  if (unread) throw new Error("저장하지 못했어요.");
   const on = want ?? !existing;
   if (existing && !on) {
-    await supabase.from("reactions").delete().eq("id", existing.id);
+    const { error } = await supabase.from("reactions").delete().eq("id", existing.id);
+    if (error) throw new Error("저장하지 못했어요.");
   } else if (!existing && on) {
-    await supabase.from("reactions").insert({ target_type: type, target_id: targetId });
+    const { error } = await supabase.from("reactions").insert({ target_type: type, target_id: targetId });
+    if (error) throw new Error("저장하지 못했어요.");
     notifyPartner(
       partner?.id,
       `♥ ${displayName(me)}`,
@@ -971,7 +984,8 @@ export async function sendTestMail(): Promise<string> {
 
 export async function deleteFeedback(formData: FormData) {
   const { user, supabase } = await getMe();
-  const { data } = await supabase.from("feedback").delete().eq("id", text(formData, "id")).eq("author_id", user.id).select("photos");
+  const { data, error } = await supabase.from("feedback").delete().eq("id", text(formData, "id")).eq("author_id", user.id).select("photos");
+  if (error) throw new Error("삭제하지 못했어요.");
   await removePhotos(supabase, (data ?? []).flatMap((f) => f.photos ?? []));
   revalidatePath("/feedback");
 }

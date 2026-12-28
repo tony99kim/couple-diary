@@ -4,6 +4,7 @@ import { useRef, useState, type ComponentProps } from "react";
 import { Send } from "lucide-react";
 import { addComment, deleteComment, updateComment } from "@/app/actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { SafeForm } from "@/components/safe-form";
 import { SubmitButton } from "@/components/submit-button";
 import { cx, inputClass } from "@/components/ui";
 
@@ -128,11 +129,11 @@ export function MyCommentActions({ id, diaryId, content }: { id: string; diaryId
       <button type="button" onClick={() => setEditing(true)} className="rounded-full px-2 py-2 text-xs font-semibold text-stone-500 active:bg-stone-100">
         수정
       </button>
-      <form action={deleteComment}>
+      <SafeForm action={deleteComment} errorText="삭제하지 못했어요. 잠시 뒤 다시 눌러 주세요.">
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="diary_id" value={diaryId} />
         <ConfirmDelete look="text" title="이 댓글을 삭제할까요?" desc="지운 댓글은 되돌릴 수 없어요." />
-      </form>
+      </SafeForm>
     </div>
   );
 }

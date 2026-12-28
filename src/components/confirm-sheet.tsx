@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { TriangleAlert } from "lucide-react";
+import { useBackClose } from "@/lib/use-back-close";
 import { Button } from "@/components/ui";
 
 type Props = {
@@ -16,6 +17,7 @@ type Props = {
 
 /** 되돌릴 수 없는 일을 하기 전에 빨간 경고로 한 번 더 물어보는 창 */
 export function ConfirmSheet({ title, desc, confirmLabel, onConfirm, onClose }: Props) {
+  useBackClose(true, onClose);
   useEffect(() => {
     // 다른 창 위에서 열렸으면 그 창이 이미 뒤 화면을 멈춰 뒀어요
     if (document.body.style.overflow === "hidden") return;
@@ -35,7 +37,10 @@ export function ConfirmSheet({ title, desc, confirmLabel, onConfirm, onClose }: 
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === "Escape") onClose();
+        if (e.key !== "Escape") return;
+        // 아래에 열린 창까지 같이 닫히지 않게
+        e.preventDefault();
+        onClose();
       }}
     >
       <div

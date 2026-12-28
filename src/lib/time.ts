@@ -5,6 +5,19 @@ export function todayKST(now = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(now);
 }
 
+/** 새벽 이 시각까지 쓴 기도는 전날의 기도예요 (하루를 마무리하며 쓰는 글이라서) */
+export const PRAYER_DAY_START = 4;
+
+/** 지금 쓰는 기도가 며칠의 기도인지 (YYYY-MM-DD) */
+export function prayerDay(now = new Date()): string {
+  return todayKST(new Date(now.getTime() - PRAYER_DAY_START * 3600000));
+}
+
+/** YYYY-MM-DD에서 n일 이동 */
+export function shiftDay(day: string, n: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+}
+
 export function formatDate(iso: string): string {
   return new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, month: "long", day: "numeric", weekday: "short" }).format(
     new Date(iso),
@@ -40,8 +53,7 @@ export function recentDays(n: number) {
 }
 
 /** ?m=YYYY-MM 값을 읽어요. 이상하거나 미래면 이번 달. */
-export function parseMonth(m: string | string[] | undefined): string {
-  const cur = todayKST().slice(0, 7);
+export function parseMonth(m: string | string[] | undefined, cur = todayKST().slice(0, 7)): string {
   const v = typeof m === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : cur;
   return v > cur ? cur : v;
 }

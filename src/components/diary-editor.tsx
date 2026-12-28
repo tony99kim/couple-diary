@@ -6,6 +6,7 @@ import { unstable_rethrow } from "next/navigation";
 import { discardDraft, publishDiary, saveDraft } from "@/app/actions";
 import { useBottomBar } from "@/lib/bottom-bar";
 import { setLeaveGuard } from "@/lib/leave-guard";
+import { useBackClose } from "@/lib/use-back-close";
 import { Button, cx } from "@/components/ui";
 import { PhotoPicker } from "@/components/photo-picker";
 import { MAX } from "@/lib/limits";
@@ -176,6 +177,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
   const [leaving, setLeaving] = useState<null | (() => void)>(null);
   const [leaveBusy, setLeaveBusy] = useState(false);
   const leavingRef = useRef(false);
+  useBackClose(!!leaving, () => !leaveBusy && setLeaving(null));
   useBottomBar(true);
   useEffect(() => {
     return setLeaveGuard((proceed) => {
@@ -287,7 +289,9 @@ export function DiaryEditor({ partnerName, initial }: Props) {
           ? "나만 볼 수 있어요. 상대방에겐 보이지 않아요."
           : isDraftMode
             ? `올리면 ${partnerName}에게 알림이 가고 댓글을 달 수 있어요.`
-            : `${partnerName}도 볼 수 있어요. 수정할 때는 알림이 가지 않아요.`}
+            : initial?.is_private
+              ? `저장하면 ${partnerName}도 볼 수 있고 알림이 가요.`
+              : `${partnerName}도 볼 수 있어요. 수정할 때는 알림이 가지 않아요.`}
       </p>
 
       <div className="rounded-[28px] bg-white/90 p-5 shadow-soft ring-1 ring-brand-100/60">

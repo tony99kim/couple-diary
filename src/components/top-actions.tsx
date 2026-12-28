@@ -7,13 +7,14 @@ import { BookOpen, Flower2, Menu, Settings } from "lucide-react";
 import { NoticeBell } from "@/components/notice-bell";
 import { cx } from "@/components/ui";
 import { leaveOrAsk } from "@/lib/leave-guard";
+import { useBackClose } from "@/lib/use-back-close";
 
 const more = [
   { href: "/settings", label: "설정", Icon: Settings },
   { href: "/guide", label: "사용설명서", Icon: BookOpen },
 ];
 /** ☰ 안의 화면들. 하단 메뉴에 없어서 ☰에 색을 켜 줘요. */
-const inMore = ["/settings", "/guide", "/feedback", "/connect", "/account", "/operator"];
+const inMore = ["/settings", "/guide", "/feedback", "/connect", "/account", "/backup", "/operator"];
 
 const round = "relative flex size-10 items-center justify-center rounded-full shadow-soft ring-1 ring-brand-100 backdrop-blur transition active:scale-[0.95]";
 const idle = "bg-white/80 text-stone-500";
@@ -26,11 +27,13 @@ export function TopActions() {
   // 다른 화면으로 가면 저절로 닫히게, 어느 화면에서 열었는지 기억해요
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = openAt === pathname;
+  useBackClose(open, () => setOpenAt(null));
 
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      e.preventDefault();
       setOpenAt(null);
       menuButton.current?.focus();
     };

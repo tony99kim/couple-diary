@@ -61,3 +61,12 @@ cp .env.example .env.local   # 값 채우기
 npm install
 npm run dev
 ```
+
+## 검사
+
+```bash
+npm test            # 나만 보기 일기·노트·사진이 상대나 다른 커플에게 안 보이는지 (schema.sql을 실제로 실행해요)
+npm run typecheck
+npm run lint
+```
+PR을 올리면 GitHub이 셋 다 자동으로 돌려요. 새 표나 공개 규칙을 만들면 `tests/privacy.test.mts`에 검사를 하나 더해 주세요.
