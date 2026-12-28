@@ -9,6 +9,7 @@ import { KindChips, LabelPicker, ShowSwitch } from "@/components/note-fields";
 import { NoteKinds } from "@/components/note-kinds";
 import { NoteList, NotePills } from "@/components/note-list";
 import { ScrollRow } from "@/components/scroll-row";
+import { NotePick } from "@/components/note-pick";
 import { NoteSides } from "@/components/note-sides";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, Card, Empty, PageHeader, cx, inputClass } from "@/components/ui";
@@ -62,6 +63,9 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
   const [query, setQuery] = useState<string | null>(null);
   // 고른 분류. null이면 전체
   const [tab, setTab] = useState<NoteKind | null>(null);
+  // 여러 개를 골라 한꺼번에 보여주는 중인지
+  const [wantPick, setPicking] = useState(false);
+  const picking = linked && wantPick;
   const [editing, setEditing] = useState<PartnerNote | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   useBottomBar(true);
@@ -211,14 +215,16 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
         title={linked ? "노트" : `${partnerName} 노트`}
         action={
           <div className="-mr-2 flex shrink-0">
-            {notes.length > 0 && (
+            {notes.length > 0 && !picking && (
               <button type="button" aria-label="노트에서 찾기" aria-expanded={query !== null} onClick={() => setQuery(query === null ? "" : null)} className={iconClass}>
                 <Search className="size-5" />
               </button>
             )}
-            <button type="button" aria-label="분류 바꾸기" onClick={() => setArranging(true)} className={iconClass}>
-              <SlidersHorizontal className="size-5" />
-            </button>
+            {!picking && (
+              <button type="button" aria-label="분류 바꾸기" onClick={() => setArranging(true)} className={iconClass}>
+                <SlidersHorizontal className="size-5" />
+              </button>
+            )}
           </div>
         }
       />
@@ -226,7 +232,21 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
       {linked && (
         <div className="flex flex-col gap-2">
           <NoteSides side="mine" partnerName={partnerName} waiting={waiting} />
-          <p className="text-center text-xs text-stone-400">보여주기를 켠 글만 {josa(partnerName, "이/가")} 볼 수 있어요</p>
+          <p className="flex flex-wrap items-center justify-center gap-x-2 text-xs text-stone-400">
+            <span>{picking ? "보여주거나 감출 글을 골라 주세요" : `보여주기를 켠 글만 ${josa(partnerName, "이/가")} 볼 수 있어요`}</span>
+            {notes.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery(null);
+                  setPicking(!picking);
+                }}
+                className="-my-2 py-2 font-semibold text-brand-600"
+              >
+                {picking ? "그만 고르기" : "여러 개 고르기"}
+              </button>
+            )}
+          </p>
         </div>
       )}
 
@@ -251,7 +271,18 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
         </ScrollRow>
       )}
 
-      {groups.length > 0 ? (
+      {picking ? (
+        <NotePick
+          groups={groups}
+          notes={notes}
+          kinds={kinds}
+          partnerName={partnerName}
+          onDone={(message) => {
+            setPicking(false);
+            setToast(message);
+          }}
+        />
+      ) : groups.length > 0 ? (
         <Card className="!py-1.5">
           <div className="flex flex-col divide-y divide-brand-100/60">
             {groups.map(({ key: k, label: name, emoji, form: shape, list }) => {
@@ -307,7 +338,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
         <Empty emoji={active?.emoji ?? "📝"} title="아직 적은 게 없어요" desc="오른쪽 아래 +를 눌러 짧게 적어 보세요." />
       )}
 
-      {!q && !active && hidden.length > 0 && (
+      {!q && !active && !picking && hidden.length > 0 && (
         <button type="button" onClick={() => setArranging(true)} className="py-1 text-center text-xs font-semibold text-stone-400">
           숨긴 분류 {hidden.length}개{hiddenNotes > 0 && ` · 노트 ${hiddenNotes}개`}
         </button>
@@ -318,15 +349,17 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
         <p role="status" className={cx("self-center rounded-full bg-ink px-4 py-2 text-sm font-semibold text-onink shadow-soft transition-opacity", !toast && "opacity-0")}>
           {toast}
         </p>
-        <button
-          type="button"
-          aria-label={drafting ? "쓰던 노트 이어 쓰기" : "새 노트 적기"}
-          onClick={() => write(drafting ? kind : (active?.key ?? kind))}
-          className="pointer-events-auto flex h-14 min-w-14 items-center justify-center gap-1.5 rounded-full bg-brand-500 px-4 font-semibold text-onbrand shadow-[0_8px_20px_-6px_rgb(236_90_126/0.7)] active:scale-95"
-        >
-          <Plus className="size-6" strokeWidth={2.5} />
-          {drafting && <span className="pr-1 text-sm">이어 쓰기</span>}
-        </button>
+        {!picking && (
+          <button
+            type="button"
+            aria-label={drafting ? "쓰던 노트 이어 쓰기" : "새 노트 적기"}
+            onClick={() => write(drafting ? kind : (active?.key ?? kind))}
+            className="pointer-events-auto flex h-14 min-w-14 items-center justify-center gap-1.5 rounded-full bg-brand-500 px-4 font-semibold text-onbrand shadow-[0_8px_20px_-6px_rgb(236_90_126/0.7)] active:scale-95"
+          >
+            <Plus className="size-6" strokeWidth={2.5} />
+            {drafting && <span className="pr-1 text-sm">이어 쓰기</span>}
+          </button>
+        )}
       </div>
 
       {writing && (
