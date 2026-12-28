@@ -26,12 +26,14 @@ type Props = {
   onOpen: (n: PartnerNote) => void;
   /** 여러 분류를 같이 볼 때 줄 앞에 붙일 분류 그림. 없으면 분류 하나만 보는 중이라 글을 더 길게 보여 줘요 */
   emoji?: string;
+  /** 전체에서처럼 한 줄로 짧게 */
+  short?: boolean;
   onMove: (ids: string[]) => void;
   partnerName: string;
 };
 
 /** 분류 하나의 노트 목록. 꾹 누르면(PC는 바로 끌면) 집어서 옮길 수 있어요. */
-export function NoteList({ kind, form, notes, sortable, emoji, onOpen, onMove, partnerName }: Props) {
+export function NoteList({ kind, form, notes, sortable, emoji, short, onOpen, onMove, partnerName }: Props) {
   const sensors = useSensors(
     // 꾹 눌러야 집혀요. 그 전에 손가락이 움직이면 평소처럼 화면이 내려가요.
     useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
@@ -66,11 +68,38 @@ export function NoteList({ kind, form, notes, sortable, emoji, onOpen, onMove, p
       <SortableContext items={notes.map((n) => n.id)} strategy={verticalListSortingStrategy}>
         <ul className="flex flex-col divide-y divide-brand-100/60">
           {notes.map((n) => (
-            <NoteItem key={n.id} note={n} form={form} emoji={emoji} sortable={sortable} partnerName={partnerName} onOpen={() => onOpen(n)} />
+            <NoteItem key={n.id} note={n} form={form} emoji={emoji} short={short} sortable={sortable} partnerName={partnerName} onOpen={() => onOpen(n)} />
           ))}
         </ul>
       </SortableContext>
     </DndContext>
+  );
+}
+
+/** 전체에서 짧은 단어 분류는 옆으로 이어서 보여 줘요 */
+export function NotePills({ notes, more, onOpen, onMore, partnerName }: { notes: PartnerNote[]; more: number; onOpen: (n: PartnerNote) => void; onMore: () => void; partnerName: string }) {
+  return (
+    <ul className="flex flex-wrap gap-1.5">
+      {notes.map((n) => (
+        <li key={n.id} className="max-w-full">
+          <button type="button" onClick={() => onOpen(n)} className="flex max-w-full items-center gap-1.5 rounded-full bg-brand-50 px-3.5 py-1.5 text-[15px] leading-6 text-stone-800">
+            {n.pinned && <Pin aria-label="고정함" className="size-3.5 shrink-0 text-brand-500" />}
+            <span className="truncate">
+              {n.label && <span className="font-semibold text-stone-500">{n.label} </span>}
+              {pullLinks(n.content).text || "링크"}
+            </span>
+            <ShownMark note={n} partnerName={partnerName} />
+          </button>
+        </li>
+      ))}
+      {more > 0 && (
+        <li>
+          <button type="button" onClick={onMore} className="rounded-full px-3 py-1.5 text-sm font-semibold leading-6 text-stone-400">
+            {more}개 더 보기
+          </button>
+        </li>
+      )}
+    </ul>
   );
 }
 
@@ -99,9 +128,9 @@ function ShownMark({ note: n, partnerName }: { note: PartnerNote; partnerName: s
   );
 }
 
-type ItemProps = { note: PartnerNote; form: NoteForm; emoji?: string; sortable: boolean; partnerName: string; onOpen: () => void };
+type ItemProps = { note: PartnerNote; form: NoteForm; emoji?: string; short?: boolean; sortable: boolean; partnerName: string; onOpen: () => void };
 
-function NoteItem({ note: n, form, emoji, sortable, partnerName, onOpen }: ItemProps) {
+function NoteItem({ note: n, form, emoji, short, sortable, partnerName, onOpen }: ItemProps) {
   const { listeners, attributes, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: n.id, disabled: !sortable });
   const [pending, start] = useTransition();
   const [failed, setFailed] = useState(false);
@@ -146,7 +175,7 @@ function NoteItem({ note: n, form, emoji, sortable, partnerName, onOpen }: ItemP
       )}
       <div className="min-w-0 flex-1">
         <button ref={setActivatorNodeRef} type="button" aria-describedby={attributes["aria-describedby"]} onClick={onOpen} className="flex w-full items-start gap-2 py-3 text-left">
-          <span className={cx("min-w-0 flex-1 whitespace-pre-wrap break-words text-[15px] leading-6", emoji ? "line-clamp-1" : "line-clamp-4", done ? "text-stone-400 line-through" : "text-stone-800")}>
+          <span className={cx("min-w-0 flex-1 whitespace-pre-wrap break-words text-[15px] leading-6", emoji || short ? "line-clamp-1" : "line-clamp-4", done ? "text-stone-400 line-through" : "text-stone-800")}>
             {n.pinned && <Pin aria-label="고정함" className="mr-1 inline size-3.5 text-brand-500" />}
             {n.label && <span className="font-semibold text-stone-500">{n.label} </span>}
             {text || "링크"}
