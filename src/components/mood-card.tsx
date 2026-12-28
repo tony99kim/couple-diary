@@ -2,10 +2,11 @@ import Link from "next/link";
 import { Heart, PenLine } from "lucide-react";
 import type { Profile } from "@/lib/data";
 import { timeAgo } from "@/lib/time";
-import { isStale, needActive, parseNeeds, pastDayLabel } from "@/lib/mood";
+import { isStale, needActive, parseNeeds, pastDayLabel, sleepBadge, sleepState } from "@/lib/mood";
 import type { Dot } from "@/lib/dot";
 import type { Outfit } from "@/lib/special";
 import { DotStage } from "@/components/dot-stage";
+import { MoodAsk } from "@/components/mood-ask";
 import { cx } from "@/components/ui";
 
 function Gauge({ icon, value }: { icon: string; value: number | null }) {
@@ -30,6 +31,7 @@ export function MoodCard({
   received,
   dot,
   outfit,
+  ask,
 }: {
   person: Profile | null;
   label: string;
@@ -38,10 +40,12 @@ export function MoodCard({
   received?: string[]; // 이 마음에 받은 반응 이모지
   dot?: Dot | null; // 도트 친구 (있는 사람만)
   outfit?: Outfit; // 특별한 날의 모습
+  ask?: { asked: boolean } | null; // 상대에게 "오늘 어때?"를 물어볼 수 있으면. asked: 이미 물어봤고 답을 기다리는 중
 }) {
   const pastDay = pastDayLabel(person?.mood_updated_at);
   const stale = !!pastDay || isStale(person?.mood_emoji, person?.mood_updated_at);
   const needs = needActive(person?.mood_updated_at) ? parseNeeds(person?.mood_need) : [];
+  const sleep = sleepState(person?.mood_need, person?.mood_updated_at);
   const body = (
     <div
       className={cx(
@@ -91,6 +95,9 @@ export function MoodCard({
           ))}
         </div>
       )}
+      {sleep && (
+        <span className="self-start whitespace-nowrap rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-600 ring-1 ring-brand-100">{sleepBadge(sleep)}</span>
+      )}
       {received && received.length > 0 && (
         <span className="text-[11px] font-semibold text-brand-500">
           {received.join("")} 받았어요
@@ -99,6 +106,7 @@ export function MoodCard({
       <span className="text-[11px] text-stone-400">
         {person?.mood_updated_at ? pastDay ?? `${timeAgo(person.mood_updated_at)}${stale ? " · 예전 마음" : ""}` : " "}
       </span>
+      {ask && <MoodAsk asked={ask.asked} />}
     </div>
   );
   return mine ? <Link href="/mood">{body}</Link> : body;

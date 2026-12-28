@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useBackClose } from "@/lib/use-back-close";
 import { X } from "lucide-react";
-import { parseNeeds, weatherOf } from "@/lib/mood";
+import { parseNeeds, parseSleep, sleepLabel, weatherOf } from "@/lib/mood";
 import { cx } from "@/components/ui";
 
 export type MoodLog = { time: string; emoji: string | null; text: string | null; need: string | null; energy: number | null; love: number | null };
@@ -133,7 +133,11 @@ function Person({ name, logs: raw }: { name: string; logs: MoodLog[] }) {
       ) : (
         <ul className="flex flex-col gap-2">
           {logs.map((l, i) => {
-            const needs = parseNeeds(l.need);
+            const sleep = parseSleep(l.need);
+            const needs: { key: string; emoji: string; badge: string }[] = [
+              ...parseNeeds(l.need),
+              ...(sleep ? [{ key: "sleep", emoji: "🌙", badge: `${sleepLabel(sleep)}에 잘래` }] : []),
+            ];
             return (
               <li key={i} className="flex gap-3 rounded-2xl bg-brand-50/60 px-4 py-3">
                 <span className="text-2xl leading-none">{l.emoji ?? "🙂"}</span>

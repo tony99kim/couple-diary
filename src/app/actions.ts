@@ -8,13 +8,13 @@ import { getDots, getMe, getPeople, displayName, type Gender } from "@/lib/data"
 import { sendPush } from "@/lib/push";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isPushKind } from "@/lib/push-kinds";
-import { MAX } from "@/lib/limits";
-import { prayerDay, shiftDay, todayKST } from "@/lib/time";
+import { MAX, TALKS_MAX } from "@/lib/limits";
+import { hoursAgoISO, prayerDay, shiftDay, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { ASK_TAG, askedToday } from "@/lib/note-ask";
 import { removePhotos } from "@/lib/photos";
 import { todayPings } from "@/lib/pings";
-import { careWords, findReact, isStale, level, moodVersion, needActive, parseNeeds, REACTS, TAP_BATCH_MAX } from "@/lib/mood";
+import { ASK_AGAIN_HOURS, ASK_SHOW_HOURS, canAsk, careWords, cleanNeeds, findReact, isStale, level, moodLabel, moodVersion, needActive, parseNeeds, parseSleep, REACTS, sleepLabel, TAP_BATCH_MAX } from "@/lib/mood";
 import {
   AREA_MAX,
   CUSTOM_KINDS_MAX,
@@ -263,8 +263,8 @@ export async function saveMood(formData: FormData) {
   const { user, me, partner, supabase } = await getPeople();
   const mood_emoji = text(formData, "mood_emoji", 16) || null;
   const mood_text = text(formData, "mood_text", MAX.mood) || null;
-  const needs = parseNeeds(text(formData, "mood_need", 100));
-  const mood_need = needs.map((n) => n.key).join(",") || null;
+  const mood_need = cleanNeeds(text(formData, "mood_need", 100));
+  const needs = parseNeeds(mood_need);
   const mood_energy = level(formData.get("mood_energy"));
   const mood_love = level(formData.get("mood_love"));
   // 화면을 연 뒤에 마음이 (다른 기기·탭에서) 바뀌었으면 덮어쓰지 않아요.
@@ -277,13 +277,15 @@ export async function saveMood(formData: FormData) {
   // 이모지·한마디·필요한 것이 그대로고 아직 흐려지기 전이면 (게이지만 바꿨으면) 같은 마음이에요:
   // 알림을 다시 보내지 않고, 마음 시각도 그대로 둬서 상대가 보낸 반응·챙겨줬어가 유지돼요.
   const prevNeed = needActive(me.mood_updated_at) ? me.mood_need : null;
-  const same =
+  let same =
     !isStale(me.mood_emoji, me.mood_updated_at) &&
     !!me.mood_updated_at &&
     todayKST(new Date(me.mood_updated_at)) === todayKST() &&
     me.mood_emoji === mood_emoji &&
     me.mood_text === mood_text &&
     prevNeed === mood_need;
+  // 상대가 "오늘 어때?"를 물어봤으면 같은 마음이어도 새로 남긴 답이에요
+  if (same && partner && (await askedSince(supabase, partner.id, me.mood_updated_at, ASK_SHOW_HOURS))) same = false;
   const unchanged = same && me.mood_energy === mood_energy && me.mood_love === mood_love;
   const [{ error }] = await Promise.all([
     supabase
@@ -296,6 +298,8 @@ export async function saveMood(formData: FormData) {
   // 필요한 게 있으면 그걸 알림 제목으로 (알림 한 번만 가요)
   const name = displayName(me);
   const moodLine = [mood_emoji, mood_text].filter(Boolean).join(" ");
+  const sleep = parseSleep(mood_need);
+  const withSleep = (body: string) => (sleep ? `${body} · 🌙 ${sleepLabel(sleep)}에 잘래` : body);
   notifyPartner(
     same ? undefined : partner?.id,
     needs.length === 1
@@ -303,16 +307,112 @@ export async function saveMood(formData: FormData) {
       : needs.length > 1
         ? `${needs.map((n) => n.emoji).join("")} ${josa(name, "이/가")} 바라는 게 있어요`
         : `${mood_emoji ?? "🌤️"} ${name}의 지금 마음`,
-    needs.length === 1
-      ? moodLine || "마음을 확인해 주세요"
-      : needs.length > 1
-        ? needs.map((n) => n.badge).join(" · ")
-        : mood_text ?? "기분을 바꿨어요",
+    withSleep(
+      needs.length === 1
+        ? moodLine || "마음을 확인해 주세요"
+        : needs.length > 1
+          ? needs.map((n) => n.badge).join(" · ")
+          : mood_text ?? "기분을 바꿨어요",
+    ),
     "/",
     "mood",
   );
   revalidatePath("/", "layout");
   if (formData.get("back") === "1") redirect("/");
+}
+
+// ── 오늘 어때? ─────────────────────────────────────
+/** from이 최근 hours시간 안에, 그리고 since(받은 사람이 마음을 남긴 때) 뒤에 물어봤는지 */
+async function askedSince(supabase: Awaited<ReturnType<typeof getPeople>>["supabase"], from: string, since: string | null, hours: number) {
+  const floor = hoursAgoISO(hours);
+  const { count } = await supabase
+    .from("mood_pings")
+    .select("id", { count: "exact", head: true })
+    .eq("kind", "ask")
+    .eq("from_id", from)
+    .gte("created_at", since && Date.parse(since) > Date.parse(floor) ? since : floor);
+  return !!count;
+}
+
+/** 상대에게 "오늘 어때?" 물어보기. 그사이 상대가 마음을 남겼으면 물어보지 않고 화면만 새로 그려요. */
+export async function askMood() {
+  const { user, me, partner, supabase } = await getPeople();
+  if (!partner) throw new Error("아직 상대가 없어요.");
+  if (canAsk(partner) && !(await askedSince(supabase, user.id, partner.mood_updated_at, ASK_AGAIN_HOURS))) {
+    const { error } = await supabase.from("mood_pings").insert({ to_id: partner.id, kind: "ask" });
+    if (error) throw new Error("물어보지 못했어요.");
+    notifyPartner(partner.id, `💬 ${josa(displayName(me), "이/가")} 물어봤어요`, "오늘 어때?", "/", "mood-ask");
+  }
+  revalidatePath("/", "layout");
+}
+
+/** "오늘 어때?"에 답하기. 답이 그대로 지금 마음이 돼요 (게이지는 그대로). */
+export async function answerMood(input: { emoji: string; text: string; need: string }) {
+  const { user, me, partner, supabase } = await getPeople();
+  const label = moodLabel(input.emoji);
+  if (!label) throw new Error("기분을 골라 주세요.");
+  const mood_emoji = input.emoji;
+  const mood_text = String(input.text ?? "").trim().slice(0, MAX.mood) || label;
+  const mood_need = cleanNeeds(String(input.need ?? "").slice(0, 100));
+  const { error } = await supabase
+    .from("profiles")
+    .update({ mood_emoji, mood_text, mood_need, mood_updated_at: new Date().toISOString() })
+    .eq("id", user.id);
+  if (error) throw new Error("답하지 못했어요.");
+  await supabase.from("mood_logs").insert({ emoji: mood_emoji, text: mood_text, need: mood_need, energy: me.mood_energy, love: me.mood_love });
+  const sleep = parseSleep(mood_need);
+  const extra = [...parseNeeds(mood_need).map((n) => `${n.emoji} ${n.badge}`), ...(sleep ? [`🌙 ${sleepLabel(sleep)}에 잘래`] : [])];
+  notifyPartner(partner?.id, `💬 ${josa(displayName(me), "이/가")} 답했어요`, [`${mood_emoji} ${mood_text}`, ...extra].join(" · "), "/", "mood");
+  revalidatePath("/", "layout");
+}
+
+// ── 이따 말해줄게 ───────────────────────────────────
+/** 제목만 담아요. 알림에는 제목을 넣지 않아요 (만나서 듣는 재미, 잠금 화면). */
+export async function addTalk(title: string): Promise<{ full?: boolean }> {
+  const { user, me, partner, supabase } = await getPeople();
+  const t = String(title ?? "").trim().slice(0, MAX.talk);
+  if (!t) return {};
+  const { count } = await supabase.from("talks").select("id", { count: "exact", head: true }).eq("author_id", user.id).is("heard_at", null);
+  if ((count ?? 0) >= TALKS_MAX) return { full: true };
+  const { error } = await supabase.from("talks").insert({ title: t });
+  if (error) throw new Error("담지 못했어요.");
+  // 이미 한 얘기는 하루 지나면 지워요 (되돌리기는 바로 할 때만 필요해서)
+  await supabase.from("talks").delete().eq("author_id", user.id).lt("heard_at", hoursAgoISO(24));
+  notifyPartner(partner?.id, `🤫 ${josa(displayName(me), "이/가")} 말해줄 얘기가 생겼대요`, "무슨 얘기인지 제목만 살짝 볼까요?", "/", "talk");
+  revalidatePath("/");
+  return {};
+}
+
+/** 궁금해!: 상대가 담은 얘기에만, 한 번만 */
+export async function wantTalk(id: string): Promise<{ gone?: boolean }> {
+  const { user, me, partner, supabase } = await getPeople();
+  const { data, error } = await supabase
+    .from("talks")
+    .update({ wanted_at: new Date().toISOString() })
+    .eq("id", id)
+    .neq("author_id", user.id)
+    .is("heard_at", null)
+    .is("wanted_at", null)
+    .select("id");
+  if (error) throw new Error("보내지 못했어요.");
+  if (data?.length) notifyPartner(partner?.id, `👀 ${josa(displayName(me), "이/가")} 궁금해해요`, "이따 꼭 말해 주세요", "/", "talk-want");
+  revalidatePath("/");
+  return data?.length ? {} : { gone: true };
+}
+
+/** 들었어 / 말했어 (heard=false면 되돌리기). 둘 다 누를 수 있어요. */
+export async function hearTalk(id: string, heard: boolean) {
+  const { supabase } = await getMe();
+  const { error } = await supabase.from("talks").update({ heard_at: heard ? new Date().toISOString() : null }).eq("id", id);
+  if (error) throw new Error("바꾸지 못했어요.");
+  revalidatePath("/");
+}
+
+export async function deleteTalk(id: string) {
+  const { user, supabase } = await getMe();
+  const { error } = await supabase.from("talks").delete().eq("id", id).eq("author_id", user.id);
+  if (error) throw new Error("삭제하지 못했어요.");
+  revalidatePath("/");
 }
 
 /** 도트 친구 꾸미기: 고른 것만 바꿔요 */

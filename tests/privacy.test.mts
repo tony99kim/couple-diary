@@ -40,6 +40,7 @@ before(async () => {
     insert into prayers (author_id, couple_id, content, for_date) select id, couple_id, '기도', '2026-12-20' from profiles where id = '${ME}';
     insert into wishes (id, author_id, couple_id, kind, title) select '${PARTNER}', '${PARTNER}', couple_id, 'gift', '선물' from profiles where id = '${PARTNER}';
     insert into gift_reservations (wish_id, user_id) values ('${PARTNER}', '${ME}');
+    insert into talks (author_id, couple_id, title) select id, couple_id, '말해줄 얘기' from profiles where id = '${ME}';
     insert into cycle_settings (user_id) values ('${ME}');
     insert into cycle_periods (user_id, start_on) values ('${ME}', '2026-12-01');
   `);
@@ -85,7 +86,20 @@ test("챙김 달력 기록은 상대가 직접 읽을 수 없어요", async () =
   assert.equal((await as(ME, "select * from cycle_periods")).length, 1);
 });
 
-const TABLES = ["diaries", "comments", "prayers", "answers", "wishes", "plans", "partner_notes", "mood_logs", "mood_pings", "reactions", "notices", "gift_reservations", "cycle_periods"];
+test("이따 말해줄게: 상대는 궁금해·들었어만 누르고, 제목은 못 바꾸고 못 지워요", async () => {
+  assert.equal((await as(PARTNER, "update talks set wanted_at = now(), heard_at = now() returning id")).length, 1);
+  await assert.rejects(as(PARTNER, "update talks set title = '바뀜'"), /permission denied/);
+  assert.equal((await as(PARTNER, "delete from talks returning id")).length, 0);
+  assert.equal((await as(ME, "delete from talks returning id")).length, 1);
+  assert.equal((await as(OTHER, "update talks set heard_at = now() returning id")).length, 0);
+});
+
+test("오늘 어때?는 연결된 상대에게만 물어볼 수 있어요", async () => {
+  assert.equal((await as(ME, `insert into mood_pings (to_id, kind) values ('${PARTNER}', 'ask') returning id`)).length, 1);
+  await assert.rejects(as(OTHER, `insert into mood_pings (to_id, kind) values ('${ME}', 'ask')`), /row-level security/);
+});
+
+const TABLES = ["diaries", "comments", "prayers", "answers", "wishes", "plans", "partner_notes", "mood_logs", "mood_pings", "reactions", "notices", "gift_reservations", "cycle_periods", "talks"];
 
 test("다른 커플에게는 아무것도 안 보여요", async () => {
   assert.equal((await as(PARTNER, "select id from prayers")).length, 1);

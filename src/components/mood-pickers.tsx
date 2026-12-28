@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { NEEDS, parseNeeds } from "@/lib/mood";
+import { NEEDS, SLEEP_TIMES, parseNeeds, parseSleep, sleepLabel } from "@/lib/mood";
 import { cx, inputClass } from "@/components/ui";
 
 const PRESETS = ["보고 싶어", "회의 중이라 답장 늦어", "퇴근하고 싶다", "운동 중", "집 가는 중", "곧 잘 거야"];
@@ -29,12 +29,36 @@ export function MoodText({ initial }: { initial: string }) {
   );
 }
 
+/** 몇 시에 잘지 고르는 칩. 비우면 안 알려요. */
+export function SleepChip({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <span
+      className={cx(
+        "relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-semibold focus-within:ring-2 focus-within:ring-brand-300",
+        value ? "bg-brand-500 text-onbrand" : "bg-brand-50 text-stone-600 ring-1 ring-brand-100",
+      )}
+    >
+      <span>🌙</span>
+      {value ? `${sleepLabel(value)}에 잘래` : "몇 시에 잘래"}
+      <select aria-label="잘 시간" value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0">
+        <option value="">안 정했어</option>
+        {SLEEP_TIMES.map((t) => (
+          <option key={t} value={t}>
+            {sleepLabel(t)}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+}
+
 /** "이거 필요해" 칩: 여러 개 고를 수 있고, 다시 누르면 풀려요 */
 export function NeedPicker({ initial }: { initial: string | null }) {
   const [value, setValue] = useState<string[]>(parseNeeds(initial).map((n) => n.key));
+  const [sleep, setSleep] = useState<string>(parseSleep(initial) ?? "");
   return (
     <div className="flex flex-wrap gap-2">
-      <input type="hidden" name="mood_need" value={value.join(",")} />
+      <input type="hidden" name="mood_need" value={[...value, ...(sleep ? [`sleep${sleep}`] : [])].join(",")} />
       {NEEDS.map((n) => {
         const on = value.includes(n.key);
         return (
@@ -53,6 +77,7 @@ export function NeedPicker({ initial }: { initial: string | null }) {
           </button>
         );
       })}
+      <SleepChip value={sleep} onChange={setSleep} />
     </div>
   );
 }

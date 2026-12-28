@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BookHeart, ChevronRight, HandHeart, MessageCircleHeart, PenLine } from "lucide-react";
 import { getDots, getPeople, displayName, type Profile } from "@/lib/data";
-import { PRAYER_DAY_START, daysAgoISO, formatDate, formatDay, prayerDay, timeAgo, todayKST } from "@/lib/time";
+import { PRAYER_DAY_START, daysAgoISO, hoursAgoISO, formatDate, formatDay, prayerDay, timeAgo, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { AnswerBox } from "@/components/answer-box";
 import { PrayerBox } from "@/components/prayer-box";
@@ -15,9 +15,12 @@ import { MoodActions } from "@/components/mood-actions";
 import { MoodCard } from "@/components/mood-card";
 import { StartCard } from "@/components/start-card";
 import { TogetherCard } from "@/components/together-card";
-import { findReact, needActive } from "@/lib/mood";
+import { ASK_AGAIN_HOURS, ASK_SHOW_HOURS, canAsk, findReact, needActive } from "@/lib/mood";
+import { MoodAnswer } from "@/components/mood-answer";
+import { TalkCard, type Talk } from "@/components/talk-card";
 import { specialFor } from "@/lib/special";
 import { todayPings } from "@/lib/pings";
+import { TALKS_MAX } from "@/lib/limits";
 
 export default function Home() {
   return (
@@ -35,7 +38,7 @@ async function HomeContent() {
 
   const dayStart = new Date(`${today}T00:00:00+09:00`).toISOString();
   // 마음 반응·챙겨줬어: 오늘과 지금 두 사람 마음이 올라온 뒤 것만 (최대 3일)
-  const pingSince = [dayStart, me.mood_updated_at, partner?.mood_updated_at]
+  const pingSince = [dayStart, hoursAgoISO(ASK_SHOW_HOURS), me.mood_updated_at, partner?.mood_updated_at]
     .filter((x): x is string => !!x)
     .reduce((a, b) => (a < b ? a : b));
   const floor = daysAgoISO(3);
@@ -49,6 +52,7 @@ async function HomeContent() {
     { data: pings },
     dots,
     counts,
+    { data: talks },
   ] = await Promise.all([
     // 하트는 오늘 기도를 읽자마자 이어서 물어요 (다른 것들이 끝나기를 기다리지 않게)
     supabase
@@ -80,6 +84,7 @@ async function HomeContent() {
     getDots(),
     // 횟수는 많이 눌러도 정확하게 DB가 세어 줘요 (줄을 가져와서 세면 상한에 걸려 줄어 보여요)
     todayPings(supabase),
+    supabase.from("talks").select("id, author_id, title, wanted_at").is("heard_at", null).order("created_at", { ascending: false }).limit(TALKS_MAX * 2),
   ]);
 
   const after_ = (iso: string, since: string | null) => !!since && iso >= since;
@@ -91,6 +96,12 @@ async function HomeContent() {
   const myNeedCared = pingsBy(partner?.id, "care", me.mood_updated_at).length > 0;
   const iCared = pingsBy(user.id, "care", partner?.mood_updated_at ?? null).length > 0;
   const partnerNeed = partner && needActive(partner.mood_updated_at) ? partner.mood_need : null;
+
+  // 오늘 어때?: 마음을 새로 남기면 답한 거예요
+  const askedBy = (from: string | undefined, to: Profile | null, hours: number) =>
+    (pings ?? []).some((p) => p.from_id === from && p.kind === "ask" && p.created_at >= hoursAgoISO(hours) && (!to?.mood_updated_at || p.created_at >= to.mood_updated_at));
+  const askedMe = !!partner && askedBy(partner.id, me, ASK_SHOW_HOURS);
+  const ask = partner && canAsk(partner) ? { asked: askedBy(user.id, partner, ASK_AGAIN_HOURS) } : null;
 
   const answeredSet = new Set<string>((answered as string[] | null) ?? []);
   const stampsFor = (p: Profile): Set<StampKey> => {
@@ -137,10 +148,12 @@ async function HomeContent() {
       {/* 지금 우리 마음 */}
       <section>
         <SectionTitle>지금 우리 마음</SectionTitle>
+        {askedMe && <MoodAnswer partnerName={partnerName} />}
         <div className="grid grid-cols-2 gap-3">
           <MoodCard person={me} label="나" mine cared={myNeedCared} received={receivedReacts} dot={dots.mine} outfit={special?.mine} />
-          <MoodCard person={partner} label={partner ? partnerName : "상대방"} cared={iCared} dot={dots.partner} outfit={special?.partner} />
+          <MoodCard person={partner} label={partner ? partnerName : "상대방"} cared={iCared} dot={dots.partner} outfit={special?.partner} ask={ask} />
         </div>
+        {partner && talks && <TalkCard talks={talks as Talk[]} me={user.id} partnerName={partnerName} />}
         {partner && (
           <div className="mt-3">
             <MoodActions
