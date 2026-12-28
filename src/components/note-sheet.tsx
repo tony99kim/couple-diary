@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { useBackClose } from "@/lib/use-back-close";
 
 /** 휴대폰 키보드가 화면 아래를 가린 높이. 아래에 붙은 창이 키보드 위로 올라오게 해요. */
 function useKeyboardHeight() {
@@ -35,6 +36,7 @@ type Props = {
 /** 노트 화면에서 아래에서 올라오는 창 */
 export function NoteSheet({ title, action, onClose, closeOnBackdrop = true, children }: Props) {
   const keyboard = useKeyboardHeight();
+  useBackClose(true, onClose);
   // 창 뒤의 화면이 같이 움직이지 않게
   useEffect(() => {
     const before = document.body.style.overflow;
@@ -49,7 +51,11 @@ export function NoteSheet({ title, action, onClose, closeOnBackdrop = true, chil
       className="fixed inset-x-0 top-0 z-50 flex items-end justify-center bg-black/30 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] md:items-center"
       style={{ bottom: keyboard }}
       onClick={() => closeOnBackdrop && onClose()}
-      onKeyDown={(e) => e.key === "Escape" && !e.defaultPrevented && onClose()}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || e.defaultPrevented) return;
+        e.preventDefault();
+        onClose();
+      }}
     >
       <div
         role="dialog"

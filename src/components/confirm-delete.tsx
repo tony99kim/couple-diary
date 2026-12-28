@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useContext, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { Trash2 } from "lucide-react";
 import { ConfirmSheet } from "@/components/confirm-sheet";
+import { SafeFormPending } from "@/components/safe-form";
 import { cx } from "@/components/ui";
 
 type Props = {
@@ -30,7 +31,9 @@ const looks = {
 export function ConfirmDelete({ label = "삭제", title, desc, confirmLabel = "삭제하기", look = "pill", className, disabled, onConfirm }: Props) {
   const button = useRef<HTMLButtonElement>(null);
   const [asking, setAsking] = useState(false);
-  const { pending } = useFormStatus();
+  const status = useFormStatus();
+  const safePending = useContext(SafeFormPending);
+  const pending = status.pending || safePending;
   return (
     <>
       <button

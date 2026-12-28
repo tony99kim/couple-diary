@@ -8,7 +8,7 @@ import { inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
 /** 오늘의 기도: 보내고 나면 보낸 문장으로 보여 주고, "수정"을 눌러야 다시 입력칸이 나와요. */
-export function PrayerBox({ content, placeholder }: { content: string | null; placeholder: string }) {
+export function PrayerBox({ day, content, placeholder }: { day: string; content: string | null; placeholder: string }) {
   const [editing, setEditing] = useState(false);
   // 보내기에 실패하면 쓰던 글을 그대로 남겨 둬요
   const [kept, setKept] = useState<string | null>(null);
@@ -44,6 +44,8 @@ export function PrayerBox({ content, placeholder }: { content: string | null; pl
       }}
       className="flex flex-col gap-1.5"
     >
+      {/* 고칠 때만: 어느 날의 기도인지 */}
+      {content && <input type="hidden" name="date" value={day} />}
       <div className="flex items-center gap-2">
         <input name="content" defaultValue={kept ?? content ?? ""} placeholder={placeholder} maxLength={MAX.prayer} className={inputClass} required autoFocus={editing} />
         <SubmitButton size="md" className="px-4" pendingText="보내는 중">

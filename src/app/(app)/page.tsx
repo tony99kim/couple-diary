@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BookHeart, ChevronRight, HandHeart, MessageCircleHeart, PenLine } from "lucide-react";
 import { getDots, getPeople, displayName, type Profile } from "@/lib/data";
-import { daysAgoISO, formatDate, timeAgo, todayKST } from "@/lib/time";
+import { PRAYER_DAY_START, daysAgoISO, formatDate, formatDay, prayerDay, timeAgo, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { AnswerBox } from "@/components/answer-box";
 import { PrayerBox } from "@/components/prayer-box";
@@ -30,6 +30,7 @@ export default function Home() {
 async function HomeContent() {
   const { user, me, partner, since, supabase } = await getPeople();
   const today = todayKST();
+  const prayerDate = prayerDay();
   const partnerName = displayName(partner);
 
   const dayStart = new Date(`${today}T00:00:00+09:00`).toISOString();
@@ -53,7 +54,7 @@ async function HomeContent() {
     supabase
       .from("prayers")
       .select("id, author_id, content")
-      .eq("for_date", today)
+      .eq("for_date", prayerDate)
       .then(async ({ data }) => {
         const ids = (data ?? []).map((p) => p.id as string);
         const { data: hearts } = ids.length ? await supabase.from("reactions").select("target_id, user_id").eq("target_type", "prayer").in("target_id", ids) : { data: null };
@@ -173,6 +174,11 @@ async function HomeContent() {
         >
           오늘의 기도 한 줄
         </SectionTitle>
+        {prayerDate !== today && (
+          <p className="-mt-1 mb-3 break-keep px-1 text-xs text-stone-500">
+            새벽 {PRAYER_DAY_START}시까지는 {formatDay(prayerDate)}의 기도로 남아요.
+          </p>
+        )}
 
         {partner && (
           <div className="mb-3 flex items-start gap-3 rounded-2xl bg-amber-50/70 p-4">
@@ -201,7 +207,8 @@ async function HomeContent() {
           )}
         </p>
         <PrayerBox
-          key={myPrayer?.content ?? ""}
+          key={`${prayerDate} ${myPrayer?.content ?? ""}`}
+          day={prayerDate}
           content={myPrayer?.content ?? null}
           placeholder={partner ? `${josa(partnerName, "을/를")} 위한 오늘의 기도` : "오늘의 기도"}
         />

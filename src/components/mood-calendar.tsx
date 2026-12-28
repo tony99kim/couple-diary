@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useBackClose } from "@/lib/use-back-close";
 import { X } from "lucide-react";
 import { parseNeeds, weatherOf } from "@/lib/mood";
 import { cx } from "@/components/ui";
@@ -28,12 +29,17 @@ export function MoodCalendarGrid({
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setOpen(null);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
   const last = (l?: MoodLog[]) => [...(l ?? [])].reverse().find((x) => x.emoji)?.emoji ?? null;
+  useBackClose(open !== null, () => setOpen(null));
   const day = open ? byDay[open] : undefined;
 
   return (

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { getPeople, displayName } from "@/lib/data";
-import { formatDay, formatMonth, monthRange, parseMonth, todayKST } from "@/lib/time";
+import { formatDay, formatMonth, monthRange, parseMonth, prayerDay } from "@/lib/time";
 import { MonthNav } from "@/components/month-nav";
 import { Card, Empty, Loading, PageHeader, cx } from "@/components/ui";
 import { HeartButton } from "@/components/heart-button";
@@ -19,7 +19,8 @@ export default function PrayerPage(props: PageProps<"/prayer">) {
 async function PrayerList({ searchParams }: PageProps<"/prayer">) {
   const { m } = await searchParams;
   const { user, me, partner, supabase } = await getPeople();
-  const month = parseMonth(m);
+  const today = prayerDay();
+  const month = parseMonth(m, today.slice(0, 7));
   const { first, next } = monthRange(month);
   const [{ data }, { count: allCount }] = await Promise.all([
     supabase
@@ -46,9 +47,8 @@ async function PrayerList({ searchParams }: PageProps<"/prayer">) {
   const liked = (pid: string, byMe: boolean) => !!reactions?.some((r) => r.target_id === pid && (r.user_id === user.id) === byMe);
   const days = [...byDay.entries()];
   const total = data?.length ?? 0;
-  const today = todayKST();
 
-  const nav = <MonthNav month={month} href={(mo) => (mo === today.slice(0, 7) ? "/prayer" : `/prayer?m=${mo}`)} />;
+  const nav = <MonthNav month={month} cur={today.slice(0, 7)} href={(mo) => (mo === today.slice(0, 7) ? "/prayer" : `/prayer?m=${mo}`)} />;
   if (days.length === 0) {
     return (
       <>

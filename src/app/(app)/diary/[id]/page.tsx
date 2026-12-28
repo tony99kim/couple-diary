@@ -11,6 +11,7 @@ import { PhotoGrid } from "@/components/photo-grid";
 import { HeartButton } from "@/components/heart-button";
 import { signPhotos } from "@/lib/photos";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { SafeForm } from "@/components/safe-form";
 import { Badge, Card, Loading, cx } from "@/components/ui";
 
 export default function DiaryPage(props: PageProps<"/diary/[id]">) {
@@ -83,10 +84,10 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
             <Link href={`/diary/${id}?edit=1`} className="rounded-full bg-stone-100 px-4 py-2 text-sm font-semibold text-stone-600">
               수정
             </Link>
-            <form action={deleteDiary}>
+            <SafeForm action={deleteDiary} errorText="삭제하지 못했어요. 잠시 뒤 다시 눌러 주세요.">
               <input type="hidden" name="id" value={id} />
               <ConfirmDelete title="이 일기를 삭제할까요?" desc={`${diary.is_private ? "사진도" : "사진과 댓글도"} 함께 지워지고 되돌릴 수 없어요.`} />
-            </form>
+            </SafeForm>
             </>
           )}
         </div>

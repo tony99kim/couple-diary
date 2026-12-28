@@ -5,6 +5,7 @@ import { deleteFeedback } from "@/app/actions";
 import { FeedbackCard } from "@/components/feedback-card";
 import { FeedbackForm } from "@/components/feedback-form";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { SafeForm } from "@/components/safe-form";
 import { Empty, Loading, PageHeader } from "@/components/ui";
 
 export default function FeedbackPage() {
@@ -40,10 +41,10 @@ async function Content() {
         ) : (
           rows.map((f) => (
             <FeedbackCard key={f.id} item={f}>
-              <form action={deleteFeedback} className="-mb-1 mt-1 flex justify-end">
+              <SafeForm action={deleteFeedback} errorText="삭제하지 못했어요. 잠시 뒤 다시 눌러 주세요." className="-mb-1 mt-1 flex flex-col items-end">
                 <input type="hidden" name="id" value={f.id} />
                 <ConfirmDelete look="icon" label="의견 삭제" title="보낸 의견을 삭제할까요?" desc="앱을 만든 사람도 더는 볼 수 없고, 되돌릴 수 없어요." />
-              </form>
+              </SafeForm>
             </FeedbackCard>
           ))
         )}

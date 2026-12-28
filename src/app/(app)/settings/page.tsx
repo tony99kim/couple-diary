@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { Bell, BookOpen, CalendarHeart, ChevronRight, ClipboardList, Flower2, HeartHandshake, MessageCircleHeart, Palette, UserRound } from "lucide-react";
+import { Bell, BookOpen, CalendarHeart, ChevronRight, ClipboardList, Download, Flower2, HeartHandshake, MessageCircleHeart, Palette, UserRound } from "lucide-react";
 import { ThemePicker } from "@/components/theme-picker";
 import { getPeople, displayName } from "@/lib/data";
 import { saveNickname } from "@/app/actions";
@@ -93,6 +93,9 @@ async function Content() {
           <p className="min-w-0 truncate text-sm text-stone-500">{user.email}</p>
           <LogoutButton />
         </Card>
+        <Rows>
+          <LinkRow href="/backup" icon={<Download className="size-4" />} title="기록 내려받기" desc="일기와 사진을 파일로 보관해요" />
+        </Rows>
         <div className="flex justify-center gap-2 text-xs text-stone-500 underline underline-offset-4">
           <Link href="/privacy" className="px-3 py-2">개인정보 처리방침</Link>
           <Link href="/account" className="px-3 py-2 text-danger-600">계정 삭제</Link>

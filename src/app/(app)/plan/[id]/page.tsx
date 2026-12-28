@@ -5,6 +5,7 @@ import { josa } from "@/lib/josa";
 import { cleanItems, planPeople } from "@/lib/plan";
 import { deletePlan } from "@/app/actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { SafeForm } from "@/components/safe-form";
 import { PlanBoard } from "@/components/plan-board";
 import type { PickWish } from "@/components/plan-wishes";
 import { Loading } from "@/components/ui";
@@ -31,10 +32,10 @@ async function Detail({ params }: PageProps<"/plan/[id]">) {
   const people = planPeople([me, ...(partner ? [partner] : [])].map((p) => ({ id: p.id, name: displayName(p) })), items);
   return (
     <PlanBoard key={data.id} plan={{ ...data, items }} people={people} me={me.id} wishes={(wishes ?? []) as PickWish[]}>
-      <form action={deletePlan}>
+      <SafeForm action={deletePlan} errorText="삭제하지 못했어요. 잠시 뒤 다시 눌러 주세요.">
         <input type="hidden" name="id" value={data.id} />
         <ConfirmDelete label="이 일정표 삭제" title={`${josa(data.title, "을/를")} 삭제할까요?`} desc={`안에 적은 일정이 모두 지워져요. ${partner ? "상대의 목록에서도 사라지고 " : ""}되돌릴 수 없어요.`} />
-      </form>
+      </SafeForm>
     </PlanBoard>
   );
 }
