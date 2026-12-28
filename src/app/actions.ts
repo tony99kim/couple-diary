@@ -34,7 +34,7 @@ import { isBg, isProp } from "@/lib/dot";
 import { daysTogether } from "@/lib/together";
 import { VISIT_PHOTOS_MAX, mergePhotos, mergeReview } from "@/lib/visit";
 import { findLinkTitle } from "@/lib/link-title";
-import { NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, cleanKinds, defaultForm, isNoteKind, splitNote, type KindItem } from "@/lib/notes";
+import { ASK_KINDS, NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, cleanKinds, defaultForm, isBuiltinKind, isNoteKind, splitNote, type AnswerKey, type KindItem } from "@/lib/notes";
 import { PLAN_MAX, cleanItems, isDate, mergeItems, type PlanItem } from "@/lib/plan";
 
 /** 폼 값 꺼내기. 실수로 아주 긴 글을 붙여넣어도 앱이 무거워지지 않게 길이를 잘라요. */
@@ -975,7 +975,7 @@ export async function deleteFeedback(formData: FormData) {
   revalidatePath("/feedback");
 }
 
-// ── 상대방 노트 (나만 봐요) ───────────────────────────
+// ── 상대방 노트 (보여주기로 고른 것 말고는 나만 봐요) ───────────────────────────
 // 상대에게 알림(notifyPartner)을 보내지 않아요. 노트를 쓴다는 것도 알 수 없어야 해요.
 type NoteInput = { kind: string; label?: string; content: string };
 /** pill: 화면에서 "짧은 단어" 형식이라 한 줄에 하나씩 나눠 담는지 (예전 화면은 안 보내요) */
@@ -1007,21 +1007,33 @@ export async function addNotes(input: NewNotes): Promise<NoteResult> {
   return { ok: true };
 }
 
-/** base는 고치기 창을 열 때의 updated_at. 다른 기기에서 먼저 고쳤으면 덮어쓰지 않아요. */
-export async function updateNote(id: string, base: string, input: NoteInput): Promise<NoteResult> {
-  const { user, supabase } = await getMe();
+/**
+ * base는 고치기 창을 열 때의 updated_at. 다른 기기에서 먼저 고쳤으면 덮어쓰지 않아요.
+ * show는 보여주기를 바꿨을 때만 보내요. 글과 한 번에 저장해서, 감추며 고친 글이 잠깐이라도 보이지 않아요.
+ */
+export async function updateNote(id: string, base: string, input: NoteInput & { show?: boolean }): Promise<NoteResult> {
+  const { user, partner, supabase } = await getPeople();
   const content = String(input.content ?? "").trim().slice(0, NOTE_MAX);
-  if (!content || !isNoteKind(input.kind)) return { ok: false, reason: "failed" };
+  if (!content || !isNoteKind(input.kind) || (input.show === true && !partner)) return { ok: false, reason: "failed" };
+  const now = new Date().toISOString();
+  // 답을 받지 않는 분류로 옮기면 나만 보기로 돌아가요 (직접 만든 분류는 화면이 show로 알려 줘요)
+  const show = isBuiltinKind(input.kind) && !ASK_KINDS.includes(input.kind) ? false : input.show;
+  const shown = show === true ? { shown_to: partner!.id, shown_at: now } : show === false ? { shown_to: null, shown_at: null } : {};
   const { data, error } = await supabase
     .from("partner_notes")
-    .update({ kind: input.kind, label: noteLabel(input.label), content, updated_at: new Date().toISOString() })
+    .update({ kind: input.kind, label: noteLabel(input.label), content, updated_at: now, ...shown })
     .eq("id", String(id))
     .eq("author_id", user.id)
     .eq("updated_at", String(base))
     .select("id");
   if (error) return { ok: false, reason: "failed" };
   revalidatePath("/note");
-  if (data.length > 0) return { ok: true };
+  if (data.length > 0) {
+    // 휴대폰 알림과 알림함에는 노트 내용을 넣지 않아요
+    if (show === true) notifyPartner(partner?.id, "💌 나에 대한 노트를 보여줬어요", "맞는지 알려주세요", "/note/me", "note");
+    if (show === false) await clearShownNotices(user.id);
+    return { ok: true };
+  }
   const { data: still } = await supabase.from("partner_notes").select("id").eq("id", String(id)).maybeSingle();
   return { ok: false, reason: still ? "stale" : "gone" };
 }
@@ -1054,8 +1066,30 @@ export async function deleteNote(id: string): Promise<NoteResult> {
   const { user, supabase } = await getMe();
   const { error } = await supabase.from("partner_notes").delete().eq("id", String(id)).eq("author_id", user.id);
   if (error) return { ok: false, reason: "failed" };
+  await clearShownNotices(user.id);
   revalidatePath("/note");
   return { ok: true };
+}
+
+/** 보여주는 노트가 하나도 안 남으면, 상대 알림함의 "보여줬어요"도 지워요 (열어 봐도 없으니까요) */
+async function clearShownNotices(from: string) {
+  const { supabase } = await getMe();
+  const { data, error } = await supabase.from("partner_notes").select("id").eq("author_id", from).not("shown_to", "is", null).limit(1);
+  if (error || data.length > 0) return;
+  const { error: failed } = (await createAdminClient()?.from("notices").delete().eq("from_id", from).eq("url", "/note/me")) ?? {};
+  if (failed) console.error("notices", failed.message);
+}
+
+/** 상대가 보여준 노트에 답해요. answer가 null이면 답을 거둬요. base는 화면에서 본 글의 updated_at */
+export async function answerNote(id: string, base: string, answer: AnswerKey | null, memo: string): Promise<NoteResult> {
+  const { partner, supabase } = await getPeople();
+  if (answer !== null && answer !== "yes" && answer !== "no") return { ok: false, reason: "failed" };
+  const say = String(memo ?? "").trim().slice(0, MAX.noteMemo);
+  const { data, error } = await supabase.rpc("answer_note", { note: String(id), base: String(base), ans: answer, say });
+  if (error) return { ok: false, reason: "failed" };
+  if (data === "new") notifyPartner(partner?.id, "📝 내 노트에 답했어요", "노트에서 확인해 보세요", "/note", "note-answer");
+  revalidatePath("/note/me");
+  return data === "gone" || data === "stale" ? { ok: false, reason: data } : { ok: true };
 }
 
 /** 분류의 이름·형식·순서·숨김. base는 화면을 열 때의 updated_at (저장한 적이 없으면 null). */
@@ -1076,6 +1110,13 @@ export async function saveNoteKinds(base: string | null, input: KindItem[]): Pro
       .select("author_id");
     if (error) return { ok: false, reason: "failed" };
     if (data.length === 0) return { ok: false, reason: "stale" };
+  }
+  // 답 받기를 끈 분류의 노트는 나만 보기로 돌려요
+  const closed = kinds.filter((k) => !k.ask).map((k) => k.key);
+  if (closed.length > 0) {
+    const { error } = await supabase.from("partner_notes").update({ shown_to: null, shown_at: null }).eq("author_id", user.id).in("kind", closed).not("shown_to", "is", null);
+    if (error) return { ok: false, reason: "failed" };
+    await clearShownNotices(user.id);
   }
   revalidatePath("/note");
   return { ok: true };

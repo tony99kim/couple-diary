@@ -2,13 +2,14 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BookHeart, MapPinned, Pin } from "lucide-react";
+import { BookHeart, Lock, MapPinned, Pin } from "lucide-react";
 import { deleteNote, markNote, moveNoteToDiary, updateNote } from "@/app/actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { KindChips, LabelPicker } from "@/components/note-fields";
 import { MoveToWish } from "@/components/note-move";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, cx, inputClass } from "@/components/ui";
+import { josa } from "@/lib/josa";
 import { NOTE_MAX, canMoveToDiary, canMoveToWish, isNoteKind, type KindItem, type NoteKind, type PartnerNote } from "@/lib/notes";
 
 type Props = {
@@ -16,11 +17,13 @@ type Props = {
   kinds: KindItem[];
   userId: string;
   partnerName: string;
+  /** 연결한 상대가 있는지 */
+  linked: boolean;
   onClose: (done?: string) => void;
 };
 
 /** 노트 하나를 크게 보고 고치거나, 위시·일기로 옮기는 창. 다 한 일을 알려 줄 말이 있으면 onClose로 넘겨요. */
-export function NoteEditor({ note, kinds, userId, partnerName, onClose }: Props) {
+export function NoteEditor({ note, kinds, userId, partnerName, linked, onClose }: Props) {
   const router = useRouter();
   const draftKey = `note-draft:${userId}:${note.id}`;
   // 고치다 만 글이 이 기기에 있고, 그 사이 다른 기기에서 고치지 않았으면 이어서 써요
@@ -35,6 +38,10 @@ export function NoteEditor({ note, kinds, userId, partnerName, onClose }: Props)
   const [kind, setKind] = useState<NoteKind>(first.kind);
   const [label, setLabel] = useState(first.label);
   const [content, setContent] = useState(first.content);
+  const [wantShow, setShow] = useState(note.shown);
+  // 답을 받는 분류에서만 보여줄 수 있어요
+  const canShow = linked && !!kinds.find((k) => k.key === kind)?.ask;
+  const show = canShow && wantShow;
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [armed, setArmed] = useState<"close" | "diary" | null>(null);
@@ -42,14 +49,15 @@ export function NoteEditor({ note, kinds, userId, partnerName, onClose }: Props)
 
   // 제목이 있는 노트는 다른 형식의 분류에 있어도 제목을 보고 고칠 수 있어요
   const labeled = !!note.label || !!label || kinds.find((k) => k.key === kind)?.form === "label";
-  const changed = kind !== note.kind || content !== note.content || label !== (note.label ?? "");
+  const edited = kind !== note.kind || content !== note.content || label !== (note.label ?? "");
+  const changed = edited || show !== note.shown;
 
   useEffect(() => {
     try {
-      if (changed) localStorage.setItem(draftKey, JSON.stringify({ base: note.updated_at, kind, label, content }));
+      if (edited) localStorage.setItem(draftKey, JSON.stringify({ base: note.updated_at, kind, label, content }));
       else localStorage.removeItem(draftKey);
     } catch {}
-  }, [changed, draftKey, note.updated_at, kind, label, content]);
+  }, [edited, draftKey, note.updated_at, kind, label, content]);
 
   const finish = (done?: string) => {
     try {
@@ -99,6 +107,21 @@ export function NoteEditor({ note, kinds, userId, partnerName, onClose }: Props)
       </NoteSheet>
     );
 
+  const hint =
+    show && edited && note.shown && note.answer
+      ? `글을 바꾸면 ${partnerName}의 답은 지워지고, 바뀐 글에 다시 답할 수 있어요.`
+      : show && !note.shown
+        ? `${josa(partnerName, "이/가")} 이 글을 보고 “맞아 / 아니야”를 누르거나 한 줄을 덧붙일 수 있어요. 언제든 나만 보기로 돌릴 수 있어요.`
+        : !show && note.shown
+          ? `${canShow ? "" : "이 분류는 나만 봐요. "}${partnerName}의 화면에서 사라져요. 이미 봤을 수는 있어요.`
+          : null;
+  const showClass = (on: boolean) =>
+    cx("flex min-w-0 items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-[13px] font-semibold", on ? "bg-brand-100 text-brand-600 ring-2 ring-brand-300" : "bg-stone-100 text-stone-500");
+  const save = () =>
+    run(
+      () => updateNote(note.id, note.updated_at, { kind, label, content, ...(show !== note.shown && { show }) }),
+      show === note.shown ? undefined : show ? `${partnerName}에게 보여줬어요` : "나만 보기로 돌렸어요",
+    );
   const moves = !changed && (canMoveToWish(note.kind) || canMoveToDiary(note.kind));
   const moveClass =
     "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl bg-brand-50/70 py-2.5 text-[13px] font-semibold text-stone-600 disabled:opacity-50";
@@ -133,6 +156,17 @@ export function NoteEditor({ note, kinds, userId, partnerName, onClose }: Props)
         aria-label="노트 내용"
         className={cx(inputClass, "field-sizing-content max-h-[45dvh] shrink-0 resize-none leading-6")}
       />
+      {canShow && (
+        <div className="grid shrink-0 grid-cols-2 gap-1.5">
+          <button type="button" aria-pressed={!show} onClick={() => setShow(false)} className={showClass(!show)}>
+            <Lock className="size-4 shrink-0" /> 나만 보기
+          </button>
+          <button type="button" aria-pressed={show} onClick={() => setShow(true)} className={showClass(show)}>
+            <span className="shrink-0">💌</span> <span className="truncate">{partnerName}에게 보여주기</span>
+          </button>
+        </div>
+      )}
+      {hint && <p className="-mt-1 break-keep text-xs leading-5 text-stone-500">{hint}</p>}
       {error && (
         <p role="alert" className="text-sm font-semibold text-danger-600">
           {error}
@@ -161,8 +195,8 @@ export function NoteEditor({ note, kinds, userId, partnerName, onClose }: Props)
         </div>
       )}
       <div className="flex items-center justify-between gap-2">
-        <ConfirmDelete disabled={pending} title="이 노트를 삭제할까요?" desc="지운 노트는 되돌릴 수 없어요." onConfirm={() => run(() => deleteNote(note.id))} />
-        <Button size="sm" disabled={pending || !changed || !content.trim()} onClick={() => run(() => updateNote(note.id, note.updated_at, { kind, label, content }))}>
+        <ConfirmDelete disabled={pending} title="이 노트를 삭제할까요?" desc={note.shown ? `${partnerName}의 화면에서도 사라지고, 되돌릴 수 없어요.` : "지운 노트는 되돌릴 수 없어요."} onConfirm={() => run(() => deleteNote(note.id))} />
+        <Button size="sm" disabled={pending || !changed || !content.trim()} onClick={save}>
           {pending ? "저장 중…" : "저장"}
         </Button>
       </div>

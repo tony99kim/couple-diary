@@ -9,7 +9,7 @@ import { markNote } from "@/app/actions";
 import { cx } from "@/components/ui";
 import { linkLabel } from "@/lib/link-label";
 import { formatDate } from "@/lib/time";
-import { pullLinks, type NoteForm, type NoteKind, type PartnerNote } from "@/lib/notes";
+import { NOTE_ANSWERS, pullLinks, type NoteForm, type NoteKind, type PartnerNote } from "@/lib/notes";
 
 /** 세로 목록에서는 위아래로만 움직여요 */
 const onlyVertical: Modifier = ({ transform }) => ({ ...transform, x: 0 });
@@ -30,10 +30,11 @@ type Props = {
   /** 노트를 집어 들었을 때 (접힌 목록을 펼쳐요) */
   onLift: () => void;
   onMove: (ids: string[]) => void;
+  partnerName: string;
 };
 
 /** 분류 하나의 노트 목록. 꾹 누르면(PC는 바로 끌면) 집어서 옮길 수 있어요. */
-export function NoteList({ kind, form, notes, sortable, onOpen, onLift, onMove }: Props) {
+export function NoteList({ kind, form, notes, sortable, onOpen, onLift, onMove, partnerName }: Props) {
   const pills = form === "pill";
   const sensors = useSensors(
     // 꾹 눌러야 집혀요. 그 전에 손가락이 움직이면 평소처럼 화면이 내려가요.
@@ -72,15 +73,29 @@ export function NoteList({ kind, form, notes, sortable, onOpen, onLift, onMove }
       <SortableContext items={notes.map((n) => n.id)} strategy={pills ? stayPut : verticalListSortingStrategy}>
         <ul className={cx("mt-3", pills ? "flex flex-wrap gap-2" : "flex flex-col divide-y divide-brand-100/60")}>
           {notes.map((n) => (
-            <NoteItem key={n.id} note={n} form={form} sortable={sortable} onOpen={() => onOpen(n)} />
+            <NoteItem key={n.id} note={n} form={form} sortable={sortable} partnerName={partnerName} onOpen={() => onOpen(n)} />
           ))}
         </ul>
       </SortableContext>
+      {/* 조각 안에는 자리가 없어서 덧붙인 한 줄은 아래에 모아요 */}
+      {pills &&
+        notes.map(
+          (n) =>
+            n.shown &&
+            n.answer?.memo && (
+              <p key={n.id} className="mt-2 rounded-2xl bg-brand-50/70 px-3 py-2 text-[13px] leading-5 text-stone-700">
+                <span className="block truncate font-bold text-brand-600">
+                  {partnerName} {NOTE_ANSWERS[n.answer.answer].emoji} {n.content}
+                </span>
+                <span className="block break-words">{n.answer.memo}</span>
+              </p>
+            ),
+        )}
     </DndContext>
   );
 }
 
-function Links({ links }: { links: string[] }) {
+export function Links({ links }: { links: string[] }) {
   return links.map((u) => (
     <a
       key={u}
@@ -94,7 +109,18 @@ function Links({ links }: { links: string[] }) {
   ));
 }
 
-function NoteItem({ note: n, form, sortable, onOpen }: { note: PartnerNote; form: NoteForm; sortable: boolean; onOpen: () => void }) {
+/** 보여준 노트에 붙는 표시: 답이 없으면 💌, 있으면 상대의 답 */
+function ShownMark({ note: n, partnerName }: { note: PartnerNote; partnerName: string }) {
+  if (!n.shown) return null;
+  const a = n.answer && NOTE_ANSWERS[n.answer.answer];
+  return (
+    <span role="img" aria-label={a ? `${partnerName}의 답: ${a.label}` : `${partnerName}에게 보여주는 노트`} className="shrink-0 text-xs">
+      {a ? a.emoji : "💌"}
+    </span>
+  );
+}
+
+function NoteItem({ note: n, form, sortable, partnerName, onOpen }: { note: PartnerNote; form: NoteForm; sortable: boolean; partnerName: string; onOpen: () => void }) {
   const { listeners, attributes, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver, activeIndex, index } = useSortable({ id: n.id, disabled: !sortable });
   const drag = {
     ref: setNodeRef,
@@ -127,6 +153,7 @@ function NoteItem({ note: n, form, sortable, onOpen }: { note: PartnerNote; form
             {n.label && <span className="font-bold">{n.label} </span>}
             {text || "링크"}
           </span>
+          <ShownMark note={n} partnerName={partnerName} />
         </button>
         <Links links={links} />
       </li>
@@ -175,6 +202,17 @@ function NoteItem({ note: n, form, sortable, onOpen }: { note: PartnerNote; form
             <Links links={links} />
           </div>
         )}
+        {n.shown &&
+          (n.answer ? (
+            <p className="mt-2 rounded-2xl bg-brand-50/70 px-3 py-2 text-[13px] leading-5 text-stone-700">
+              <span className="block font-bold text-brand-600">
+                {partnerName} {NOTE_ANSWERS[n.answer.answer].emoji} {NOTE_ANSWERS[n.answer.answer].label}
+              </span>
+              {n.answer.memo && <span className="block break-words">{n.answer.memo}</span>}
+            </p>
+          ) : (
+            <p className="mt-1 text-xs text-stone-400">💌 {partnerName}에게 보여줬어요. 아직 답이 없어요</p>
+          ))}
         {failed && <p className="mt-1 text-xs font-semibold text-danger-600">바꾸지 못했어요. 다시 눌러 주세요.</p>}
       </div>
     </li>

@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
-import { Lightbulb, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronRight, Lightbulb, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { flushSync } from "react-dom";
 import { addNotes, reorderNotes } from "@/app/actions";
 import { NoteEditor } from "@/components/note-editor";
@@ -10,6 +11,7 @@ import { NoteKinds } from "@/components/note-kinds";
 import { NoteList } from "@/components/note-list";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, Card, cx, inputClass } from "@/components/ui";
+import { josa } from "@/lib/josa";
 import { useBottomBar } from "@/lib/bottom-bar";
 import { NOTE_BATCH_MAX, NOTE_MAX, isNoteKind, placeholderFor, defaultForm, splitNote, type KindItem, type NoteForm, type NoteKind, type PartnerNote } from "@/lib/notes";
 
@@ -20,6 +22,10 @@ type Props = {
   kindsBase: string | null;
   userId: string;
   partnerName: string;
+  /** 연결한 상대가 있는지 (있어야 보여줄 수 있어요) */
+  linked: boolean;
+  /** 상대가 나에게 보여준 노트 수와, 아직 답하지 않은 수 */
+  received: { all: number; waiting: number };
   prompt: { kind: NoteKind; q: string } | null;
 };
 
@@ -39,7 +45,7 @@ const allSaved = (notes: PartnerNote[], kind: NoteKind, form: NoteForm, content:
   return pieces.length > 0 && pieces.every((p) => notes.some((n) => n.kind === kind && n.content === p));
 };
 
-export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt }: Props) {
+export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked, received, prompt }: Props) {
   const [kind, setKind] = useState<NoteKind>(() => kinds.find((k) => !k.hidden)?.key ?? "like");
   const [label, setLabel] = useState("");
   const [content, setContent] = useState("");
@@ -184,6 +190,17 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
 
   return (
     <>
+      {received.all > 0 && (
+        <Link href="/note/me" className="flex items-center gap-3 rounded-3xl bg-brand-100 px-4 py-3.5 transition active:scale-[0.99]">
+          <span className="text-xl">💌</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[15px] font-bold text-stone-800">{josa(partnerName, "이/가")} 본 나</span>
+            <span className="block text-xs text-stone-500">{received.waiting > 0 ? "맞는지 알려주세요" : `노트 ${received.all}개에 모두 답했어요`}</span>
+          </span>
+          {received.waiting > 0 && <span className="shrink-0 rounded-full bg-brand-500 px-2.5 py-1 text-xs font-bold text-onbrand">새로 {received.waiting}</span>}
+          <ChevronRight className="size-4 shrink-0 text-stone-400" />
+        </Link>
+      )}
       {prompt && (
         <button
           type="button"
@@ -222,7 +239,12 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
           <SlidersHorizontal className="size-4" /> 분류
         </button>
       </div>
-      {!q && notes.length > 0 && <p className="-mt-2 px-2 text-xs text-stone-400">누르면 수정하거나 맨 위에 고정하고, 꾹 눌러 끌면 순서를 바꿔요</p>}
+      {!q && notes.length > 0 && (
+        <p className="-mt-2 break-keep px-2 text-xs leading-5 text-stone-400">
+          누르면 수정하거나 맨 위에 고정하고, 꾹 눌러 끌면 순서를 바꿔요
+          {linked && <span className="block">🔒 보여주기로 고른 것 말고는 나만 봐요</span>}
+        </p>
+      )}
       {q && shown.length === 0 && <p className="py-6 text-center text-sm text-stone-400">찾는 내용이 없어요</p>}
 
       {(q ? kinds : visible).map(({ key: k, label: name, emoji, form: shape }) => {
@@ -257,6 +279,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
                 onOpen={setEditing}
                 onLift={() => setExpanded((e) => new Set(e).add(k))}
                 onMove={(moved) => move(k, moved, list)}
+                partnerName={partnerName}
               />
             )}
             {moveFailed === k && (
@@ -332,7 +355,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, prompt 
         </NoteSheet>
       )}
       {arranging && <NoteKinds kinds={kinds} base={kindsBase} counts={counts} onClose={() => setArranging(false)} />}
-      {editing && <NoteEditor key={editing.id} note={editing} kinds={kinds} userId={userId} partnerName={partnerName} onClose={closeEditor} />}
+      {editing && <NoteEditor linked={linked} key={editing.id} note={editing} kinds={kinds} userId={userId} partnerName={partnerName} onClose={closeEditor} />}
     </>
   );
 }

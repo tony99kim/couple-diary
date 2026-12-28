@@ -55,7 +55,7 @@ export function NoteKinds({ kinds, base, counts, onClose }: Props) {
     setError(null);
     // 새 분류는 형식부터 고르게 펼쳐 둬요
     setPicking({ key, what: "form" });
-    setItems((list) => [...list, { key, label: "", emoji: "⭐", hidden: false, form: "text" }]);
+    setItems((list) => [...list, { key, label: "", emoji: "⭐", hidden: false, form: "text", ask: false }]);
   };
   const remove = (k: KindItem) => {
     const n = counts.get(k.key) ?? 0;
@@ -79,7 +79,7 @@ export function NoteKinds({ kinds, base, counts, onClose }: Props) {
   return (
     <NoteSheet title="분류 바꾸기" onClose={close} closeOnBackdrop={!changed}>
       <p className="text-xs leading-5 text-stone-400">
-        이름 아래의 형식을 누르면 노트가 보이는 모양을 바꿀 수 있어요. 나에게만 적용되고, 숨기거나 형식을 바꿔도 적어 둔 노트는 그대로예요.
+        이름 아래의 형식을 누르면 노트가 보이는 모양을 바꿀 수 있어요. 나에게만 적용되고, 숨기거나 형식을 바꿔도 적어 둔 노트는 그대로예요. 💌 답 받기 분류의 노트만 골라서 상대에게 보여줄 수 있고, 🔒 분류는 나만 봐요.
       </p>
       <DndContext
         id="note-kinds"
@@ -199,16 +199,32 @@ function KindRow({ item: k, picking, onPick, onPatch, onRemove }: RowProps) {
           {k.hidden ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
         </button>
       </div>
-      <button
-        type="button"
-        aria-label={`${name} 형식 바꾸기, 지금은 ${NOTE_FORMS[k.form].label}`}
-        aria-expanded={picking === "form"}
-        onClick={() => onPick("form")}
-        className={cx("ml-[4.75rem] flex h-9 items-center gap-1 px-1 text-xs font-semibold", picking === "form" ? "text-brand-600" : "text-stone-500", k.hidden && "opacity-40")}
-      >
-        형식: {NOTE_FORMS[k.form].label}
-        <ChevronDown className={cx("size-3.5 transition-transform", picking === "form" && "rotate-180")} />
-      </button>
+      <div className="ml-[4.75rem] flex flex-wrap items-center gap-x-3 whitespace-nowrap">
+        <button
+          type="button"
+          aria-label={`${name} 형식 바꾸기, 지금은 ${NOTE_FORMS[k.form].label}`}
+          aria-expanded={picking === "form"}
+          onClick={() => onPick("form")}
+          className={cx("flex h-9 items-center gap-1 px-1 text-xs font-semibold", picking === "form" ? "text-brand-600" : "text-stone-500", k.hidden && "opacity-40")}
+        >
+          형식: {NOTE_FORMS[k.form].label}
+          <ChevronDown className={cx("size-3.5 transition-transform", picking === "form" && "rotate-180")} />
+        </button>
+        {custom ? (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={k.ask}
+            aria-label={`${name} 답 받기`}
+            onClick={() => onPatch({ ask: !k.ask })}
+            className={cx("ml-auto h-7 rounded-full px-3 text-xs font-semibold", k.ask ? "bg-brand-500 text-onbrand" : "bg-stone-100 text-stone-500")}
+          >
+            💌 답 받기 {k.ask ? "켜짐" : "꺼짐"}
+          </button>
+        ) : (
+          <span className="ml-auto px-1 text-xs text-stone-400">{k.ask ? "💌 답 받기" : "🔒 나만 보기"}</span>
+        )}
+      </div>
       {picking === "form" && (
         <div ref={panel} role="group" aria-label={`${name} 형식`} className="flex scroll-mb-20 flex-col gap-1.5 pb-3">
           {NOTE_FORM_KEYS.map((f) => (
