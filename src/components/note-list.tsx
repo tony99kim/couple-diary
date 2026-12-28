@@ -76,13 +76,16 @@ export function NoteList({ kind, form, notes, sortable, emoji, short, onOpen, on
   );
 }
 
+/** 보여준 글은 분홍 바탕, 나만 보는 글은 흰 바탕에 회색 테두리 */
+export const shownTint = (shown: boolean) => (shown ? "bg-brand-100" : "bg-white ring-1 ring-inset ring-stone-200");
+
 /** 전체에서 짧은 단어 분류는 옆으로 이어서 보여 줘요 */
 export function NotePills({ notes, more, onOpen, onMore, partnerName }: { notes: PartnerNote[]; more: number; onOpen: (n: PartnerNote) => void; onMore: () => void; partnerName: string }) {
   return (
     <ul className="flex flex-wrap gap-1.5">
       {notes.map((n) => (
         <li key={n.id} className="max-w-full">
-          <button type="button" onClick={() => onOpen(n)} className="flex max-w-full items-center gap-1.5 rounded-full bg-brand-50 px-3.5 py-1.5 text-[15px] leading-6 text-stone-800">
+          <button type="button" onClick={() => onOpen(n)} className={cx("flex max-w-full items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[15px] leading-6 text-stone-800", shownTint(n.shown))}>
             {n.pinned && <Pin aria-label="고정함" className="size-3.5 shrink-0 text-brand-500" />}
             <span className="truncate">
               {n.label && <span className="font-semibold text-stone-500">{n.label} </span>}
@@ -181,7 +184,11 @@ function NoteItem({ note: n, form, emoji, short, sortable, partnerName, onOpen }
             {text || "링크"}
           </span>
           {form === "date" && <span className="shrink-0 text-xs leading-6 text-stone-400">{shortDate(n.created_at)}</span>}
-          <ShownMark note={n} partnerName={partnerName} />
+          {n.shown && (
+            <span className="flex shrink-0 rounded-full bg-brand-100 px-1.5">
+              <ShownMark note={n} partnerName={partnerName} />
+            </span>
+          )}
         </button>
         {links.length > 0 && (
           <div className="-mt-1 flex flex-wrap gap-1.5 pb-3">
