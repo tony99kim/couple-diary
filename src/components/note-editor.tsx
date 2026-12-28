@@ -10,7 +10,7 @@ import { MoveToWish } from "@/components/note-move";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, cx, inputClass } from "@/components/ui";
 import { josa } from "@/lib/josa";
-import { NOTE_ANSWERS, NOTE_MAX, canMoveToDiary, canMoveToWish, isNoteKind, type KindItem, type NoteKind, type PartnerNote } from "@/lib/notes";
+import { NOTE_ANSWERS, NOTE_MAX, asksYesNo, canMoveToDiary, canMoveToWish, isNoteKind, type KindItem, type NoteKind, type PartnerNote } from "@/lib/notes";
 
 type Props = {
   note: PartnerNote;
@@ -39,9 +39,7 @@ export function NoteEditor({ note, kinds, userId, partnerName, linked, onClose }
   const [label, setLabel] = useState(first.label);
   const [content, setContent] = useState(first.content);
   const [wantShow, setShow] = useState(note.shown);
-  // 답을 받는 분류에서만 보여줄 수 있어요
-  const canShow = linked && !!kinds.find((k) => k.key === kind)?.ask;
-  const show = canShow && wantShow;
+  const show = linked && wantShow;
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [armed, setArmed] = useState<"close" | "diary" | null>(null);
@@ -111,9 +109,9 @@ export function NoteEditor({ note, kinds, userId, partnerName, linked, onClose }
     show && edited && note.shown && note.answer
       ? `글을 바꾸면 ${partnerName}의 답은 지워지고, 바뀐 글에 다시 답할 수 있어요.`
       : show && !note.shown
-        ? `${josa(partnerName, "이/가")} 이 글을 보고 “맞아 / 아니야”를 누르거나 한 줄을 덧붙일 수 있어요. 언제든 나만 보기로 돌릴 수 있어요.`
+        ? `${josa(partnerName, "이/가")} 이 글을 보고 ${asksYesNo(kind) ? "맞아 / 아니야로 답할" : "한 줄을 남길"} 수 있어요. 언제든 나만 보기로 돌릴 수 있어요.`
         : !show && note.shown
-          ? `${canShow ? "" : "이 분류는 나만 봐요. "}${partnerName}의 화면에서 사라져요. 이미 봤을 수는 있어요.`
+          ? `${partnerName}의 화면에서 사라져요. 이미 봤을 수는 있어요.`
           : null;
   const save = () =>
     run(
@@ -152,7 +150,7 @@ export function NoteEditor({ note, kinds, userId, partnerName, linked, onClose }
       />
       <KindChips kinds={kinds} value={kind} onChange={setKind} />
       {labeled && <LabelPicker value={label} onChange={setLabel} />}
-      {canShow && <ShowSwitch on={show} partnerName={partnerName} onChange={setShow} />}
+      {linked && <ShowSwitch on={show} partnerName={partnerName} onChange={setShow} />}
       {show && note.shown && !edited && note.answer && (
         <p className="shrink-0 rounded-2xl bg-brand-50 px-3.5 py-2.5 text-sm leading-6 text-stone-700">
           <span className="block font-bold text-brand-600">

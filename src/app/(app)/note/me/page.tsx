@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { askedToday } from "@/lib/note-ask";
 import { displayName, getPeople } from "@/lib/data";
 import { josa } from "@/lib/josa";
-import type { ReceivedNote } from "@/lib/notes";
+import { waitingCount, type ReceivedNote } from "@/lib/notes";
 import { NoteAsk } from "@/components/note-ask";
 import { NoteReply } from "@/components/note-reply";
 import { NoteSides } from "@/components/note-sides";
@@ -25,7 +25,7 @@ async function Content() {
   return (
     <>
       <PageHeader title="노트" />
-      {partner && <NoteSides side="me" partnerName={name} waiting={notes.filter((n) => !n.answer).length} />}
+      {partner && <NoteSides side="me" partnerName={name} waiting={waitingCount(notes)} />}
       {error ? (
         <Empty emoji="🌙" title="노트를 불러오지 못했어요" desc="잠시 뒤 다시 열어 주세요." />
       ) : notes.length === 0 ? (

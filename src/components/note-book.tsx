@@ -12,6 +12,7 @@ import { ScrollRow } from "@/components/scroll-row";
 import { NoteSides } from "@/components/note-sides";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, Card, Empty, PageHeader, cx, inputClass } from "@/components/ui";
+import { josa } from "@/lib/josa";
 import { useBottomBar } from "@/lib/bottom-bar";
 import { NOTE_BATCH_MAX, NOTE_MAX, isNoteKind, placeholderFor, defaultForm, splitNote, type KindItem, type NoteForm, type NoteKind, type PartnerNote } from "@/lib/notes";
 
@@ -185,8 +186,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
   const shown = q ? ordered.filter((n) => `${n.label ?? ""} ${n.content}`.toLowerCase().includes(q)) : ordered;
 
   const current = kinds.find((k) => k.key === kind) ?? kinds[0];
-  const canShow = linked && current.ask;
-  const show = canShow && wantShow;
+  const show = linked && wantShow;
   const tabs = kinds.filter((k) => !k.hidden);
   const active = tabs.find((k) => k.key === tab) ?? null;
   const hidden = kinds.filter((k) => k.hidden);
@@ -223,7 +223,12 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
         }
       />
 
-      {linked && <NoteSides side="mine" partnerName={partnerName} waiting={waiting} />}
+      {linked && (
+        <div className="flex flex-col gap-2">
+          <NoteSides side="mine" partnerName={partnerName} waiting={waiting} />
+          <p className="text-center text-xs text-stone-400">보여주기를 켠 글만 {josa(partnerName, "이/가")} 볼 수 있어요</p>
+        </div>
+      )}
 
       {query !== null ? (
         <div className="relative">
@@ -348,7 +353,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
             }}
           />
           {form === "label" && <LabelPicker value={label} onChange={setLabel} />}
-          {canShow && <ShowSwitch on={show} partnerName={partnerName} onChange={setWantShow} />}
+          {linked && <ShowSwitch on={show} partnerName={partnerName} onChange={setWantShow} />}
           <div className="flex items-center justify-between gap-3">
             <p role={error ? "alert" : undefined} className={cx("min-w-0 text-xs", error ? "font-semibold text-danger-600" : "text-stone-400")}>
               {tooMany ? `한 번에 ${NOTE_BATCH_MAX}개까지 담을 수 있어요` : (error ?? (show ? "알림에는 내용이 나오지 않아요" : "나만 볼 수 있고 알림도 가지 않아요"))}
