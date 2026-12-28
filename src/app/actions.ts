@@ -11,6 +11,7 @@ import { isPushKind } from "@/lib/push-kinds";
 import { MAX } from "@/lib/limits";
 import { todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
+import { ASK_TAG, askedToday } from "@/lib/note-ask";
 import { removePhotos } from "@/lib/photos";
 import { todayPings } from "@/lib/pings";
 import { careWords, findReact, isStale, level, moodVersion, needActive, parseNeeds, REACTS, TAP_BATCH_MAX } from "@/lib/mood";
@@ -1083,6 +1084,17 @@ async function clearShownNotices(from: string) {
   if (error || data.length > 0) return;
   const { error: failed } = (await createAdminClient()?.from("notices").delete().eq("from_id", from).eq("url", "/note/me")) ?? {};
   if (failed) console.error("notices", failed.message);
+}
+
+/** 받은 노트가 없을 때 "나에 대해 알려줘". 하루 한 번만 알림이 가요. */
+export async function askAboutMe(): Promise<{ ok: boolean }> {
+  const { user, me, partner } = await getPeople();
+  if (!partner) return { ok: false };
+  // 다른 기기에서 이미 보냈어도 보낸 것으로 보여 줘요
+  const asked = await askedToday(user.id, partner.id);
+  if (asked !== false) return { ok: asked === true };
+  notifyPartner(partner.id, `💌 ${josa(displayName(me), "이/가")} 자기에 대해 알려달래요`, "노트에 적고 보여주기를 켜면 상대가 볼 수 있어요", "/note", ASK_TAG);
+  return { ok: true };
 }
 
 /** 상대가 보여준 노트에 답해요. answer가 null이면 답을 거둬요. base는 화면에서 본 글의 updated_at */

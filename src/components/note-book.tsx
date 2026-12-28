@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { ChevronRight, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { flushSync } from "react-dom";
@@ -10,9 +9,9 @@ import { KindChips, LabelPicker, ShowSwitch } from "@/components/note-fields";
 import { NoteKinds } from "@/components/note-kinds";
 import { NoteList, NotePills } from "@/components/note-list";
 import { ScrollRow } from "@/components/scroll-row";
+import { NoteSides } from "@/components/note-sides";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, Card, Empty, PageHeader, cx, inputClass } from "@/components/ui";
-import { josa } from "@/lib/josa";
 import { useBottomBar } from "@/lib/bottom-bar";
 import { NOTE_BATCH_MAX, NOTE_MAX, isNoteKind, placeholderFor, defaultForm, splitNote, type KindItem, type NoteForm, type NoteKind, type PartnerNote } from "@/lib/notes";
 
@@ -25,8 +24,8 @@ type Props = {
   partnerName: string;
   /** 연결한 상대가 있는지 (있어야 보여줄 수 있어요) */
   linked: boolean;
-  /** 상대가 나에게 보여준 노트 수와, 아직 답하지 않은 수 */
-  received: { all: number; waiting: number };
+  /** 상대가 나에게 보여준 노트 가운데 아직 답하지 않은 수 */
+  waiting: number;
 };
 
 /** "전체"에서 한 분류를 몇 개까지 보일지. 나머지는 그 분류를 눌러서 봐요 */
@@ -47,7 +46,7 @@ const allSaved = (notes: PartnerNote[], kind: NoteKind, form: NoteForm, content:
   return pieces.length > 0 && pieces.every((p) => notes.some((n) => n.kind === kind && n.content === p));
 };
 
-export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked, received }: Props) {
+export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked, waiting }: Props) {
   const [kind, setKind] = useState<NoteKind>(() => kinds.find((k) => !k.hidden)?.key ?? "like");
   const [label, setLabel] = useState("");
   const [content, setContent] = useState("");
@@ -208,8 +207,8 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
   return (
     <>
       <PageHeader
-        subtitle={linked ? "내가 적는" : "🔒 나만 보는"}
-        title={`${partnerName} 노트`}
+        subtitle={linked ? undefined : "🔒 나만 보는"}
+        title={linked ? "노트" : `${partnerName} 노트`}
         action={
           <div className="-mr-2 flex shrink-0">
             {notes.length > 0 && (
@@ -223,6 +222,8 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
           </div>
         }
       />
+
+      {linked && <NoteSides side="mine" partnerName={partnerName} waiting={waiting} />}
 
       {query !== null ? (
         <div className="relative">
@@ -243,14 +244,6 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
             </button>
           ))}
         </ScrollRow>
-      )}
-
-      {received.all > 0 && !q && (
-        <Link href="/note/me" className="-my-2 flex items-center gap-2 px-1 py-2 text-sm font-semibold text-brand-600">
-          <span className="min-w-0 truncate">💌 {josa(partnerName, "이/가")} 본 나</span>
-          {received.waiting > 0 && <span className="shrink-0 rounded-full bg-brand-500 px-2 py-0.5 text-[11px] font-bold text-onbrand">새로 {received.waiting}</span>}
-          <ChevronRight className="ml-auto size-4 shrink-0 text-stone-400" />
-        </Link>
       )}
 
       {groups.length > 0 ? (

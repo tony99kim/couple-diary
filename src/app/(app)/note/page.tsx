@@ -42,7 +42,7 @@ async function Content() {
   if (error || settings.error)
     return (
       <>
-        <PageHeader title={`${name} 노트`} />
+        <PageHeader title="노트" />
         <Empty emoji="🌙" title="노트를 불러오지 못했어요" desc="잠시 뒤 다시 열어 주세요." />
       </>
     );
@@ -54,7 +54,7 @@ async function Content() {
       userId={user.id}
       partnerName={name}
       linked={!!partner}
-      received={{ all: told.length, waiting: told.filter((n) => !n.answer).length }}
+      waiting={told.filter((n) => !n.answer).length}
     />
   );
 }
