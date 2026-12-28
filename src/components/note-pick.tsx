@@ -1,0 +1,160 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { Check, Pin } from "lucide-react";
+import { showNotes } from "@/app/actions";
+import { ShownMark } from "@/components/note-list";
+import { NoteSheet } from "@/components/note-sheet";
+import { Button, Card, cx } from "@/components/ui";
+import { pullLinks, type KindItem, type PartnerNote } from "@/lib/notes";
+
+type Props = {
+  /** 지금 보고 있는 분류와 그 노트 전부. 고르기 전에 다 보이게 줄이지 않아요 */
+  groups: (KindItem & { list: PartnerNote[] })[];
+  /** 다른 분류에서 고른 것까지 셀 수 있게 전체 노트 */
+  notes: PartnerNote[];
+  kinds: KindItem[];
+  partnerName: string;
+  onDone: (message: string) => void;
+};
+
+/** 여러 개를 골라 한꺼번에 보여주거나 나만 보기로 돌려요 */
+export function NotePick({ groups, notes, kinds, partnerName, onDone }: Props) {
+  const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
+  const [asking, setAsking] = useState(false);
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const set = (list: PartnerNote[], on: boolean) => {
+    setError(null);
+    setIds((prev) => {
+      const next = new Set(prev);
+      for (const n of list) if (on) next.add(n.id);
+      else next.delete(n.id);
+      return next;
+    });
+  };
+  const picked = notes.filter((n) => ids.has(n.id));
+  const toShow = picked.filter((n) => !n.shown);
+  const toHide = picked.filter((n) => n.shown);
+
+  const apply = (list: PartnerNote[], show: boolean) => {
+    setError(null);
+    start(async () => {
+      const res = await showNotes(list.map((n) => n.id), show).catch(() => ({ ok: false }));
+      if (res.ok) onDone(show ? `${list.length}개를 ${partnerName}에게 보여줬어요` : `${list.length}개를 나만 보기로 돌렸어요`);
+      else setError("바꾸지 못했어요. 고른 건 그대로 있으니 다시 눌러 주세요.");
+    });
+  };
+  const alert = error && (
+    <p role="alert" className="text-center text-xs font-semibold text-danger-600">
+      {error}
+    </p>
+  );
+
+  return (
+    <>
+      <Card className="!py-1.5">
+        {groups.length === 0 && <p className="py-6 text-center text-sm text-stone-400">이 분류에는 아직 노트가 없어요</p>}
+        <div className="flex flex-col divide-y divide-brand-100/60">
+          {groups.map(({ key, label, emoji, form, list }) => {
+            const all = list.every((n) => ids.has(n.id));
+            return (
+              <section key={key} aria-label={label} className="flex flex-col gap-2.5 py-4">
+                <div className="flex items-center gap-1.5 text-sm font-bold text-stone-700">
+                  <span aria-hidden>{emoji}</span>
+                  <span className="min-w-0 truncate">{label}</span>
+                  <span className="font-semibold text-stone-400">{list.length}</span>
+                  <button type="button" aria-label={`${label} ${all ? "모두 풀기" : "모두 고르기"}`} onClick={() => set(list, !all)} className="-my-2 ml-auto shrink-0 py-2 pl-3 text-xs font-semibold text-brand-600">
+                    {all ? "모두 풀기" : "모두 고르기"}
+                  </button>
+                </div>
+                <ul className={cx("flex gap-1.5", form === "pill" ? "flex-wrap" : "flex-col")}>
+                  {list.map((n) => {
+                    const on = ids.has(n.id);
+                    return (
+                      <li key={n.id} className="min-w-0 max-w-full">
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={on}
+                          onClick={() => set([n], !on)}
+                          className={cx(
+                            "flex max-w-full items-center gap-1.5 bg-brand-50 text-left text-[15px] leading-6 text-stone-800 ring-inset",
+                            form === "pill" ? "rounded-full px-3.5 py-1.5" : "w-full rounded-2xl px-3 py-2",
+                            on && "ring-2 ring-brand-500",
+                          )}
+                        >
+                          <span aria-hidden className={cx("flex size-4 shrink-0 items-center justify-center rounded-full", on ? "bg-brand-500 text-onbrand" : "ring-1 ring-inset ring-brand-300")}>
+                            {on && <Check className="size-3" strokeWidth={3} />}
+                          </span>
+                          {n.pinned && <Pin aria-label="고정함" className="size-3.5 shrink-0 text-brand-500" />}
+                          <NoteText note={n} />
+                          <ShownMark note={n} partnerName={partnerName} />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      </Card>
+
+      {/* 하단 메뉴 바로 위 */}
+      <div className="fixed inset-x-0 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.25rem)] z-20 mx-auto max-w-md px-5 md:max-w-2xl md:px-8">
+        <div className="flex flex-col gap-2 rounded-3xl bg-white p-2 shadow-soft ring-1 ring-brand-100">
+          {!asking && alert}
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="soft" size="sm" disabled={pending || toHide.length === 0} onClick={() => apply(toHide, false)}>
+              🔒 나만 보기 {toHide.length > 0 && toHide.length}
+            </Button>
+            <Button
+              size="sm"
+              disabled={pending || toShow.length === 0}
+              onClick={() => {
+                setError(null);
+                setAsking(true);
+              }}
+            >
+              💌 보여주기 {toShow.length > 0 && toShow.length}
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {asking && toShow.length > 0 && (
+        <NoteSheet title={`${toShow.length}개를 보여줄까요?`} onClose={() => !pending && setAsking(false)}>
+          <p className="text-sm leading-6 text-stone-500">아래 글을 {partnerName}도 볼 수 있게 돼요. 알림은 한 번만 가고, 알림에 내용은 나오지 않아요.</p>
+          <ul className="flex max-h-[40dvh] flex-col divide-y divide-brand-100/60 overflow-y-auto overscroll-contain rounded-2xl bg-brand-50/70 px-3.5">
+            {toShow.map((n) => (
+              <li key={n.id} className="flex shrink-0 items-center gap-2 py-2.5 text-[15px] leading-6 text-stone-800">
+                <span aria-hidden>{kinds.find((k) => k.key === n.kind)?.emoji}</span>
+                <NoteText note={n} />
+              </li>
+            ))}
+          </ul>
+          {alert}
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="soft" disabled={pending} onClick={() => setAsking(false)}>
+              더 고르기
+            </Button>
+            <Button disabled={pending} onClick={() => apply(toShow, true)}>
+              {pending ? "보여주는 중…" : `${toShow.length}개 보여주기`}
+            </Button>
+          </div>
+        </NoteSheet>
+      )}
+    </>
+  );
+}
+
+function NoteText({ note: n }: { note: PartnerNote }) {
+  return (
+    <span className="min-w-0 flex-1 truncate">
+      {n.label && <span className="font-semibold text-stone-500">{n.label} </span>}
+      {pullLinks(n.content).text || "링크"}
+    </span>
+  );
+}

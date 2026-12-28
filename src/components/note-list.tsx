@@ -118,7 +118,7 @@ export function Links({ links }: { links: string[] }) {
 }
 
 /** 보여준 노트에 붙는 표시: 답이 없으면 💌, 있으면 상대의 답 */
-function ShownMark({ note: n, partnerName }: { note: PartnerNote; partnerName: string }) {
+export function ShownMark({ note: n, partnerName }: { note: PartnerNote; partnerName: string }) {
   if (!n.shown) return null;
   const a = n.answer && NOTE_ANSWERS[n.answer.answer];
   return (

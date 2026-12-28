@@ -1043,6 +1043,32 @@ export async function updateNote(id: string, base: string, input: NoteInput & { 
   return { ok: false, reason: still ? "stale" : "gone" };
 }
 
+/** 고른 노트를 한꺼번에 보여주거나 나만 보기로 돌려요. 이미 그 상태인 노트는 건드리지 않고, 몇 개든 알림은 한 번만 가요. */
+export async function showNotes(ids: string[], show: boolean): Promise<NoteResult> {
+  const { user, partner, supabase } = await getPeople();
+  const list = Array.isArray(ids) ? [...new Set(ids.filter((id) => typeof id === "string"))].slice(0, 1000) : [];
+  if (list.length === 0 || typeof show !== "boolean" || (show && !partner)) return { ok: false, reason: "failed" };
+  const next = show ? { shown_to: partner!.id, shown_at: new Date().toISOString() } : { shown_to: null, shown_at: null };
+  let changed = 0;
+  let failed = false;
+  // 번호가 주소에 실려 가서, 너무 길어지지 않게 나눠 보내요
+  for (let i = 0; i < list.length && !failed; i += 100) {
+    const { data: now, error: unread } = await supabase.from("partner_notes").select("id, shown_to").eq("author_id", user.id).in("id", list.slice(i, i + 100));
+    const turn = (now ?? []).filter((n) => (show ? n.shown_to !== partner!.id : n.shown_to !== null)).map((n) => n.id);
+    if (unread) failed = true;
+    if (turn.length === 0) continue;
+    const { data, error } = await supabase.from("partner_notes").update(next).eq("author_id", user.id).in("id", turn).select("id");
+    failed = !!error;
+    changed += data?.length ?? 0;
+  }
+  if (changed > 0) {
+    if (show) notifyShown(partner!.id);
+    else await clearShownNotices(user.id);
+    revalidatePath("/note");
+  }
+  return failed ? { ok: false, reason: "failed" } : { ok: true };
+}
+
 /** 고정, 해줬어요 표시. 누른 뒤의 값을 받아요. */
 export async function markNote(id: string, mark: { pinned?: boolean; done?: boolean }): Promise<NoteResult> {
   const { user, supabase } = await getMe();
