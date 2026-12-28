@@ -8,7 +8,7 @@ import { addNotes, reorderNotes } from "@/app/actions";
 import { NoteEditor } from "@/components/note-editor";
 import { KindChips, LabelPicker, ShowSwitch } from "@/components/note-fields";
 import { NoteKinds } from "@/components/note-kinds";
-import { NoteList } from "@/components/note-list";
+import { NoteList, NotePills } from "@/components/note-list";
 import { ScrollRow } from "@/components/scroll-row";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, Card, Empty, PageHeader, cx, inputClass } from "@/components/ui";
@@ -29,8 +29,9 @@ type Props = {
   received: { all: number; waiting: number };
 };
 
-/** "전체"에서 한 분류를 몇 줄까지 보일지. 나머지는 그 분류를 눌러서 봐요 */
-const PREVIEW = 30;
+/** "전체"에서 한 분류를 몇 개까지 보일지. 나머지는 그 분류를 눌러서 봐요 */
+const PREVIEW_PILLS = 8;
+const PREVIEW_ROWS = 3;
 
 /** ids에 있는 노트끼리만 자리를 바꿔요 */
 function applyOrder(notes: PartnerNote[], ids: string[]) {
@@ -256,27 +257,45 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
         <Card className="!py-1.5">
           <div className="flex flex-col divide-y divide-brand-100/60">
             {groups.map(({ key: k, label: name, emoji, form: shape, list }) => {
-              const cut = !active && !q && list.length > PREVIEW;
+              // 전체에서는 분류별로 묶어 앞의 몇 개만. 하나만 넘칠 때는 "더 보기" 대신 그냥 보여 줘요
+              const grouped = !active && !q;
+              const pills = grouped && shape === "pill";
+              const max = pills ? PREVIEW_PILLS : PREVIEW_ROWS;
+              const seen = grouped && list.length > max + 1 ? list.slice(0, max) : list;
+              const more = list.length - seen.length;
               return (
-                <section key={k} aria-label={name}>
-                  <NoteList
-                    kind={k}
-                    form={shape}
-                    emoji={active && !q ? undefined : emoji}
-                    notes={cut ? list.slice(0, PREVIEW) : list}
-                    sortable={!q}
-                    onOpen={setEditing}
-                    onMove={(moved) => move(k, moved, list)}
-                    partnerName={partnerName}
-                  />
+                <section key={k} aria-label={name} className={cx(grouped && "py-4", grouped && !pills && "pb-1.5")}>
+                  {grouped && (
+                    <button type="button" onClick={() => setTab(k)} className={cx("flex w-full items-center gap-1.5 text-left text-sm font-bold text-stone-700", pills ? "pb-2.5" : "pb-1")}>
+                      <span aria-hidden>{emoji}</span>
+                      <span className="min-w-0 truncate">{name}</span>
+                      <span className="font-semibold text-stone-400">{list.length}</span>
+                      <ChevronRight className="ml-auto size-4 shrink-0 text-stone-300" />
+                    </button>
+                  )}
+                  {pills ? (
+                    <NotePills notes={seen} more={more} onOpen={setEditing} onMore={() => setTab(k)} partnerName={partnerName} />
+                  ) : (
+                    <NoteList
+                      kind={k}
+                      form={shape}
+                      emoji={q ? emoji : undefined}
+                      short={grouped}
+                      notes={seen}
+                      sortable={!q}
+                      onOpen={setEditing}
+                      onMove={(moved) => move(k, moved, list)}
+                      partnerName={partnerName}
+                    />
+                  )}
                   {moveFailed === k && (
                     <p role="alert" className="pb-3 text-xs font-semibold text-danger-600">
                       순서를 저장하지 못했어요. 다시 옮겨 주세요.
                     </p>
                   )}
-                  {cut && (
-                    <button type="button" onClick={() => setTab(k)} className="w-full py-3 text-center text-sm font-semibold text-stone-400">
-                      {name} {list.length - PREVIEW}개 더 보기
+                  {more > 0 && !pills && (
+                    <button type="button" onClick={() => setTab(k)} className="py-2 text-sm font-semibold text-stone-400">
+                      {more}개 더 보기
                     </button>
                   )}
                 </section>

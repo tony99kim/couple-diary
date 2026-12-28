@@ -286,9 +286,11 @@ function FormPreview({ form }: { form: NoteForm }) {
       )}
       {form === "pill" && (
         <>
-          {line("w-1/2")}
-          {line("w-2/3")}
-          {line("w-1/3")}
+          <span className="flex gap-1">
+            <span className="h-3 w-5 rounded-full bg-brand-200" />
+            <span className="h-3 w-6 rounded-full bg-brand-200" />
+          </span>
+          <span className="h-3 w-8 rounded-full bg-brand-200" />
         </>
       )}
       {form === "check" &&
