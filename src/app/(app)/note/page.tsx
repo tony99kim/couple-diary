@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { getPeople, displayName } from "@/lib/data";
-import { mergeKinds, type NoteAnswer, type PartnerNote, type ReceivedNote } from "@/lib/notes";
+import { mergeKinds, waitingCount, type NoteAnswer, type PartnerNote, type ReceivedNote } from "@/lib/notes";
 import { NoteBook } from "@/components/note-book";
 import { Empty, Loading, PageHeader } from "@/components/ui";
 
@@ -54,7 +54,7 @@ async function Content() {
       userId={user.id}
       partnerName={name}
       linked={!!partner}
-      waiting={told.filter((n) => !n.answer).length}
+      waiting={waitingCount(told)}
     />
   );
 }

@@ -35,7 +35,7 @@ import { isBg, isProp } from "@/lib/dot";
 import { daysTogether } from "@/lib/together";
 import { VISIT_PHOTOS_MAX, mergePhotos, mergeReview } from "@/lib/visit";
 import { findLinkTitle } from "@/lib/link-title";
-import { ASK_KINDS, NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, cleanKinds, defaultForm, isBuiltinKind, isNoteKind, splitNote, type AnswerKey, type KindItem } from "@/lib/notes";
+import { NOTE_ANSWERS, NOTE_BATCH_MAX, NOTE_LABEL_MAX, NOTE_MAX, cleanKinds, defaultForm, isNoteKind, splitNote, type AnswerKey, type KindItem } from "@/lib/notes";
 import { PLAN_MAX, cleanItems, isDate, mergeItems, type PlanItem } from "@/lib/plan";
 
 /** 폼 값 꺼내기. 실수로 아주 긴 글을 붙여넣어도 앱이 무거워지지 않게 길이를 잘라요. */
@@ -986,12 +986,12 @@ export type NoteResult = { ok: boolean; reason?: "gone" | "stale" | "failed" };
 const noteLabel = (label: unknown) => (typeof label === "string" ? label.trim().slice(0, NOTE_LABEL_MAX) || null : null);
 
 /** 휴대폰 알림과 알림함에는 노트 내용을 넣지 않아요 */
-const notifyShown = (to: string) => notifyPartner(to, "💌 나에 대한 노트를 보여줬어요", "맞는지 알려주세요", "/note/me", "note");
+const notifyShown = (to: string) => notifyPartner(to, "💌 나에 대한 노트를 보여줬어요", "노트에서 확인해 보세요", "/note/me", "note");
 
 export async function addNotes(input: NewNotes): Promise<NoteResult> {
   const { user, partner, supabase } = await getPeople();
   const { kind } = input;
-  const show = input.show === true && !(isBuiltinKind(kind) && !ASK_KINDS.includes(kind));
+  const show = input.show === true;
   if (!isNoteKind(kind) || (show && !partner)) return { ok: false, reason: "failed" };
   const pill = typeof input.pill === "boolean" ? input.pill : defaultForm(kind) === "pill";
   const items = splitNote(pill ? "pill" : "text", String(input.content ?? ""));
@@ -1023,8 +1023,7 @@ export async function updateNote(id: string, base: string, input: NoteInput & { 
   const content = String(input.content ?? "").trim().slice(0, NOTE_MAX);
   if (!content || !isNoteKind(input.kind) || (input.show === true && !partner)) return { ok: false, reason: "failed" };
   const now = new Date().toISOString();
-  // 답을 받지 않는 분류로 옮기면 나만 보기로 돌아가요 (직접 만든 분류는 화면이 show로 알려 줘요)
-  const show = isBuiltinKind(input.kind) && !ASK_KINDS.includes(input.kind) ? false : input.show;
+  const { show } = input;
   const shown = show === true ? { shown_to: partner!.id, shown_at: now } : show === false ? { shown_to: null, shown_at: null } : {};
   const { data, error } = await supabase
     .from("partner_notes")
@@ -1100,7 +1099,7 @@ export async function askAboutMe(): Promise<{ ok: boolean }> {
 /** 상대가 보여준 노트에 답해요. answer가 null이면 답을 거둬요. base는 화면에서 본 글의 updated_at */
 export async function answerNote(id: string, base: string, answer: AnswerKey | null, memo: string): Promise<NoteResult> {
   const { partner, supabase } = await getPeople();
-  if (answer !== null && answer !== "yes" && answer !== "no") return { ok: false, reason: "failed" };
+  if (answer !== null && !Object.hasOwn(NOTE_ANSWERS, answer)) return { ok: false, reason: "failed" };
   const say = String(memo ?? "").trim().slice(0, MAX.noteMemo);
   const { data, error } = await supabase.rpc("answer_note", { note: String(id), base: String(base), ans: answer, say });
   if (error) return { ok: false, reason: "failed" };
@@ -1127,13 +1126,6 @@ export async function saveNoteKinds(base: string | null, input: KindItem[]): Pro
       .select("author_id");
     if (error) return { ok: false, reason: "failed" };
     if (data.length === 0) return { ok: false, reason: "stale" };
-  }
-  // 답 받기를 끈 분류의 노트는 나만 보기로 돌려요
-  const closed = kinds.filter((k) => !k.ask).map((k) => k.key);
-  if (closed.length > 0) {
-    const { error } = await supabase.from("partner_notes").update({ shown_to: null, shown_at: null }).eq("author_id", user.id).in("kind", closed).not("shown_to", "is", null);
-    if (error) return { ok: false, reason: "failed" };
-    await clearShownNotices(user.id);
   }
   revalidatePath("/note");
   return { ok: true };

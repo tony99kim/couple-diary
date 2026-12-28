@@ -5,7 +5,7 @@ import { answerNote } from "@/app/actions";
 import { Links } from "@/components/note-list";
 import { Button, Card, cx, inputClass } from "@/components/ui";
 import { MAX } from "@/lib/limits";
-import { NOTE_ANSWERS, NOTE_KINDS, pullLinks, type AnswerKey, type ReceivedNote } from "@/lib/notes";
+import { NOTE_ANSWERS, NOTE_KINDS, asksYesNo, pullLinks, type AnswerKey, type ReceivedNote } from "@/lib/notes";
 
 /** 상대가 보여준 노트 하나와 내 답. 누르면 바로 저장돼요. */
 export function NoteReply({ note: n }: { note: ReceivedNote }) {
@@ -16,6 +16,7 @@ export function NoteReply({ note: n }: { note: ReceivedNote }) {
   const [error, setError] = useState<string | null>(null);
   const { text, links } = pullLinks(n.content);
   const memo = draft ?? n.memo ?? "";
+  const yesNo = asksYesNo(n.kind);
   const kind = n.kind && NOTE_KINDS[n.kind];
 
   const send = (next: AnswerKey | null, say: string, done?: () => void) => {
@@ -39,30 +40,32 @@ export function NoteReply({ note: n }: { note: ReceivedNote }) {
           <Links links={links} />
         </div>
       )}
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        {(["yes", "no"] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            aria-pressed={answer === k}
-            disabled={pending}
-            // 덧붙인 말이 있으면 실수로 지워지지 않게, 한 번 더 눌러도 답을 거두지 않아요
-            onClick={() => (answer !== k ? send(k, n.memo ?? "") : !memo.trim() && send(null, ""))}
-            className={cx("rounded-2xl py-2.5 text-sm font-bold active:scale-[0.97]", answer === k ? "bg-brand-500 text-onbrand" : "bg-brand-50 text-brand-600")}
-          >
-            {NOTE_ANSWERS[k].emoji} {NOTE_ANSWERS[k].label}
-          </button>
-        ))}
-      </div>
-      {answer && (
+      {yesNo && (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {(["yes", "no"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={answer === k}
+              disabled={pending}
+              // 덧붙인 말이 있으면 실수로 지워지지 않게, 한 번 더 눌러도 답을 거두지 않아요
+              onClick={() => (answer !== k ? send(k, n.memo ?? "") : !memo.trim() && send(null, ""))}
+              className={cx("rounded-2xl py-2.5 text-sm font-bold active:scale-[0.97]", answer === k ? "bg-brand-500 text-onbrand" : "bg-brand-50 text-brand-600")}
+            >
+              {NOTE_ANSWERS[k].emoji} {NOTE_ANSWERS[k].label}
+            </button>
+          ))}
+        </div>
+      )}
+      {(answer || !yesNo) && (
         <form
           className="mt-2.5 flex items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!pending && draft !== null) send(answer, draft, () => setDraft(null));
+            if (!pending && draft !== null) send(yesNo ? answer : draft.trim() ? "note" : null, draft, () => setDraft(null));
           }}
         >
-          <input value={memo} onChange={(e) => setDraft(e.target.value)} maxLength={MAX.noteMemo} aria-label="한 줄 덧붙이기" placeholder="한 줄 덧붙이기 (안 써도 돼요)" className={cx(inputClass, "min-w-0 flex-1")} />
+          <input value={memo} onChange={(e) => setDraft(e.target.value)} maxLength={MAX.noteMemo} aria-label={yesNo ? "한 줄 덧붙이기" : "한 줄 남기기"} placeholder={yesNo ? "한 줄 덧붙이기 (안 써도 돼요)" : "한 줄 남기기 (안 써도 돼요)"} className={cx(inputClass, "min-w-0 flex-1")} />
           {draft !== null && draft.trim() !== (n.memo ?? "") && (
             <Button size="sm" type="submit" disabled={pending}>
               저장
