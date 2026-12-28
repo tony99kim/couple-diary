@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, useTransition } from "react";
 import { DndContext, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type Modifier } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Check, ExternalLink, Lock, Pin } from "lucide-react";
+import { Check, ExternalLink, Pin } from "lucide-react";
 import { markNote } from "@/app/actions";
 import { cx } from "@/components/ui";
 import { linkLabel } from "@/lib/link-label";
@@ -20,8 +20,6 @@ const stayPut: SortingStrategy = () => null;
 /** 고정한 노트는 늘 위, 체크한 건 늘 아래라서 같은 묶음 안에서만 자리를 바꿔요 */
 const groupOf = (n: PartnerNote, form: NoteForm) => `${n.pinned}-${form === "check" && !!n.done_at}`;
 
-export type NoteMark = "open" | "lock" | null;
-
 type Props = {
   kind: NoteKind;
   form: NoteForm;
@@ -32,16 +30,10 @@ type Props = {
   /** 노트를 집어 들었을 때 (접힌 목록을 펼쳐요) */
   onLift: () => void;
   onMove: (ids: string[]) => void;
-  /** 누구에게 보이는지 표시: open은 💌, lock은 자물쇠. 없으면 표시하지 않아요 */
-  mark?: (n: PartnerNote) => NoteMark;
-  /** 목록 맨 앞에 붙일 줄 (상대가 알려준 것) */
-  lead?: ReactNode;
-  /** 글 아래에 붙일 한마디 */
-  foot?: (n: PartnerNote) => ReactNode;
 };
 
 /** 분류 하나의 노트 목록. 꾹 누르면(PC는 바로 끌면) 집어서 옮길 수 있어요. */
-export function NoteList({ kind, form, notes, sortable, onOpen, onLift, onMove, mark, lead, foot }: Props) {
+export function NoteList({ kind, form, notes, sortable, onOpen, onLift, onMove }: Props) {
   const pills = form === "pill";
   const sensors = useSensors(
     // 꾹 눌러야 집혀요. 그 전에 손가락이 움직이면 평소처럼 화면이 내려가요.
@@ -79,9 +71,8 @@ export function NoteList({ kind, form, notes, sortable, onOpen, onLift, onMove, 
     >
       <SortableContext items={notes.map((n) => n.id)} strategy={pills ? stayPut : verticalListSortingStrategy}>
         <ul className={cx("mt-3", pills ? "flex flex-wrap gap-2" : "flex flex-col divide-y divide-brand-100/60")}>
-          {lead}
           {notes.map((n) => (
-            <NoteItem key={n.id} mark={mark?.(n) ?? null} foot={foot?.(n)} note={n} form={form} sortable={sortable} onOpen={() => onOpen(n)} />
+            <NoteItem key={n.id} note={n} form={form} sortable={sortable} onOpen={() => onOpen(n)} />
           ))}
         </ul>
       </SortableContext>
@@ -89,25 +80,7 @@ export function NoteList({ kind, form, notes, sortable, onOpen, onLift, onMove, 
   );
 }
 
-/** 짧은 단어 조각의 모양. 상대가 알려준 조각도 같이 써요. */
-export const pillClass = (mark: NoteMark, dislike = false) =>
-  cx(
-    "flex max-w-full items-center gap-1.5 rounded-2xl px-3.5 py-2 text-left text-sm font-medium active:scale-[0.97]",
-    mark === "open" ? "bg-brand-100 text-brand-600" : mark === "lock" ? "bg-white text-stone-600 ring-1 ring-stone-200" : dislike ? "bg-stone-100 text-stone-600" : "bg-brand-50 text-brand-600",
-  );
-
-export function Mark({ mark }: { mark: NoteMark }) {
-  if (mark === "open")
-    return (
-      <span role="img" aria-label="둘이 같이 봐요" className="shrink-0 text-xs">
-        💌
-      </span>
-    );
-  if (mark === "lock") return <Lock aria-label="나만 봐요" className="size-3 shrink-0 text-stone-400" />;
-  return null;
-}
-
-export function Links({ links }: { links: string[] }) {
+function Links({ links }: { links: string[] }) {
   return links.map((u) => (
     <a
       key={u}
@@ -121,7 +94,7 @@ export function Links({ links }: { links: string[] }) {
   ));
 }
 
-function NoteItem({ note: n, mark, foot, form, sortable, onOpen }: { note: PartnerNote; mark: NoteMark; foot?: ReactNode; form: NoteForm; sortable: boolean; onOpen: () => void }) {
+function NoteItem({ note: n, form, sortable, onOpen }: { note: PartnerNote; form: NoteForm; sortable: boolean; onOpen: () => void }) {
   const { listeners, attributes, setNodeRef, setActivatorNodeRef, transform, transition, isDragging, isOver, activeIndex, index } = useSortable({ id: n.id, disabled: !sortable });
   const drag = {
     ref: setNodeRef,
@@ -143,9 +116,12 @@ function NoteItem({ note: n, mark, foot, form, sortable, onOpen }: { note: Partn
           type="button"
           aria-describedby={attributes["aria-describedby"]}
           onClick={onOpen}
-          className={cx(pillClass(mark, n.kind === "dislike"), isDragging && "shadow-soft ring-2 ring-brand-300")}
+          className={cx(
+            "flex max-w-full items-center gap-1 rounded-2xl px-3.5 py-2 text-left text-sm font-medium active:scale-[0.97]",
+            n.kind === "dislike" ? "bg-stone-100 text-stone-600" : "bg-brand-50 text-brand-600",
+            isDragging && "shadow-soft ring-2 ring-brand-300",
+          )}
         >
-          <Mark mark={mark} />
           {n.pinned && <Pin className="size-3 shrink-0" />}
           <span className="line-clamp-3 min-w-0 break-words">
             {n.label && <span className="font-bold">{n.label} </span>}
@@ -179,11 +155,6 @@ function NoteItem({ note: n, mark, foot, form, sortable, onOpen }: { note: Partn
           </span>
         </button>
       )}
-      {mark && (
-        <span className="flex h-6 w-4 shrink-0 items-center justify-center">
-          <Mark mark={mark} />
-        </span>
-      )}
       <div className="min-w-0 flex-1">
         <button ref={setActivatorNodeRef} type="button" aria-describedby={attributes["aria-describedby"]} onClick={onOpen} className="block w-full text-left">
           {n.label && <span className="mb-0.5 block text-xs font-semibold text-brand-500">{n.label}</span>}
@@ -195,7 +166,7 @@ function NoteItem({ note: n, mark, foot, form, sortable, onOpen }: { note: Partn
             )}
           >
             {n.pinned && <Pin className="mr-1 inline size-3.5 text-brand-500" />}
-            {text || (links.length > 0 ? "링크" : "")}
+            {text || "링크"}
           </span>
           {form === "date" && <span className="mt-0.5 block text-xs text-stone-400">{formatDate(n.created_at)}</span>}
         </button>
@@ -204,7 +175,6 @@ function NoteItem({ note: n, mark, foot, form, sortable, onOpen }: { note: Partn
             <Links links={links} />
           </div>
         )}
-        {foot}
         {failed && <p className="mt-1 text-xs font-semibold text-danger-600">바꾸지 못했어요. 다시 눌러 주세요.</p>}
       </div>
     </li>

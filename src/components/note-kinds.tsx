@@ -79,7 +79,7 @@ export function NoteKinds({ kinds, base, counts, onClose }: Props) {
   return (
     <NoteSheet title="분류 바꾸기" onClose={close} closeOnBackdrop={!changed}>
       <p className="text-xs leading-5 text-stone-400">
-        이름 아래의 형식을 누르면 노트가 보이는 모양을 바꿀 수 있어요. 나에게만 적용되고, 숨기거나 형식을 바꿔도 적어 둔 노트는 그대로예요. 좋아하는 것, 싫어하는 것, 알아둘 것, 속마음은 둘이 같이 채우는 분류라 늘 위에 보여요.
+        이름 아래의 형식을 누르면 노트가 보이는 모양을 바꿀 수 있어요. 나에게만 적용되고, 숨기거나 형식을 바꿔도 적어 둔 노트는 그대로예요.
       </p>
       <DndContext
         id="note-kinds"
