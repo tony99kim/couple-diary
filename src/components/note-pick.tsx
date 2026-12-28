@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { Check, Pin } from "lucide-react";
 import { showNotes } from "@/app/actions";
-import { ShownMark } from "@/components/note-list";
+import { shownTint } from "@/components/note-list";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, Card, cx } from "@/components/ui";
 import { pullLinks, type KindItem, type PartnerNote } from "@/lib/notes";
@@ -58,15 +58,19 @@ export function NotePick({ groups, notes, kinds, partnerName, onDone }: Props) {
         {groups.length === 0 && <p className="py-6 text-center text-sm text-stone-400">이 분류에는 아직 노트가 없어요</p>}
         <div className="flex flex-col divide-y divide-brand-100/60">
           {groups.map(({ key, label, emoji, form, list }) => {
-            const all = list.every((n) => ids.has(n.id));
+            // 아직 안 보여준 게 있으면 그것만 골라요. 다 보여준 분류에서는 한꺼번에 감출 수 있게 모두 골라요
+            const hidden = list.filter((n) => !n.shown);
+            const target = hidden.length > 0 ? hidden : list;
+            const all = target.every((n) => ids.has(n.id));
+            const action = all ? "고른 것 풀기" : hidden.length > 0 && hidden.length < list.length ? `안 보여준 ${hidden.length}개 고르기` : "모두 고르기";
             return (
               <section key={key} aria-label={label} className="flex flex-col gap-2.5 py-4">
                 <div className="flex items-center gap-1.5 text-sm font-bold text-stone-700">
                   <span aria-hidden>{emoji}</span>
                   <span className="min-w-0 truncate">{label}</span>
                   <span className="font-semibold text-stone-400">{list.length}</span>
-                  <button type="button" aria-label={`${label} ${all ? "모두 풀기" : "모두 고르기"}`} onClick={() => set(list, !all)} className="-my-2 ml-auto shrink-0 py-2 pl-3 text-xs font-semibold text-brand-600">
-                    {all ? "모두 풀기" : "모두 고르기"}
+                  <button type="button" aria-label={`${label} ${action}`} onClick={() => set(all ? list : target, !all)} className="-my-2 ml-auto shrink-0 py-2 pl-3 text-xs font-semibold text-brand-600">
+                    {action}
                   </button>
                 </div>
                 <ul className={cx("flex gap-1.5", form === "pill" ? "flex-wrap" : "flex-col")}>
@@ -80,17 +84,21 @@ export function NotePick({ groups, notes, kinds, partnerName, onDone }: Props) {
                           aria-checked={on}
                           onClick={() => set([n], !on)}
                           className={cx(
-                            "flex max-w-full items-center gap-1.5 bg-brand-50 text-left text-[15px] leading-6 text-stone-800 ring-inset",
+                            "flex max-w-full items-center gap-2 text-left text-[15px] leading-6 text-stone-800",
+                            shownTint(n.shown),
                             form === "pill" ? "rounded-full px-3.5 py-1.5" : "w-full rounded-2xl px-3 py-2",
-                            on && "ring-2 ring-brand-500",
+                            on && "!ring-2 !ring-brand-500 ring-inset",
                           )}
                         >
-                          <span aria-hidden className={cx("flex size-4 shrink-0 items-center justify-center rounded-full", on ? "bg-brand-500 text-onbrand" : "ring-1 ring-inset ring-brand-300")}>
+                          <span aria-hidden className={cx("flex size-[18px] shrink-0 items-center justify-center rounded-[5px]", on ? "bg-brand-500 text-onbrand" : "bg-white ring-[1.5px] ring-inset ring-stone-300")}>
                             {on && <Check className="size-3" strokeWidth={3} />}
                           </span>
                           {n.pinned && <Pin aria-label="고정함" className="size-3.5 shrink-0 text-brand-500" />}
                           <NoteText note={n} />
-                          <ShownMark note={n} partnerName={partnerName} />
+                          {/* 상대의 답(⭕❌)은 고르는 표시와 헷갈려서 여기서는 숨겨요 */}
+                          <span role="img" aria-label={n.shown ? "보여준 글" : "나만 보는 글"} className="shrink-0 text-xs">
+                            {n.shown ? "💌" : "🔒"}
+                          </span>
                         </button>
                       </li>
                     );

@@ -233,13 +233,14 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
         <div className="flex flex-col gap-2">
           <NoteSides side="mine" partnerName={partnerName} waiting={waiting} />
           <p className="flex flex-wrap items-center justify-center gap-x-2 text-xs text-stone-400">
-            <span>{picking ? "보여주거나 감출 글을 골라 주세요" : `보여주기를 켠 글만 ${josa(partnerName, "이/가")} 볼 수 있어요`}</span>
+            <span>{picking ? "💌 보여준 글 · 🔒 나만 보는 글" : `보여주기를 켠 글만 ${josa(partnerName, "이/가")} 볼 수 있어요`}</span>
             {notes.length > 0 && (
               <button
                 type="button"
                 onClick={() => {
                   setQuery(null);
                   setPicking(!picking);
+                  setToast(null);
                 }}
                 className="-my-2 py-2 font-semibold text-brand-600"
               >
