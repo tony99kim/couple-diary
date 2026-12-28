@@ -3,7 +3,6 @@ export const NOTE_KINDS = {
   like: { label: "좋아하는 것", emoji: "💗", placeholder: "예: 딸기 케이크\n한 줄에 하나씩 적으면 따로 담겨요" },
   dislike: { label: "싫어하는 것", emoji: "🙅", placeholder: "예: 오이\n한 줄에 하나씩 적으면 따로 담겨요" },
   info: { label: "알아둘 것", emoji: "📌", placeholder: "예: 11월 3일" },
-  heart: { label: "속마음", emoji: "💭", placeholder: "서운할 때, 힘들 때, 고마울 때의 마음" },
   moment: { label: "기억할 순간", emoji: "🌷", placeholder: "고마웠던 일, 귀여웠던 말, 같이 웃은 순간" },
   idea: { label: "해주고 싶은 것", emoji: "🎁", placeholder: "선물, 데이트, 데려가고 싶은 곳 (링크도 돼요)" },
   promise: { label: "나의 다짐", emoji: "🌱", placeholder: "예: 끝까지 듣고 대답하기" },
@@ -13,11 +12,6 @@ export const NOTE_KINDS = {
 export type BuiltinKind = keyof typeof NOTE_KINDS;
 /** 기본 분류 이름이거나, 직접 만든 분류의 번호("c_…") */
 export type NoteKind = string;
-/** 두 사람이 똑같이 채우는 분류. 나머지는 상대에 대해 나만 적는 분류예요. */
-export const SHARED_KINDS = ["like", "dislike", "info", "heart"] as const;
-export type SharedKind = (typeof SHARED_KINDS)[number];
-export const isSharedKind = (k: unknown): k is SharedKind => SHARED_KINDS.some((x) => x === k);
-
 const BUILTIN_KEYS = Object.keys(NOTE_KINDS) as BuiltinKind[];
 
 export function isBuiltinKind(k: string): k is BuiltinKind {
@@ -44,7 +38,7 @@ function isNoteForm(f: unknown): f is NoteForm {
   return typeof f === "string" && Object.hasOwn(NOTE_FORMS, f);
 }
 
-const BUILTIN_FORMS: Record<BuiltinKind, NoteForm> = { like: "pill", dislike: "pill", info: "label", heart: "text", moment: "date", idea: "check", promise: "text", letter: "text" };
+const BUILTIN_FORMS: Record<BuiltinKind, NoteForm> = { like: "pill", dislike: "pill", info: "label", moment: "date", idea: "check", promise: "text", letter: "text" };
 
 /** 형식을 고른 적이 없을 때의 형식 */
 export function defaultForm(kind: NoteKind): NoteForm {
@@ -52,11 +46,17 @@ export function defaultForm(kind: NoteKind): NoteForm {
 }
 
 /** 화면에 보이는 분류 하나 */
-export type KindItem = { key: NoteKind; label: string; emoji: string; hidden: boolean; form: NoteForm };
+export type KindItem = { key: NoteKind; label: string; emoji: string; hidden: boolean; form: NoteForm; ask: boolean };
+
+/**
+ * 상대에게 보여주고 맞아/아니야로 답을 받을 수 있는 기본 분류. 순간, 선물, 다짐, 하고 싶은 말은 맞고 틀림이 없거나 들키면 안 돼서 나만 봐요.
+ * 직접 만든 분류는 KindItem.ask로 켜요.
+ */
+export const ASK_KINDS: NoteKind[] = ["like", "dislike", "info"] satisfies BuiltinKind[];
 
 export const KIND_LABEL_MAX = 12;
 export const KINDS_MAX = 30;
-export const KIND_EMOJIS = ["💗", "🙅", "📌", "🌷", "🎁", "🌱", "✉️", "✈️", "🍽️", "☕", "🎬", "🎵", "📚", "👗", "💄", "💊", "🏃", "🐶", "👨‍👩‍👧", "💼", "🎂", "💡", "💭", "😂", "⭐"] as const;
+export const KIND_EMOJIS = ["💗", "🙅", "📌", "🌷", "🎁", "🌱", "✉️", "✈️", "🍽️", "☕", "🎬", "🎵", "📚", "👗", "💄", "💊", "🏃", "🐶", "👨‍👩‍👧", "💼", "🎂", "💡", "😂", "⭐"] as const;
 
 /** 저장하거나 불러온 분류 목록에서 쓸 수 있는 것만 남겨요 */
 export function cleanKinds(raw: unknown): KindItem[] {
@@ -65,7 +65,7 @@ export function cleanKinds(raw: unknown): KindItem[] {
   const out: KindItem[] = [];
   for (const r of raw.slice(0, KINDS_MAX)) {
     if (!r || typeof r !== "object") continue;
-    const { key, label, emoji, hidden, form } = r as Record<string, unknown>;
+    const { key, label, emoji, hidden, form, ask } = r as Record<string, unknown>;
     if (!isNoteKind(key) || seen.has(key)) continue;
     const name = typeof label === "string" ? label.trim().slice(0, KIND_LABEL_MAX) : "";
     const base = isBuiltinKind(key) ? NOTE_KINDS[key] : null;
@@ -77,6 +77,7 @@ export function cleanKinds(raw: unknown): KindItem[] {
       emoji: KIND_EMOJIS.find((e) => e === emoji) ?? base?.emoji ?? "⭐",
       hidden: hidden === true,
       form: isNoteForm(form) ? form : defaultForm(key),
+      ask: base ? ASK_KINDS.includes(key) : ask === true,
     });
   }
   return out;
@@ -89,8 +90,8 @@ export function cleanKinds(raw: unknown): KindItem[] {
 export function mergeKinds(saved: unknown, used: NoteKind[]): KindItem[] {
   const kinds = cleanKinds(saved);
   const has = new Set(kinds.map((k) => k.key));
-  for (const key of BUILTIN_KEYS) if (!has.has(key)) kinds.push({ key, label: NOTE_KINDS[key].label, emoji: NOTE_KINDS[key].emoji, hidden: false, form: defaultForm(key) });
-  for (const key of new Set(used)) if (!has.has(key) && !isBuiltinKind(key)) kinds.push({ key, label: "이름 없는 분류", emoji: "⭐", hidden: false, form: defaultForm(key) });
+  for (const key of BUILTIN_KEYS) if (!has.has(key)) kinds.push({ key, label: NOTE_KINDS[key].label, emoji: NOTE_KINDS[key].emoji, hidden: false, form: defaultForm(key), ask: ASK_KINDS.includes(key) });
+  for (const key of new Set(used)) if (!has.has(key) && !isBuiltinKind(key)) kinds.push({ key, label: "이름 없는 분류", emoji: "⭐", hidden: false, form: defaultForm(key), ask: false });
   return kinds;
 }
 
@@ -104,6 +105,14 @@ export function placeholderFor(kind: KindItem) {
 export const canMoveToWish = (kind: NoteKind) => kind === "idea" || !isBuiltinKind(kind);
 export const canMoveToDiary = (kind: NoteKind) => kind === "letter" || !isBuiltinKind(kind);
 
+/** 보여준 노트에 하는 답 */
+export const NOTE_ANSWERS = { yes: { emoji: "⭕", label: "맞아" }, no: { emoji: "❌", label: "아니야" } } as const;
+export type AnswerKey = keyof typeof NOTE_ANSWERS;
+export type NoteAnswer = { answer: AnswerKey; memo: string | null };
+
+/** 상대가 나에 대해 적고 나에게 보여준 노트. 직접 만든 분류면 kind가 null이에요. */
+export type ReceivedNote = { id: string; kind: BuiltinKind | null; label: string | null; content: string; updated_at: string; answer: AnswerKey | null; memo: string | null };
+
 export type PartnerNote = {
   id: string;
   kind: NoteKind;
@@ -111,6 +120,10 @@ export type PartnerNote = {
   content: string;
   pinned: boolean;
   done_at: string | null;
+  /** 지금 상대에게 보여주고 있는지 */
+  shown: boolean;
+  /** 보여준 노트에 상대가 한 답 */
+  answer: NoteAnswer | null;
   created_at: string;
   updated_at: string;
 };
@@ -157,14 +170,6 @@ export function promptFor(day: string, name: string, visible: NoteKind[]) {
   const p = list[n % list.length];
   return { kind: p.kind, q: p.q.replace("{name}", name) };
 }
-
-/** 나에 대해 적는 노트. 상대에 대한 노트와 같은 모양이라 목록을 같이 써요. RLS가 내 것과, 상대가 나에게 보여준 것만 돌려줘요. */
-export type SelfNote = PartnerNote & {
-  kind: SharedKind;
-  author_id: string;
-  shared_with: string | null;
-  seen_at: string | null;
-};
 
 /** 글 속 링크를 따로 떼어 내요 (목록에서 누를 수 있게) */
 export function pullLinks(content: string): { text: string; links: string[] } {

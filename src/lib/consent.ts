@@ -2,7 +2,7 @@
  * 동의받는 내용. 뜻이 달라지게 고치면 version도 바꿔요 (누가 어느 내용에 동의했는지 DB에 남아요).
  * 처리방침(/privacy)의 내용과 맞아야 해요.
  */
-export const CONSENT_VERSION = "2026-12-27";
+export const CONSENT_VERSION = "2026-12-28";
 
 export type ConsentText = { title: string; rows: { label: string; text: string }[] };
 
