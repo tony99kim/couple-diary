@@ -979,15 +979,19 @@ export async function deleteFeedback(formData: FormData) {
 // 상대에게 알림(notifyPartner)을 보내지 않아요. 노트를 쓴다는 것도 알 수 없어야 해요.
 type NoteInput = { kind: string; label?: string; content: string };
 /** pill: 화면에서 "짧은 단어" 형식이라 한 줄에 하나씩 나눠 담는지 (예전 화면은 안 보내요) */
-type NewNotes = NoteInput & { pill?: boolean };
+type NewNotes = NoteInput & { pill?: boolean; show?: boolean };
 export type NoteResult = { ok: boolean; reason?: "gone" | "stale" | "failed" };
 
 const noteLabel = (label: unknown) => (typeof label === "string" ? label.trim().slice(0, NOTE_LABEL_MAX) || null : null);
 
+/** 휴대폰 알림과 알림함에는 노트 내용을 넣지 않아요 */
+const notifyShown = (to: string) => notifyPartner(to, "💌 나에 대한 노트를 보여줬어요", "맞는지 알려주세요", "/note/me", "note");
+
 export async function addNotes(input: NewNotes): Promise<NoteResult> {
-  const { user, supabase } = await getMe();
+  const { user, partner, supabase } = await getPeople();
   const { kind } = input;
-  if (!isNoteKind(kind)) return { ok: false, reason: "failed" };
+  const show = input.show === true && !(isBuiltinKind(kind) && !ASK_KINDS.includes(kind));
+  if (!isNoteKind(kind) || (show && !partner)) return { ok: false, reason: "failed" };
   const pill = typeof input.pill === "boolean" ? input.pill : defaultForm(kind) === "pill";
   const items = splitNote(pill ? "pill" : "text", String(input.content ?? ""));
   if (items.length === 0 || items.length > NOTE_BATCH_MAX) return { ok: false, reason: "failed" };
@@ -1000,9 +1004,11 @@ export async function addNotes(input: NewNotes): Promise<NoteResult> {
       label: noteLabel(input.label),
       content,
       sort: (now + items.length - 1 - i) / 1000,
+      ...(show && { shown_to: partner!.id, shown_at: new Date(now).toISOString() }),
     })),
   );
   if (error) return { ok: false, reason: "failed" };
+  if (show) notifyShown(partner!.id);
   revalidatePath("/note");
   return { ok: true };
 }
@@ -1029,8 +1035,7 @@ export async function updateNote(id: string, base: string, input: NoteInput & { 
   if (error) return { ok: false, reason: "failed" };
   revalidatePath("/note");
   if (data.length > 0) {
-    // 휴대폰 알림과 알림함에는 노트 내용을 넣지 않아요
-    if (show === true) notifyPartner(partner?.id, "💌 나에 대한 노트를 보여줬어요", "맞는지 알려주세요", "/note/me", "note");
+    if (show === true) notifyShown(partner!.id);
     if (show === false) await clearShownNotices(user.id);
     return { ok: true };
   }

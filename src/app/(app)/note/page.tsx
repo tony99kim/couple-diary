@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { getPeople, displayName } from "@/lib/data";
-import { todayKST } from "@/lib/time";
-import { mergeKinds, promptFor, type NoteAnswer, type PartnerNote, type ReceivedNote } from "@/lib/notes";
+import { mergeKinds, type NoteAnswer, type PartnerNote, type ReceivedNote } from "@/lib/notes";
 import { NoteBook } from "@/components/note-book";
 import { Empty, Loading, PageHeader } from "@/components/ui";
 
@@ -39,25 +38,23 @@ async function Content() {
     settings.data?.kinds,
     notes.map((n) => n.kind),
   );
-  const visible = kinds.filter((k) => !k.hidden).map((k) => k.key);
 
-  return (
-    <>
-      <PageHeader subtitle={partner ? "내가 적는" : "🔒 나만 보는"} title={`${name} 노트`} />
-      {error || settings.error ? (
+  if (error || settings.error)
+    return (
+      <>
+        <PageHeader title={`${name} 노트`} />
         <Empty emoji="🌙" title="노트를 불러오지 못했어요" desc="잠시 뒤 다시 열어 주세요." />
-      ) : (
-        <NoteBook
-          notes={notes}
-          kinds={kinds}
-          kindsBase={settings.data?.updated_at ?? null}
-          userId={user.id}
-          partnerName={name}
-          linked={!!partner}
-          received={{ all: told.length, waiting: told.filter((n) => !n.answer).length }}
-          prompt={promptFor(todayKST(), name, visible)}
-        />
-      )}
-    </>
+      </>
+    );
+  return (
+    <NoteBook
+      notes={notes}
+      kinds={kinds}
+      kindsBase={settings.data?.updated_at ?? null}
+      userId={user.id}
+      partnerName={name}
+      linked={!!partner}
+      received={{ all: told.length, waiting: told.filter((n) => !n.answer).length }}
+    />
   );
 }

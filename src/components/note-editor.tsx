@@ -2,15 +2,15 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BookHeart, Lock, MapPinned, Pin } from "lucide-react";
+import { BookHeart, MapPinned, Pin } from "lucide-react";
 import { deleteNote, markNote, moveNoteToDiary, updateNote } from "@/app/actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
-import { KindChips, LabelPicker } from "@/components/note-fields";
+import { KindChips, LabelPicker, ShowSwitch } from "@/components/note-fields";
 import { MoveToWish } from "@/components/note-move";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, cx, inputClass } from "@/components/ui";
 import { josa } from "@/lib/josa";
-import { NOTE_MAX, canMoveToDiary, canMoveToWish, isNoteKind, type KindItem, type NoteKind, type PartnerNote } from "@/lib/notes";
+import { NOTE_ANSWERS, NOTE_MAX, canMoveToDiary, canMoveToWish, isNoteKind, type KindItem, type NoteKind, type PartnerNote } from "@/lib/notes";
 
 type Props = {
   note: PartnerNote;
@@ -115,8 +115,6 @@ export function NoteEditor({ note, kinds, userId, partnerName, linked, onClose }
         : !show && note.shown
           ? `${canShow ? "" : "이 분류는 나만 봐요. "}${partnerName}의 화면에서 사라져요. 이미 봤을 수는 있어요.`
           : null;
-  const showClass = (on: boolean) =>
-    cx("flex min-w-0 items-center justify-center gap-1.5 rounded-2xl px-2 py-3 text-[13px] font-semibold", on ? "bg-brand-100 text-brand-600 ring-2 ring-brand-300" : "bg-stone-100 text-stone-500");
   const save = () =>
     run(
       () => updateNote(note.id, note.updated_at, { kind, label, content, ...(show !== note.shown && { show }) }),
@@ -128,7 +126,7 @@ export function NoteEditor({ note, kinds, userId, partnerName, linked, onClose }
 
   return (
     <NoteSheet
-      title="노트 수정"
+      title="노트"
       onClose={close}
       closeOnBackdrop={!changed}
       action={
@@ -136,35 +134,32 @@ export function NoteEditor({ note, kinds, userId, partnerName, linked, onClose }
           type="button"
           disabled={pending || changed}
           onClick={() => run(() => markNote(note.id, { pinned: !note.pinned }))}
-          className={cx(
-            "flex items-center gap-1 rounded-full px-3 py-2 text-xs font-semibold disabled:opacity-40",
-            note.pinned ? "bg-brand-500 text-onbrand" : "bg-brand-50 text-brand-600",
-          )}
+          aria-label={note.pinned ? "고정 풀기" : "맨 위 고정"}
+          className={cx("flex size-9 items-center justify-center rounded-full disabled:opacity-40", note.pinned ? "bg-brand-500 text-onbrand" : "bg-stone-100 text-stone-500")}
         >
-          <Pin className="size-3.5" /> {note.pinned ? "고정 풀기" : "맨 위 고정"}
+          <Pin className="size-4" />
         </button>
       }
     >
       {armed === "close" && <p className="text-xs font-semibold text-danger-600">수정한 내용이 저장되지 않았어요. 버리려면 X를 한 번 더 눌러 주세요.</p>}
-      <KindChips kinds={kinds} value={kind} onChange={setKind} />
-      {labeled && <LabelPicker value={label} onChange={setLabel} />}
       <textarea
         value={content}
         onChange={(e) => setContent(e.target.value)}
-        rows={note.kind === "letter" ? 8 : 3}
+        rows={note.kind === "letter" ? 8 : 2}
         maxLength={NOTE_MAX}
         aria-label="노트 내용"
         className={cx(inputClass, "field-sizing-content max-h-[45dvh] shrink-0 resize-none leading-6")}
       />
-      {canShow && (
-        <div className="grid shrink-0 grid-cols-2 gap-1.5">
-          <button type="button" aria-pressed={!show} onClick={() => setShow(false)} className={showClass(!show)}>
-            <Lock className="size-4 shrink-0" /> 나만 보기
-          </button>
-          <button type="button" aria-pressed={show} onClick={() => setShow(true)} className={showClass(show)}>
-            <span className="shrink-0">💌</span> <span className="truncate">{partnerName}에게 보여주기</span>
-          </button>
-        </div>
+      <KindChips kinds={kinds} value={kind} onChange={setKind} />
+      {labeled && <LabelPicker value={label} onChange={setLabel} />}
+      {canShow && <ShowSwitch on={show} partnerName={partnerName} onChange={setShow} />}
+      {show && note.shown && !edited && note.answer && (
+        <p className="shrink-0 rounded-2xl bg-brand-50 px-3.5 py-2.5 text-sm leading-6 text-stone-700">
+          <span className="block font-bold text-brand-600">
+            {partnerName} {NOTE_ANSWERS[note.answer.answer].emoji} {NOTE_ANSWERS[note.answer.answer].label}
+          </span>
+          {note.answer.memo && <span className="block break-words">{note.answer.memo}</span>}
+        </p>
       )}
       {hint && <p className="-mt-1 break-keep text-xs leading-5 text-stone-500">{hint}</p>}
       {error && (
@@ -195,7 +190,7 @@ export function NoteEditor({ note, kinds, userId, partnerName, linked, onClose }
         </div>
       )}
       <div className="flex items-center justify-between gap-2">
-        <ConfirmDelete disabled={pending} title="이 노트를 삭제할까요?" desc={note.shown ? `${partnerName}의 화면에서도 사라지고, 되돌릴 수 없어요.` : "지운 노트는 되돌릴 수 없어요."} onConfirm={() => run(() => deleteNote(note.id))} />
+        <ConfirmDelete look="icon" label="노트 삭제" disabled={pending} title="이 노트를 삭제할까요?" desc={note.shown ? `${partnerName}의 화면에서도 사라지고, 되돌릴 수 없어요.` : "지운 노트는 되돌릴 수 없어요."} onConfirm={() => run(() => deleteNote(note.id))} />
         <Button size="sm" disabled={pending || !changed || !content.trim()} onClick={save}>
           {pending ? "저장 중…" : "저장"}
         </Button>

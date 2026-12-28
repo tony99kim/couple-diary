@@ -25,7 +25,7 @@ export function isNoteKind(k: unknown): k is NoteKind {
 /** 분류의 형식: 노트가 어떤 모양으로 보이고 적히는지. 바꿔도 이미 적은 노트의 내용은 그대로예요. */
 export const NOTE_FORMS = {
   text: { label: "그냥 글", desc: "자유롭게 적는 글" },
-  pill: { label: "짧은 단어", desc: "한 줄에 하나씩, 작은 조각으로 모아요" },
+  pill: { label: "짧은 단어", desc: "한 줄에 하나씩 적으면 따로 담겨요" },
   check: { label: "체크 목록", desc: "다 한 건 눌러서 체크해요" },
   label: { label: "제목 붙은 글", desc: "생일, 사이즈처럼 제목을 달아요" },
   date: { label: "날짜 붙은 글", desc: "적은 날짜가 같이 보여요" },
@@ -146,29 +146,6 @@ export function splitNote(form: NoteForm, raw: string): string[] {
     .map((l) => l.replace(/^\s*(?:[-*•·]\s+|\d{1,2}[.)]\s+)/, "").trim())
     .filter((l) => l && !/^[-_=\s]+$/.test(l));
   return [...new Set(lines)];
-}
-
-/** 하루에 하나씩 바뀌는 질문. {name}은 상대 이름이에요. */
-const PROMPTS: { kind: NoteKind; q: string }[] = [
-  { kind: "moment", q: "최근에 {name}에게 고마웠던 일은?" },
-  { kind: "like", q: "{name}, 요즘 뭐 먹을 때 제일 행복해 보여요?" },
-  { kind: "idea", q: "{name}에게 해주면 좋아할 것 같은 일은?" },
-  { kind: "info", q: "{name}에 대해 새로 알게 된 건?" },
-  { kind: "moment", q: "{name}, 언제 제일 귀여웠어요?" },
-  { kind: "dislike", q: "{name}, 힘들어하거나 못 먹는 게 있나요?" },
-  { kind: "promise", q: "{name}에게 이것만은 지키고 싶다면?" },
-  { kind: "like", q: "{name}, 어떤 노래나 영화를 좋아해요?" },
-  { kind: "letter", q: "{name}에게 아직 못 한 말이 있나요?" },
-  { kind: "idea", q: "지나가듯 갖고 싶다고 한 게 있었나요?" },
-];
-
-/** 숨긴 분류의 질문은 빼요. 물어볼 게 없으면 null. */
-export function promptFor(day: string, name: string, visible: NoteKind[]) {
-  const list = PROMPTS.filter((p) => visible.includes(p.kind));
-  if (list.length === 0) return null;
-  const n = Math.floor(Date.parse(day) / 86400000);
-  const p = list[n % list.length];
-  return { kind: p.kind, q: p.q.replace("{name}", name) };
 }
 
 /** 글 속 링크를 따로 떼어 내요 (목록에서 누를 수 있게) */
