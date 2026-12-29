@@ -14,12 +14,12 @@ export async function GET() {
   const reply = (body: unknown) => NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
   if (me.gender !== "f") return reply(null);
   const [settings, row, consent, did] = await Promise.all([
-    supabase.from("cycle_settings").select("user_id").eq("user_id", user.id).maybeSingle(),
+    supabase.from("cycle_settings").select("usual_sleep").eq("user_id", user.id).maybeSingle(),
     supabase.from("cycle_days").select(BODY_COLUMNS).eq("user_id", user.id).eq("day", now.day).maybeSingle(),
     supabase.from("consents").select("version").eq("kind", "cycle").is("withdrawn_at", null).gte("version", BODY_CONSENT_FROM).limit(1),
     // "한 일"은 저녁에만 홈에서 물어봐요
     now.slot === "pm" ? supabase.from("cycle_days").select("day, did").eq("user_id", user.id).gte("day", addDays(now.day, -DID_WINDOW)).neq("did", "{}") : null,
   ]);
   if (!settings.data || row.error || consent.error) return reply(null);
-  return reply({ slot: now.slot, day: (row.data as BodyDay | null) ?? emptyDay(now.day), agreed: consent.data.length > 0, did: didOptions(did?.data ?? [], now.day) });
+  return reply({ slot: now.slot, day: (row.data as BodyDay | null) ?? emptyDay(now.day), agreed: consent.data.length > 0, did: didOptions(did?.data ?? [], now.day), usualSleep: settings.data.usual_sleep });
 }

@@ -5,12 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
 import { BodyConsent } from "@/components/body-consent";
 import { DidFold } from "@/components/body-did";
+import { Sleep } from "@/components/body-sleep";
 import { SlotForm } from "@/components/body-slot";
 import { NoteSheet } from "@/components/note-sheet";
 import { SLOTS, slotFilled, slotOf, slotPatch, type BodyDay, type SlotKey } from "@/lib/body";
 import { useBodyDay } from "@/lib/use-body-day";
 
-type Now = { slot: SlotKey; day: BodyDay; agreed: boolean; did: string[] };
+type Now = { slot: SlotKey; day: BodyDay; agreed: boolean; did: string[]; usualSleep: number };
 
 /**
  * 홈의 한 줄: 지금 때의 컨디션을 홈에서 바로 적어요. 기록하는 사람에게만 나와요.
@@ -66,6 +67,7 @@ function Line({ now, open, onOpen, onChange }: { now: Now; open: boolean; onOpen
         <NoteSheet title={`${s.emoji} ${s.label} 컨디션`} onClose={() => onOpen(false)}>
           {now.agreed ? (
             <>
+              {now.slot === "am" && <Sleep key={day.sleep_min ?? "none"} ask saved={day.sleep_min} usual={now.usualSleep} onSave={(sleep_min) => change({ sleep_min })} />}
               <SlotForm day={day} slot={now.slot} onChange={(p) => change(slotPatch(now.slot, p))} />
               {now.slot === "pm" && (
                   <DidFold day={day} options={now.did} onChange={change} />
@@ -79,7 +81,7 @@ function Line({ now, open, onOpen, onChange }: { now: Now; open: boolean; onOpen
                 누르면 바로 저장돼요. 잘못 눌렀으면 다시 눌러서 고쳐요.
                 <br />
                 <Link href="/cycle" className="inline-flex items-center py-1 font-semibold text-brand-600">
-                  잠과 다른 때는 챙김 달력에서 <ChevronRight className="size-3.5" />
+                  {now.slot === "am" ? "다른 때는" : "잠과 다른 때는"} 챙김 달력에서 <ChevronRight className="size-3.5" />
                 </Link>
               </p>
             </>
