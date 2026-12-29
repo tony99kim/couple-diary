@@ -11,6 +11,13 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 25,
+    date: "2026-12-30",
+    title: "화면이 늘 맨 위에서 열려요",
+    quiet: true,
+    items: [{ q: "중간부터 열리던 화면", a: "아래로 내려 보다가 다른 메뉴로 가면 새 화면이 중간부터 열리던 것을 고쳤어요. 왼쪽 위 버튼으로 돌아갈 때는 보던 자리로 그대로 돌아가요." }],
+  },
+  {
     no: 24,
     date: "2026-12-30",
     title: "위시 화면을 더 알차게",
