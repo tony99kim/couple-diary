@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getDots, getPeople, displayName } from "@/lib/data";
 import { formatTime, monthRange, parseMonth, todayKST } from "@/lib/time";
 import { saveMood } from "@/app/actions";
-import { MOODS, WEATHER_LEGEND, moodVersion, needActive } from "@/lib/mood";
+import { MOODS, WEATHER_LEGEND, cleanNeeds, moodVersion, needActive, parseSleep, sleepState } from "@/lib/mood";
 import { MoodCalendarGrid, type DayLogs } from "@/components/mood-calendar";
 import { MonthNav } from "@/components/month-nav";
 import { GaugePicker, MoodText, NeedPicker } from "@/components/mood-pickers";
@@ -30,6 +30,9 @@ async function MoodForm({ searchParams }: PageProps<"/mood">) {
   // 저장된 마음이 바뀌면 key가 바뀌어서 폼을 새로 그려요.
   // (예전에 열어 둔 화면에 남아 있던 한마디가 새 한마디를 덮어쓰지 않게)
   const version = moodVersion(me);
+  // 아직 남아 있는 것만 골라진 채로 (필요해는 6시간, 잘 시간은 그 시각까지)
+  const sleep = sleepState(me.mood_need, me.mood_updated_at)?.phase === "before" && parseSleep(me.mood_need);
+  const need = cleanNeeds([needActive(me.mood_updated_at) ? me.mood_need?.replace(/sleep\d+/, "") : "", sleep && `sleep${sleep}`].filter(Boolean).join(","));
   return (
     <SafeForm key={version} action={saveMood} className="flex flex-col gap-5">
       <input type="hidden" name="back" value="1" />
@@ -72,7 +75,7 @@ async function MoodForm({ searchParams }: PageProps<"/mood">) {
       <Card>
         <p className="mb-1 text-sm font-semibold text-stone-600">이거 필요해</p>
         <p className="mb-3 text-xs text-stone-400">고르면 {displayName(partner)}에게 가는 알림에 같이 적혀요. 안 골라도 돼요.</p>
-        <NeedPicker initial={needActive(me.mood_updated_at) ? me.mood_need : null} />
+        <NeedPicker initial={need} />
       </Card>
       <Card>
         <p className="mb-1 text-sm font-semibold text-stone-600">오늘의 게이지</p>

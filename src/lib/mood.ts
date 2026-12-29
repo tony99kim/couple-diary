@@ -1,4 +1,4 @@
-import { todayKST } from "@/lib/time";
+import { todayKST } from "./time.ts";
 
 /** 마음 기능에 쓰는 목록과 규칙 (서버·브라우저 둘 다 써요) */
 
@@ -16,11 +16,14 @@ export const NEEDS = [
   { key: "alone", emoji: "🌙", label: "혼자 있고 싶어", badge: "혼자 있고 싶어", push: "잠깐 혼자 있고 싶대요", care: "천천히 쉬어, 기다릴게" },
   { key: "call", emoji: "📞", label: "전화해 줘", badge: "전화해 줘", push: "전화해 달래요", care: "지금 전화할게" },
   { key: "food", emoji: "🍰", label: "맛있는 거", badge: "맛있는 거 먹고 싶어", push: "맛있는 게 먹고 싶대요", care: "맛있는 거 사 줄게" },
+  { key: "listen", emoji: "👂", label: "더 물어봐 줘", badge: "더 물어봐 줘", push: "더 물어봐 달래요", care: "무슨 일이 있었는지 듣고 싶어" },
+  { key: "slow", emoji: "🐢", label: "답은 천천히", badge: "답은 천천히 할게", push: "천천히 답한대요", care: "천천히 답해도 괜찮아" },
 ] as const;
 /** "챙겨줬어" 버튼 말: 혼자 있고 싶다고만 했으면 기다려 주는 말로 */
 export function careWords(needs: readonly { key: string }[]) {
-  const waitOnly = needs.length > 0 && needs.every((n) => n.key === "alone");
-  return waitOnly
+  const only = (...keys: string[]) => needs.length > 0 && needs.every((n) => keys.includes(n.key));
+  if (only("listen")) return { button: "물어볼게", done: "물어볼게요", push: "얘기를 듣고 싶대요" };
+  return only("alone", "slow")
     ? { button: "알겠어, 기다릴게", done: "기다릴게요", push: "기다린대요" }
     : { button: "챙겨줬어", done: "챙겨줬어요", push: "챙겨줬어요" };
 }
@@ -31,6 +34,52 @@ export const parseNeeds = (v: string | null | undefined) => {
   const keys = new Set((v ?? "").split(","));
   return NEEDS.filter((n) => keys.has(n.key));
 };
+
+// ── 몇 시에 잘래: "이거 필요해"와 같은 칸에 "sleep2300"으로 저장해요 ──
+/** 고를 수 있는 시각 (밤 9시부터 새벽 2시까지 30분마다) */
+export const SLEEP_TIMES = ["2100", "2130", "2200", "2230", "2300", "2330", "0000", "0030", "0100", "0130", "0200"] as const;
+/** "2330" → "11시 30분", "0000" → "12시" */
+export const sleepLabel = (t: string) => `${Number(t.slice(0, 2)) % 12 || 12}시${t.slice(2) === "30" ? " 30분" : ""}`;
+export const parseSleep = (v: string | null | undefined) => {
+  const t = (v ?? "").split(",").find((k) => k.startsWith("sleep"))?.slice(5);
+  return SLEEP_TIMES.find((x) => x === t) ?? null;
+};
+/** 필요한 것과 잘 시간을 저장하는 모양 하나로 */
+export const cleanNeeds = (v: string | null | undefined) => {
+  const sleep = parseSleep(v);
+  return [...parseNeeds(v).map((n) => n.key), ...(sleep ? [`sleep${sleep}`] : [])].join(",") || null;
+};
+/** 잘 시간이 지난 뒤 "이제 잘 시간"으로 보여 주는 동안 */
+const SLEEP_SHOW_MS = 3 * 3600000;
+/** 마음을 남긴 뒤 처음 오는 그 시각 기준. 시각 전이면 before, 지난 지 3시간까지는 now, 그 뒤로는 null */
+export function sleepState(need: string | null | undefined, updatedAt: string | null | undefined, now = Date.now()): { time: string; phase: "before" | "now" } | null {
+  const time = parseSleep(need);
+  if (!time || !updatedAt) return null;
+  const from = new Date(updatedAt).getTime();
+  let at = Date.parse(`${todayKST(new Date(from))}T${time.slice(0, 2)}:${time.slice(2)}:00+09:00`);
+  if (at < from) at += 86400000;
+  // 막 지난 시각을 골랐으면 내일 밤이 아니라 "지금 잘래"예요
+  if (at - from > 20 * 3600000) at -= 86400000;
+  if (now < at) return { time, phase: "before" };
+  return now - at < SLEEP_SHOW_MS ? { time, phase: "now" } : null;
+}
+export const sleepBadge = (s: { time: string; phase: "before" | "now" }) => (s.phase === "now" ? "🌙 이제 잘 시간이에요" : `🌙 ${sleepLabel(s.time)}에 잘래`);
+
+// ── 오늘 어때? ──
+/** 물어본 뒤 이만큼 지나면 답하는 칸이 내려가요 */
+export const ASK_SHOW_HOURS = 12;
+/** 답이 없을 때 다시 물어볼 수 있는 시간 */
+export const ASK_AGAIN_HOURS = 3;
+/** 답하는 칸에 먼저 보이는 기분. 나머지는 "더 보기" */
+export const ASK_MOODS = ["😊", "🥱", "🤒"];
+export const moodLabel = (emoji: string | null | undefined) => MOODS.find(([e]) => e === emoji)?.[1] ?? null;
+/** 물어보기 버튼을 보일지: 방금 마음을 남겼거나, 혼자 있고 싶거나, 잘 시간이면 쉬게 둬요 */
+export function canAsk(p: { mood_need: string | null; mood_updated_at: string | null }, now = Date.now()) {
+  if (!p.mood_updated_at) return true;
+  if (now - new Date(p.mood_updated_at).getTime() < 3600000) return false;
+  if (needActive(p.mood_updated_at, now) && parseNeeds(p.mood_need).some((n) => n.key === "alone")) return false;
+  return sleepState(p.mood_need, p.mood_updated_at, now)?.phase !== "now";
+}
 
 /** 상대 마음 카드에 보내는 반응 */
 export const REACTS = [

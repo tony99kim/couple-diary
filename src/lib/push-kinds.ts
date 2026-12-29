@@ -2,11 +2,12 @@
 export const PUSH_KINDS = [
   { key: "reminder", emoji: "🌙", label: "밤 9시 반 기도 알림", desc: "그날 기도를 안 썼을 때" },
   { key: "prayer", emoji: "🙏", label: "기도", desc: "상대가 기도를 보냈을 때" },
-  { key: "mood", emoji: "🌤️", label: "마음", desc: "기분을 바꾸거나 챙겨줬을 때" },
+  { key: "mood", emoji: "🌤️", label: "마음", desc: "기분을 바꾸거나, 챙겨줬거나, 오늘 어떤지 물어봤을 때" },
   { key: "react", emoji: "🤗", label: "안아주기와 콕", desc: "마음 반응이나 콕을 보냈을 때" },
   { key: "diary", emoji: "📔", label: "새 일기", desc: "함께 보는 일기를 올렸을 때" },
   { key: "comment", emoji: "💬", label: "댓글과 하트", desc: "댓글이나 하트가 달렸을 때" },
   { key: "answer", emoji: "💭", label: "오늘의 질문", desc: "상대가 답했을 때" },
+  { key: "talk", emoji: "🤫", label: "이따 말해줄게", desc: "말해줄 얘기가 생기거나 궁금해할 때" },
   { key: "wish", emoji: "📍", label: "위시와 일정", desc: "새로 담거나 ♥를 눌렀을 때" },
   { key: "note", emoji: "📝", label: "노트", desc: "상대가 노트를 보여주거나, 내 노트에 답하거나, 자기에 대해 알려달라고 할 때" },
   { key: "cycle", emoji: "🌷", label: "챙김 달력", desc: "월경 예정일 3일 전과 1일 전 아침에" },

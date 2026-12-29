@@ -88,6 +88,9 @@ export function daysAgoISO(n: number, now = Date.now()): string {
   return new Date(now - n * 86400000).toISOString();
 }
 
+/** n시간 전 시각 (ISO) */
+export const hoursAgoISO = (n: number, now = Date.now()) => new Date(now - n * 3600000).toISOString();
+
 /** 오후 3:05 */
 export function formatTime(iso: string): string {
   return new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
