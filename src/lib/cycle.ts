@@ -1,5 +1,7 @@
 /** 월경 달력의 날짜 계산과 목록 (서버·브라우저 둘 다 써요). 날짜는 모두 YYYY-MM-DD예요. */
 
+import type { SharedDay } from "./body.ts";
+
 export type Period = { id?: string; start_on: string; end_on: string | null };
 export type CycleSettings = {
   usual_cycle: number | null;
@@ -8,6 +10,10 @@ export type CycleSettings = {
   share_dates: boolean;
   share_ovulation: boolean;
   share_symptoms: boolean;
+  /** 아침·점심·저녁 컨디션 */
+  share_body: boolean;
+  /** 평소 자는 시간(분) */
+  usual_sleep: number;
 };
 export type CycleLog = {
   day: string;
@@ -27,6 +33,8 @@ export type SharedCycle = {
   usual_period: number | null;
   periods: Period[];
   logs: Pick<CycleLog, "day" | "pain" | "symptoms">[];
+  /** 컨디션을 보여 줄 때만 있어요 */
+  days: SharedDay[];
 };
 
 export const FLOWS = ["적음", "보통", "많음"] as const; // 1~3
@@ -257,7 +265,7 @@ export type CycleReview = {
 
 /** 돌아보기: from부터 today까지의 기록을 모아요. 예상 날짜는 쓰지 않고, 적은 것만 세요. */
 export function buildReview(
-  input: { periods: Period[]; logs: Pick<CycleLog, "day" | "flow" | "pain" | "symptoms">[]; usual_period: number | null },
+  input: { periods: Period[]; logs: (Pick<CycleLog, "day" | "flow" | "pain" | "symptoms"> & { /** 컨디션을 적은 날 */ body?: boolean })[]; usual_period: number | null },
   from: string,
   today: string,
 ): CycleReview {
@@ -288,14 +296,14 @@ export function buildReview(
     return w;
   };
 
-  const logs = input.logs.filter((l) => l.day >= from && l.day <= today && (l.flow !== null || l.pain !== null || l.symptoms.length > 0));
+  const logs = input.logs.filter((l) => l.day >= from && l.day <= today && (l.body || l.flow !== null || l.pain !== null || l.symptoms.length > 0));
   return {
     cycles: cycles.reverse(),
     cycle: stat(cycles.flatMap((c) => (c.counted ? [c.length!] : []))),
     period: stat(cycles.flatMap((c) => c.periodDays ?? [])),
     lastStart: periods.at(-1)?.start_on ?? null,
     loggedDays: logs.length,
-    symptoms: SYMPTOMS.map((s) => ({ name: symptomName(s), ...count(logs.filter((l) => l.symptoms.includes(s)).map((l) => l.day)) }))
+    symptoms: [...new Set([...SYMPTOMS, ...logs.flatMap((l) => l.symptoms)])].map((s) => ({ name: symptomName(s), ...count(logs.filter((l) => l.symptoms.includes(s)).map((l) => l.day)) }))
       .filter((s) => s.days > 0)
       .sort((a, b) => b.days - a.days),
     badPain: count(logs.filter((l) => (l.pain ?? 0) >= 2).map((l) => l.day)),

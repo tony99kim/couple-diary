@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getMe } from "@/lib/data";
 import { CONSENT_VERSION } from "@/lib/consent";
 import { todayKST } from "@/lib/time";
+import { SLEEP_MAX, cleanPatch, type BodyPatch } from "@/lib/body";
 import { CYCLE_MOODS, MEMO_MAX, MIN_GAP, SYMPTOMS, addDays, daysBetween, isDay, type CycleSettings } from "@/lib/cycle";
 
 // 챙김 달력(월경 기록). 여기서는 상대에게 알림(notifyPartner)을 보내지 않아요. 공개 범위는 DB의 partner_cycle()이 지켜요.
@@ -43,6 +44,7 @@ export async function startCycle(input: { starts: string[]; usualCycle: number |
     share_dates: input.share !== "none",
     share_ovulation: input.share === "all",
     share_symptoms: input.share === "all",
+    share_body: input.share === "all",
     updated_at: new Date().toISOString(),
   });
   return error ? FAILED : done();
@@ -123,14 +125,28 @@ export async function saveCycleLog(day: string, base: string | null, input: LogI
   return data.length ? done() : { ok: false, reason: "stale" };
 }
 
+/** 컨디션: 누른 칸만 저장해요. 새 내용에 동의하지 않았으면 DB가 막아요. */
+export async function saveBody(day: string, input: BodyPatch): Promise<CycleResult> {
+  const { user, supabase } = await getMe();
+  const patch = cleanPatch(input);
+  if (!patch) return FAILED;
+  if (!isPast(day)) return { ok: false, reason: "date" };
+  const { error } = await supabase.from("cycle_days").upsert({ user_id: user.id, day, ...patch }, { onConflict: "user_id,day" });
+  return error ? FAILED : done();
+}
+
 /** 설정 하나를 바꿔요 (공개 범위, 평소 주기). 바꾼 것만 저장해서 다른 설정을 덮어쓰지 않아요. */
 export async function saveCycleSettings(patch: Partial<CycleSettings>): Promise<CycleResult> {
   const { user, supabase } = await getMe();
   const row: Record<string, unknown> = {};
-  for (const k of ["track_ovulation", "share_dates", "share_ovulation", "share_symptoms"] as const) {
+  for (const k of ["track_ovulation", "share_dates", "share_ovulation", "share_symptoms", "share_body"] as const) {
     if (typeof patch[k] === "boolean") row[k] = patch[k];
   }
   if ("usual_cycle" in patch) row.usual_cycle = int(patch.usual_cycle, 15, 60);
+  if ("usual_sleep" in patch) {
+    const n = int(patch.usual_sleep, 0, SLEEP_MAX);
+    if (n !== null) row.usual_sleep = n;
+  }
   if ("usual_period" in patch) {
     const n = int(patch.usual_period, 1, 14);
     if (n) row.usual_period = n;

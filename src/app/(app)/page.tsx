@@ -10,6 +10,7 @@ import { questionFor } from "@/lib/questions";
 import { HeartButton } from "@/components/heart-button";
 import { TodayStamps, type StampKey } from "@/components/today-stamps";
 import { Badge, Card, Loading, SectionTitle, cx } from "@/components/ui";
+import { BodyLine } from "@/components/body-line";
 import { InviteCard } from "@/components/invite-card";
 import { MoodActions } from "@/components/mood-actions";
 import { MoodCard } from "@/components/mood-card";
@@ -59,6 +60,7 @@ async function HomeContent() {
     dots,
     counts,
     { data: talks },
+    { data: recorder },
   ] = await Promise.all([
     // 하트는 오늘 기도를 읽자마자 이어서 물어요 (다른 것들이 끝나기를 기다리지 않게)
     supabase
@@ -91,6 +93,8 @@ async function HomeContent() {
     // 횟수는 많이 눌러도 정확하게 DB가 세어 줘요 (줄을 가져와서 세면 상한에 걸려 줄어 보여요)
     todayPings(supabase),
     supabase.from("talks").select("id, author_id, title, wanted_at").is("heard_at", null).order("created_at", { ascending: false }).limit(TALKS_MAX * 2),
+    // 컨디션 한 줄의 자리를 비워 둘지만 봐요. 홈은 기기에 저장되니 기록은 여기서 읽지 않아요 (body-line.tsx)
+    me.gender === "f" ? supabase.from("cycle_settings").select("user_id").eq("user_id", user.id).maybeSingle() : { data: null },
   ]);
 
   const after_ = (iso: string, since: string | null) => !!since && iso >= since;
@@ -127,9 +131,11 @@ async function HomeContent() {
   const special = specialFor(today, couple);
   const greeting = special?.greeting ?? (hour < 6 ? "늦은 밤이에요" : hour < 12 ? "좋은 아침이에요" : hour < 18 ? "좋은 오후예요" : "오늘 하루 수고했어요");
 
+  const stamp = new Date().getTime();
+
   return (
     <>
-      <SavedHomeDone stamp={new Date().getTime()} />
+      <SavedHomeDone stamp={stamp} />
 
       {/* 오래 안 열었어도 창이 너무 길지 않게 최근 다섯 번까지만 */}
       <UpdatePopup releases={releasesFor(!!dots.mine).filter((r) => !r.quiet).slice(0, 5)} isNew={!me.mood_updated_at} />
@@ -149,6 +155,8 @@ async function HomeContent() {
           </p>
         )}
       </header>
+
+      {recorder && <BodyLine stamp={stamp} partnerName={partnerName} />}
 
       {!partner && <InviteCard />}
 

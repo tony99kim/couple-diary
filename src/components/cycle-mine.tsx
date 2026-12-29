@@ -2,16 +2,19 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { agreeCycle, clearCycle, deletePeriod, savePeriod, saveCycleSettings, type CycleResult } from "@/app/cycle-actions";
 import { CycleCalendar, OvulationNote } from "@/components/cycle-calendar";
 import { ConsentRows } from "@/components/consent-check";
 import { CYCLE_CONSENT } from "@/lib/consent";
 import { CycleLogForm } from "@/components/cycle-log";
 import { periodError } from "@/components/cycle-start";
+import { BodyConsent } from "@/components/body-consent";
+import { BodyDayForm } from "@/components/body-day";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, Card, cx, inputClass } from "@/components/ui";
+import { didOptions, emptyDay, factorsFilled, slotsFilled, type BodyDay, type SlotKey } from "@/lib/body";
 import { addDays, buildCycle, daysBetween, headline, monthDay, type CycleLog, type CycleSettings, type Period } from "@/lib/cycle";
 
 type Saved = Period & { id: string };
@@ -19,10 +22,25 @@ type Sheet = { kind: "period"; period: Saved | null; start: string; end: string 
 const FAIL: CycleResult = { ok: false, reason: "failed" };
 
 /** 기록하는 사람 화면 */
-export function CycleMine({ settings, periods, logs, today, partnerName, agreed }: { settings: CycleSettings; periods: Saved[]; logs: CycleLog[]; today: string; partnerName: string; agreed: boolean }) {
+export function CycleMine({ settings, periods, logs, days, now, today, partnerName, agreed, bodyAgreed }: {
+  settings: CycleSettings;
+  periods: Saved[];
+  logs: CycleLog[];
+  days: BodyDay[];
+  /** 지금 컨디션을 적을 때 (새벽에는 전날 저녁) */
+  now: { day: string; slot: SlotKey };
+  today: string;
+  partnerName: string;
+  agreed: boolean;
+  /** 컨디션이 들어간 새 내용에도 동의했는지 */
+  bodyAgreed: boolean;
+}) {
   const [sheet, setSheet] = useState<Sheet>(null);
   const view = buildCycle({ periods, usual_cycle: settings.usual_cycle, usual_period: settings.usual_period, ovulation: settings.track_ovulation }, today);
   const byDay = new Map(logs.map((l) => [l.day, l]));
+  const bodyByDay = new Map(days.map((d) => [d.day, d]));
+  const bodyOf = (d: string) => bodyByDay.get(d) ?? emptyDay(d);
+  const recorded = new Set([...byDay.keys(), ...days.filter((d) => slotsFilled(d) || factorsFilled(d)).map((d) => d.day)]);
   const h = headline(view, true);
   const last = view.last as (Saved & { end: string }) | null;
   // 종료일을 아직 안 적었고, 시작한 지 오래되지 않았으면 "끝났어요"를 보여요
@@ -35,6 +53,21 @@ export function CycleMine({ settings, periods, logs, today, partnerName, agreed 
   return (
     <>
       {!agreed && <AskConsent />}
+      {agreed && (
+        <Card>
+          <h2 className="text-[15px] font-bold text-stone-800">{now.day === today ? "오늘" : "어제"} 컨디션</h2>
+          {bodyAgreed ? (
+            <>
+              <p className="mb-3 mt-0.5 text-xs leading-5 text-stone-500">누르면 바로 저장돼요. 놓친 때는 비워 둬도 괜찮아요.</p>
+              <BodyDayForm key={`${now.day}:${now.slot}`} saved={bodyOf(now.day)} now={now.slot} options={didOptions(days, now.day)} usualSleep={settings.usual_sleep} partnerName={partnerName} />
+            </>
+          ) : (
+            <div className="mt-1.5">
+              <BodyConsent />
+            </div>
+          )}
+        </Card>
+      )}
       <Card>
         <p className="text-[13px] font-semibold text-stone-500">{h.label}</p>
         <p className="text-[34px] font-extrabold leading-tight tracking-tight text-brand-600">{h.big}</p>
@@ -56,7 +89,7 @@ export function CycleMine({ settings, periods, logs, today, partnerName, agreed 
       <CycleCalendar
         today={today}
         marks={view.marks}
-        dots={new Set(byDay.keys())}
+        dots={recorded}
         dotLabel="기록한 날"
         ovulation={settings.track_ovulation}
         onDay={{ open: (d) => setSheet({ kind: "day", day: d }), canOpen: (d) => d <= today }}
@@ -64,15 +97,25 @@ export function CycleMine({ settings, periods, logs, today, partnerName, agreed 
       {settings.track_ovulation && <OvulationNote />}
 
       <Card>
-        <h2 className="mb-3 text-[15px] font-bold text-stone-800">오늘 기록</h2>
-        <CycleLogForm key={`${today}:${byDay.get(today)?.updated_at ?? ""}`} day={today} log={byDay.get(today) ?? null} partnerName={partnerName} />
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-bold text-stone-800">통증 · 월경량 · 기분 · 메모</span>
+              <span className="block break-keep text-xs leading-5 text-stone-500">{byDay.has(today) ? "오늘 적은 것이 있어요" : "적고 싶은 날에만 오늘 것을 적어요"}</span>
+            </span>
+            <ChevronDown className="size-5 shrink-0 text-stone-400 transition group-open:rotate-180" />
+          </summary>
+          <div className="mt-4">
+            <CycleLogForm key={`${today}:${byDay.get(today)?.updated_at ?? ""}`} day={today} log={byDay.get(today) ?? null} partnerName={partnerName} />
+          </div>
+        </details>
       </Card>
 
       <Link href="/cycle/review">
         <Card className="flex items-center gap-3">
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-bold text-stone-800">돌아보기</span>
-            <span className="block break-keep text-xs leading-5 text-stone-500">내 주기와 자주 겪은 증상을 모아 봐요. 나만 볼 수 있어요</span>
+            <span className="block break-keep text-xs leading-5 text-stone-500">내 주기와 컨디션, 자주 겪은 증상을 모아 봐요. 나만 볼 수 있어요</span>
           </span>
           <ChevronRight className="size-5 shrink-0 text-stone-400" />
         </Card>
@@ -134,6 +177,7 @@ export function CycleMine({ settings, periods, logs, today, partnerName, agreed 
               이날 월경 시작했어요
             </Button>
           )}
+          {bodyAgreed && <BodyDayForm key={day} saved={bodyOf(day)} now={null} options={didOptions(days, day)} usualSleep={settings.usual_sleep} partnerName={partnerName} />}
           <CycleLogForm key={`${day}:${byDay.get(day)?.updated_at ?? ""}`} day={day} log={byDay.get(day) ?? null} partnerName={partnerName} onSaved={() => setSheet(null)} />
         </NoteSheet>
       )}
@@ -242,7 +286,8 @@ function Sharing({ settings, partnerName }: { settings: CycleSettings; partnerNa
       on: now.share_dates && now.track_ovulation && now.share_ovulation,
       off: !now.share_dates || !now.track_ovulation,
     },
-    { field: "share_symptoms", label: "통증과 증상", desc: "기분, 월경량, 메모는 보이지 않아요", on: now.share_symptoms },
+    { field: "share_body", label: "아침·점심·저녁 컨디션", desc: "몸, 속, 심장과 증상이 보여요. 잠, 물 같은 하루 기록은 보이지 않아요", on: now.share_body },
+    { field: "share_symptoms", label: "통증", desc: "전에 하루로 적은 증상도 함께 보여요. 기분, 월경량, 메모는 보이지 않아요", on: now.share_symptoms },
   ];
   return (
     <Card>

@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { getPeople, displayName } from "@/lib/data";
 import { josa } from "@/lib/josa";
 import { todayKST } from "@/lib/time";
+import { BODY_COLUMNS, bodyNow, type BodyDay } from "@/lib/body";
+import { BODY_CONSENT_FROM } from "@/lib/consent";
 import type { CycleLog, CycleSettings, Period, SharedCycle } from "@/lib/cycle";
 import { CycleMine } from "@/components/cycle-mine";
 import { CyclePartner } from "@/components/cycle-partner";
@@ -20,14 +22,15 @@ export default function CyclePage(props: PageProps<"/cycle">) {
 
 async function Content({ searchParams }: PageProps<"/cycle">) {
   const [{ user, me, partner, supabase }, { who }] = await Promise.all([getPeople(), searchParams]);
-  const [settings, periods, logs, shared, consent] = await Promise.all([
-    supabase.from("cycle_settings").select("usual_cycle, usual_period, track_ovulation, share_dates, share_ovulation, share_symptoms").eq("user_id", user.id).maybeSingle(),
+  const [settings, periods, logs, days, shared, consent] = await Promise.all([
+    supabase.from("cycle_settings").select("usual_cycle, usual_period, track_ovulation, share_dates, share_ovulation, share_symptoms, share_body, usual_sleep").eq("user_id", user.id).maybeSingle(),
     supabase.from("cycle_periods").select("id, start_on, end_on").eq("user_id", user.id).order("start_on", { ascending: false }).limit(500),
     supabase.from("cycle_logs").select("day, flow, pain, symptoms, moods, memo, updated_at").eq("user_id", user.id).order("day", { ascending: false }).limit(1000),
+    supabase.from("cycle_days").select(BODY_COLUMNS).eq("user_id", user.id).order("day", { ascending: false }).limit(1000),
     supabase.rpc("partner_cycle"),
-    supabase.from("consents").select("agreed_at").eq("kind", "cycle").is("withdrawn_at", null).limit(1),
+    supabase.from("consents").select("version").eq("kind", "cycle").is("withdrawn_at", null),
   ]);
-  if (settings.error || periods.error || logs.error || shared.error) {
+  if (settings.error || periods.error || logs.error || days.error || shared.error) {
     return (
       <>
         <PageHeader title="챙김 달력" />
@@ -81,7 +84,14 @@ async function Content({ searchParams }: PageProps<"/cycle">) {
       {!showMine && theirs ? (
         <CyclePartner shared={theirs} today={today} name={partnerName} />
       ) : mine ? (
-        <CycleMine settings={mine} periods={periods.data as (Period & { id: string })[]} logs={logs.data as CycleLog[]} today={today} partnerName={partnerName} agreed={!!consent.error || !!consent.data?.length} />
+        <CycleMine settings={mine} periods={periods.data as (Period & { id: string })[]} logs={logs.data as CycleLog[]}
+          days={days.data as unknown as BodyDay[]}
+          now={bodyNow()}
+          today={today}
+          partnerName={partnerName}
+          agreed={!!consent.error || !!consent.data.length}
+          bodyAgreed={!!consent.data?.some((c) => c.version >= BODY_CONSENT_FROM)}
+        />
       ) : (
         <CycleStart today={today} partnerName={partnerName} />
       )}

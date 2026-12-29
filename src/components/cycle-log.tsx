@@ -59,13 +59,16 @@ export function CycleLogForm({ day, log, partnerName, onSaved }: { day: string; 
           </Chip>
         ))}
       </Row>
-      <Row label="증상">
-        {SYMPTOMS.map((s) => (
-          <Chip key={s} on={v.symptoms.includes(s)} onClick={() => setV({ ...v, symptoms: flip(v.symptoms, s) })}>
-            {symptomName(s)}
-          </Chip>
-        ))}
-      </Row>
+      {/* 증상은 이제 아침·점심·저녁에 적어요. 전에 하루로 적은 것이 있는 날에만 보여 줘서 고칠 수 있게 해요. */}
+      {first.symptoms.length > 0 && (
+        <Row label="전에 적은 증상">
+          {SYMPTOMS.map((s) => (
+            <Chip key={s} on={v.symptoms.includes(s)} onClick={() => setV({ ...v, symptoms: flip(v.symptoms, s) })}>
+              {symptomName(s)}
+            </Chip>
+          ))}
+        </Row>
+      )}
       <Row label="월경량">
         {FLOWS.map((f, i) => (
           <Chip key={f} on={v.flow === i + 1} onClick={() => setV({ ...v, flow: v.flow === i + 1 ? null : i + 1 })}>
