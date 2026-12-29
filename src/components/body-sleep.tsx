@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Minus, Plus } from "lucide-react";
 import { saveCycleSettings } from "@/app/cycle-actions";
+import { BodyFold } from "@/components/body-fold";
 import { cx } from "@/components/ui";
 import { SLEEP_MAX, SLEEP_STEP, sleepText } from "@/lib/body";
 
@@ -11,7 +12,7 @@ const HOLD_WAIT = 400;
 const HOLD_EVERY = 70;
 
 /** 잠: 평소 시간이 먼저 보이고, 저장을 눌러야 적은 것이 돼요 */
-export function Sleep({ saved, usual, ask, onSave }: { saved: number | null; usual: number; /** 홈의 아침 창: 물어보는 글을 위에 따로 */ ask?: boolean; onSave: (min: number | null) => void }) {
+export function Sleep({ saved, usual, ask, bare, onSave }: { saved: number | null; usual: number; /** 홈의 아침 창: 물어보는 글을 위에 따로 */ ask?: boolean; /** 접는 칸 안: 묻는 글과 바탕 없이 */ bare?: boolean; onSave: (min: number | null) => void }) {
   const [min, setMin] = useState(saved ?? usual);
   const [usualSaved, setUsualSaved] = useState<"no" | "yes" | "failed">("no");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -45,8 +46,8 @@ export function Sleep({ saved, usual, ask, onSave }: { saved: number | null; usu
   );
   const same = saved === min;
   return (
-    <div role="group" aria-label="어젯밤 잠" className="rounded-2xl bg-brand-50/60 p-3">
-      {ask && <p className="mb-2 px-1 text-sm font-semibold text-stone-700">😴 어젯밤 몇 시간 잤어요?</p>}
+    <div role="group" aria-label="어젯밤 잠" className={cx(!bare && "rounded-2xl bg-brand-50/60 p-3")}>
+      {ask && !bare && <p className="mb-2 px-1 text-sm font-semibold text-stone-700">😴 어젯밤 몇 시간 잤어요?</p>}
       <div className={cx("flex items-center gap-2", ask && "justify-center gap-4")}>
         {!ask && <span className="min-w-0 flex-1 whitespace-nowrap text-sm font-semibold text-stone-700">😴 잠</span>}
         {stepper(-1, "10분 줄이기", <Minus className="size-5" strokeWidth={2.5} />)}
@@ -84,5 +85,25 @@ export function Sleep({ saved, usual, ask, onSave }: { saved: number | null; usu
         )}
       </div>
     </div>
+  );
+}
+
+/** 홈의 점심·저녁 창 아래에 접어 두는 잠. 아침에 못 적은 날에만 나와요. 저장하면 다시 접혀요. */
+export function SleepFold({ saved, usual, onSave }: { saved: number | null; usual: number; onSave: (min: number | null) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <BodyFold title="😴 어젯밤 잠" text={saved === null ? "아직 안 적었어요" : sleepText(saved)} open={open} onToggle={() => setOpen(!open)}>
+      <Sleep
+        key={saved ?? "none"}
+        ask
+        bare
+        saved={saved}
+        usual={usual}
+        onSave={(min) => {
+          onSave(min);
+          setOpen(false);
+        }}
+      />
+    </BodyFold>
   );
 }

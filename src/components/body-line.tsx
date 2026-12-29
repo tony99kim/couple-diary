@@ -5,10 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
 import { BodyConsent } from "@/components/body-consent";
 import { DidFold } from "@/components/body-did";
-import { Sleep } from "@/components/body-sleep";
+import { Sleep, SleepFold } from "@/components/body-sleep";
 import { SlotForm } from "@/components/body-slot";
 import { NoteSheet } from "@/components/note-sheet";
-import { SLOTS, slotFilled, slotOf, slotPatch, type BodyDay, type SlotKey } from "@/lib/body";
+import { cx } from "@/components/ui";
+import { SLOTS, slotFilled, slotOf, slotPatch, type BodyDay, type BodyPatch, type SlotKey } from "@/lib/body";
 import { useBodyDay } from "@/lib/use-body-day";
 
 type Now = { slot: SlotKey; day: BodyDay; agreed: boolean; did: string[]; usualSleep: number };
@@ -64,32 +65,55 @@ function Line({ now, open, onOpen, onChange }: { now: Now; open: boolean; onOpen
         </button>
       )}
       {open && (
-        <NoteSheet title={`${s.emoji} ${s.label} 컨디션`} onClose={() => onOpen(false)}>
-          {now.agreed ? (
-            <>
-              {now.slot === "am" && <Sleep key={day.sleep_min ?? "none"} ask saved={day.sleep_min} usual={now.usualSleep} onSave={(sleep_min) => change({ sleep_min })} />}
-              <SlotForm day={day} slot={now.slot} onChange={(p) => change(slotPatch(now.slot, p))} />
-              {now.slot === "pm" && (
-                  <DidFold day={day} options={now.did} onChange={change} />
-              )}
-              {error && (
-                <p role="alert" className="px-1 text-xs font-semibold text-danger-600">
-                  저장하지 못해서 되돌렸어요. 다시 눌러 주세요.
-                </p>
-              )}
-              <p className="text-center text-xs leading-5 text-stone-500">
-                누르면 바로 저장돼요. 잘못 눌렀으면 다시 눌러서 고쳐요.
-                <br />
-                <Link href="/cycle" className="inline-flex items-center py-1 font-semibold text-brand-600">
-                  {now.slot === "am" ? "다른 때는" : "잠과 다른 때는"} 챙김 달력에서 <ChevronRight className="size-3.5" />
-                </Link>
-              </p>
-            </>
-          ) : (
-            <BodyConsent onAgreed={() => onChange((v) => v && { ...v, agreed: true })} />
-          )}
+        <NoteSheet title={now.slot === "am" || !now.agreed ? `${s.emoji} ${s.label} 컨디션` : "컨디션"} onClose={() => onOpen(false)}>
+          {now.agreed ? <Today now={now} day={day} error={error} onChange={change} /> : <BodyConsent onAgreed={() => onChange((v) => v && { ...v, agreed: true })} />}
         </NoteSheet>
       )}
+    </>
+  );
+}
+
+/** 창 안: 지금 때의 칸이 먼저 보이고, 지나간 때는 위에서 골라요. 아직 안 온 때는 보이지 않아요. */
+function Today({ now, day, error, onChange }: { now: Now; day: BodyDay; error: boolean; onChange: (patch: BodyPatch) => void }) {
+  const [slot, setSlot] = useState(now.slot);
+  // 창을 열었을 때 잠이 비어 있었으면, 적은 뒤에도 닫을 때까지는 보여요
+  const [noSleep] = useState(day.sleep_min === null);
+  const slots = SLOTS.slice(0, SLOTS.findIndex((s) => s.key === now.slot) + 1);
+  const sleep = { saved: day.sleep_min, usual: now.usualSleep, onSave: (sleep_min: number | null) => onChange({ sleep_min }) };
+  return (
+    <>
+      {slots.length > 1 && (
+        <div role="group" aria-label="언제" className="flex gap-0.5 rounded-full bg-brand-50 p-1">
+          {slots.map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              aria-pressed={slot === s.key}
+              onClick={() => setSlot(s.key)}
+              className={cx("flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full py-2 text-sm font-semibold transition", slot === s.key ? "bg-white text-stone-900 shadow-soft" : "text-stone-500")}
+            >
+              {s.emoji} {s.label}
+              {slotFilled(slotOf(day, s.key)) && <Check role="img" aria-label="적었어요" className="size-3.5 text-brand-500" strokeWidth={3} />}
+            </button>
+          ))}
+        </div>
+      )}
+      {now.slot === "am" && <Sleep key={day.sleep_min ?? "none"} ask {...sleep} />}
+      <SlotForm key={slot} day={day} slot={slot} onChange={(p) => onChange(slotPatch(slot, p))} />
+      {now.slot !== "am" && (noSleep || slot === "am") && <SleepFold {...sleep} />}
+      {now.slot === "pm" && <DidFold day={day} options={now.did} onChange={onChange} />}
+      {error && (
+        <p role="alert" className="px-1 text-xs font-semibold text-danger-600">
+          저장하지 못해서 되돌렸어요. 다시 눌러 주세요.
+        </p>
+      )}
+      <p className="text-center text-xs leading-5 text-stone-500">
+        누르면 바로 저장돼요. 잘못 눌렀으면 다시 눌러서 고쳐요.
+        <br />
+        <Link href="/cycle" className="inline-flex items-center py-1 font-semibold text-brand-600">
+          지난 날은 챙김 달력에서 <ChevronRight className="size-3.5" />
+        </Link>
+      </p>
     </>
   );
 }
