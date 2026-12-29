@@ -11,6 +11,13 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 20,
+    date: "2026-12-30",
+    title: "오늘 받은 마음",
+    quiet: true,
+    items: [{ q: "오늘 받은 마음", a: "상대가 오늘 보낸 안아주기, 사랑해, 화이팅, 뽀뽀, 보고 싶어를 홈의 마음 전하기에서 횟수와 함께 봐요." }],
+  },
+  {
     no: 19,
     date: "2026-12-30",
     title: "마음과 일기 쓰기를 더 편하게",

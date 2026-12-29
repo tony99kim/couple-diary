@@ -28,7 +28,6 @@ export function MoodCard({
   label,
   mine,
   cared,
-  received,
   dot,
   outfit,
   ask,
@@ -37,7 +36,6 @@ export function MoodCard({
   label: string;
   mine?: boolean;
   cared?: boolean; // 이 마음의 "필요해"를 상대가 챙겨줬는지
-  received?: string[]; // 이 마음에 받은 반응 이모지
   dot?: Dot | null; // 도트 친구 (있는 사람만)
   outfit?: Outfit; // 특별한 날의 모습
   ask?: { asked: boolean } | null; // 상대에게 "오늘 어때?"를 물어볼 수 있으면. asked: 이미 물어봤고 답을 기다리는 중
@@ -97,11 +95,6 @@ export function MoodCard({
       )}
       {sleep && (
         <span className="self-start whitespace-nowrap rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-600 ring-1 ring-brand-100">{sleepBadge(sleep)}</span>
-      )}
-      {received && received.length > 0 && (
-        <span className="text-[11px] font-semibold text-brand-500">
-          {received.join("")} 받았어요
-        </span>
       )}
       <span className="text-[11px] text-stone-400">
         {person?.mood_updated_at ? pastDay ?? `${timeAgo(person.mood_updated_at)}${stale ? " · 예전 마음" : ""}` : " "}
