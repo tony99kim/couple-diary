@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { ChevronRight } from "lucide-react";
 import { agreeCycle, clearCycle, deletePeriod, savePeriod, saveCycleSettings, type CycleResult } from "@/app/cycle-actions";
@@ -66,6 +67,16 @@ export function CycleMine({ settings, periods, logs, today, partnerName, agreed 
         <h2 className="mb-3 text-[15px] font-bold text-stone-800">오늘 기록</h2>
         <CycleLogForm key={`${today}:${byDay.get(today)?.updated_at ?? ""}`} day={today} log={byDay.get(today) ?? null} partnerName={partnerName} />
       </Card>
+
+      <Link href="/cycle/review">
+        <Card className="flex items-center gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-bold text-stone-800">돌아보기</span>
+            <span className="block break-keep text-xs leading-5 text-stone-500">내 주기와 자주 겪은 증상을 모아 봐요. 나만 볼 수 있어요</span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-stone-400" />
+        </Card>
+      </Link>
 
       <button type="button" onClick={() => setSheet({ kind: "history" })} className="text-left">
         <Card className="flex items-center gap-3">
