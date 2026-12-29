@@ -581,6 +581,16 @@ export async function markWishesDone(ids: string[]) {
   refreshWishAndPlan();
 }
 
+/** 목록에서 고른 것들의 "다녀왔어요"를 한꺼번에 취소해요 (사진·후기·별점은 남겨 둬요) */
+export async function unmarkWishesDone(ids: string[]) {
+  const { supabase } = await getMe();
+  const list = ids.filter((id) => typeof id === "string").slice(0, 200);
+  if (list.length === 0) return;
+  const { error } = await supabase.from("wishes").update({ done: false, done_at: null, visited_on: null }).in("id", list).eq("done", true);
+  if (error) throw new Error("되돌리지 못했어요.");
+  refreshWishAndPlan();
+}
+
 /** 이름·링크·메모 고치기 */
 export async function updateWish(formData: FormData): Promise<{ gone?: boolean }> {
   const { supabase } = await getMe();
