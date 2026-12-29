@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pencil } from "lucide-react";
 import { saveAnswer } from "@/app/actions";
 import { MAX } from "@/lib/limits";
+import { useKept } from "@/lib/kept-text";
 import { cx, inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
@@ -25,6 +26,7 @@ export function AnswerBox({
   // 저장에 실패하면 쓰던 답을 그대로 남겨 둬요
   const [kept, setKept] = useState<string | null>(null);
   const [error, setError] = useState(false);
+  const { restore, onInput, drop } = useKept(`answer:${day}`, content ?? "");
 
   if (content && !editing) {
     return (
@@ -49,6 +51,7 @@ export function AnswerBox({
       action={async (fd) => {
         try {
           await saveAnswer(fd);
+          drop();
           setKept(null);
           setError(false);
           setEditing(false);
@@ -62,6 +65,8 @@ export function AnswerBox({
       {hint}
       <input type="hidden" name="date" value={day} />
       <textarea
+        ref={restore}
+        onInput={onInput}
         name="content"
         required
         maxLength={MAX.answer}
@@ -74,7 +79,16 @@ export function AnswerBox({
       {error && <p role="alert" className="px-1 text-xs font-semibold text-danger-600">저장하지 못했어요. 쓰던 답은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.</p>}
       <div className="flex justify-end gap-2">
         {editing && (
-          <button type="button" onClick={() => setEditing(false)} className="rounded-full px-4 text-sm font-semibold text-stone-400">
+          <button
+            type="button"
+            onClick={() => {
+              drop();
+              setKept(null);
+              setError(false);
+              setEditing(false);
+            }}
+            className="rounded-full px-4 text-sm font-semibold text-stone-400"
+          >
             취소
           </button>
         )}

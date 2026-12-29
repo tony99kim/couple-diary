@@ -295,6 +295,7 @@ export async function saveMood(formData: FormData) {
     unchanged ? Promise.resolve() : supabase.from("mood_logs").insert({ emoji: mood_emoji, text: mood_text, need: mood_need, energy: mood_energy, love: mood_love }),
   ]);
   if (error) throw new Error("마음을 저장하지 못했어요.");
+  after(() => readNotices("mood-ask"));
   // 필요한 게 있으면 그걸 알림 제목으로 (알림 한 번만 가요)
   const name = displayName(me);
   const moodLine = [mood_emoji, mood_text].filter(Boolean).join(" ");
@@ -359,6 +360,7 @@ export async function answerMood(input: { emoji: string; text: string; need: str
     .update({ mood_emoji, mood_text, mood_need, mood_updated_at: new Date().toISOString() })
     .eq("id", user.id);
   if (error) throw new Error("답하지 못했어요.");
+  after(() => readNotices("mood-ask"));
   await supabase.from("mood_logs").insert({ emoji: mood_emoji, text: mood_text, need: mood_need, energy: me.mood_energy, love: me.mood_love });
   const sleep = parseSleep(mood_need);
   const extra = [...parseNeeds(mood_need).map((n) => `${n.emoji} ${n.badge}`), ...(sleep ? [`🌙 ${sleepLabel(sleep)}에 잘래`] : [])];
@@ -401,11 +403,12 @@ export async function wantTalk(id: string): Promise<{ gone?: boolean }> {
 }
 
 /** 들었어 / 말했어 (heard=false면 되돌리기). 둘 다 누를 수 있어요. */
-export async function hearTalk(id: string, heard: boolean) {
+export async function hearTalk(id: string, heard: boolean): Promise<{ gone?: boolean }> {
   const { supabase } = await getMe();
-  const { error } = await supabase.from("talks").update({ heard_at: heard ? new Date().toISOString() : null }).eq("id", id);
+  const { data, error } = await supabase.from("talks").update({ heard_at: heard ? new Date().toISOString() : null }).eq("id", id).select("id");
   if (error) throw new Error("바꾸지 못했어요.");
   revalidatePath("/");
+  return data?.length ? {} : { gone: true };
 }
 
 export async function deleteTalk(id: string) {
@@ -795,14 +798,31 @@ export async function leaveCouple(): Promise<{ ok: boolean }> {
 }
 
 // ── 알림함 ─────────────────────────────────────────
-/** 안 읽은 알림 수. path를 주면 그 화면으로 가는 알림은 읽음으로 바꿔요 (홈 제외). */
+/** 안 읽은 알림 수. path(주소와 ?뒤까지)를 주면 그 화면으로 가는 알림은 읽음으로 바꿔요 (홈 제외). */
 export async function noticeCount(path?: string): Promise<number> {
   const { user, supabase } = await getMe();
-  if (path && path !== "/" && path.startsWith("/")) {
-    await supabase.from("notices").update({ read_at: new Date().toISOString() }).eq("to_id", user.id).eq("url", path).is("read_at", null);
+  if (path?.startsWith("/") && !/^\/(\?|$)/.test(path)) {
+    const seen = [path, path.split("?")[0]];
+    // 위시는 분류를 안 고르고 열면 내 첫 번째 탭이 보여요
+    if (path === "/wish") {
+      const { tabs } = await getWishTabs();
+      seen.push(`/wish?kind=${(tabs.find((t) => !t.hidden) ?? tabs[0]).key}`);
+    }
+    await supabase.from("notices").update({ read_at: new Date().toISOString() }).eq("to_id", user.id).in("url", seen).is("read_at", null);
   }
   const { count, error } = await supabase.from("notices").select("id", { count: "exact", head: true }).eq("to_id", user.id).is("read_at", null);
   return error ? 0 : (count ?? 0);
+}
+
+/** 홈에서 답하거나 열어 본 소식은 종에서도 읽음으로 (홈을 열기만 해서는 읽음이 되지 않아요) */
+async function readNotices(...tags: string[]) {
+  const { user, supabase } = await getMe();
+  await supabase.from("notices").update({ read_at: new Date().toISOString() }).eq("to_id", user.id).in("tag", tags).is("read_at", null);
+}
+
+/** "이따 말해줄게"를 열어 봤을 때 */
+export async function readTalkNotices() {
+  await readNotices("talk", "talk-want");
 }
 
 /** 알림함을 열면 모두 읽음. 30일 지난 알림은 정리해요. */
@@ -894,6 +914,7 @@ export async function toggleReaction(type: "diary" | "prayer", targetId: string,
       "heart",
     );
   }
+  if (type === "prayer" && on) after(() => readNotices("prayer"));
   revalidatePath("/", "layout");
 }
 
@@ -920,6 +941,7 @@ export async function saveAnswer(formData: FormData) {
     if (error) throw new Error("답을 저장하지 못했어요.");
     if (day === today) notifyPartner(partner?.id, `💭 ${josa(displayName(me), "이/가")} 오늘의 질문에 답했어요`, "답하면 서로의 답이 보여요", "/", "answer");
   }
+  if (day === today) after(() => readNotices("answer"));
   revalidatePath("/", "layout");
 }
 

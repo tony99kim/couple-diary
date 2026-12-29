@@ -49,7 +49,12 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
 
   return (
     <section className="flex flex-col gap-3 rounded-[28px] bg-white/90 p-4 shadow-soft ring-1 ring-brand-100/60">
-      <h2 className="px-1 text-[15px] font-bold text-stone-800">{partnerName}에게 마음 전하기</h2>
+      <div className="flex items-center justify-between gap-2 px-1">
+        <h2 className="min-w-0 truncate text-[15px] font-bold text-stone-800">{partnerName}에게 마음 전하기</h2>
+        <span className="shrink-0 text-[11px] font-semibold text-stone-500">
+          오늘 콕 나 {taps.count("poke")} · {partnerName} {theirPokes}
+        </span>
+      </div>
 
       {needs.length > 0 && (
         <div className="flex items-center gap-3 rounded-2xl bg-brand-50 px-4 py-3">
@@ -85,7 +90,7 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
         </div>
       )}
 
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-5 gap-1.5">
         {REACTS.map((r) => {
           const n = taps.count(r.key);
           const on = n > 0;
@@ -120,33 +125,21 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
             </button>
           );
         })}
-      </div>
-      <p className="-mt-1 px-1 text-[11px] font-medium text-stone-500">
-        {REACTS.some((r) => taps.count(r.key) > 0) ? "숫자는 오늘 보낸 횟수예요. 몇 번이든 또 보낼 수 있어요" : "콕처럼 몇 번이든 보낼 수 있어요"}
-      </p>
-
-      <button
-        type="button"
-        onClick={() => {
-          tap("poke");
-          setBump((b) => b + 1);
-        }}
-        className="flex items-center justify-between gap-3 rounded-2xl bg-gradient-to-r from-brand-100 to-brand-50 px-4 py-3 transition active:scale-[0.98]"
-      >
-        <span className="flex items-center gap-2 whitespace-nowrap font-bold text-brand-600">
+        <button
+          type="button"
+          aria-label="보고 싶어 콕"
+          onClick={() => {
+            tap("poke");
+            setBump((b) => b + 1);
+          }}
+          className="flex flex-col items-center gap-1 rounded-2xl bg-gradient-to-b from-brand-100 to-brand-50 py-2.5 transition active:scale-95"
+        >
           <span key={bump} className={cx("text-2xl leading-none", bump > 0 && "animate-[poke_0.4s_ease-out]")}>
             🥺
           </span>
-          보고 싶어 콕
-        </span>
-        <span className="flex flex-col items-end text-[11px] font-semibold leading-4 text-stone-500">
-          <span className="whitespace-nowrap">오늘 내가 {taps.count("poke")}번</span>
-          <span className="whitespace-nowrap">
-            {josa(partnerName, "은/는")} {theirPokes}번
-          </span>
-        </span>
-      </button>
-
+          <span className="whitespace-nowrap text-[11px] font-bold text-brand-600">보고 싶어</span>
+        </button>
+      </div>
       {error && <p className="px-1 text-xs font-semibold text-danger-600">{error}</p>}
     </section>
   );

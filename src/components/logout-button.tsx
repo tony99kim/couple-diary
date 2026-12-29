@@ -22,7 +22,7 @@ async function stopPushOnThisDevice(tellServer: boolean) {
 export async function clearThisDevice(tellServer = true) {
   navigator.serviceWorker?.controller?.postMessage("logout");
   try {
-    const mine = ["diary-backup:", "note-draft:", "plan-draft:", "plan-text:"];
+    const mine = ["kept:", "diary-backup:", "note-draft:", "plan-draft:", "plan-text:"];
     for (const k of Object.keys(localStorage)) if (mine.some((m) => k.startsWith(m)) || k === "push-synced") localStorage.removeItem(k);
   } catch {}
   await stopPushOnThisDevice(tellServer);

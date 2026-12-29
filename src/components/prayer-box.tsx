@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pencil } from "lucide-react";
 import { savePrayer } from "@/app/actions";
 import { MAX } from "@/lib/limits";
+import { useKept } from "@/lib/kept-text";
 import { inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
@@ -13,6 +14,7 @@ export function PrayerBox({ day, content, placeholder }: { day: string; content:
   // 보내기에 실패하면 쓰던 글을 그대로 남겨 둬요
   const [kept, setKept] = useState<string | null>(null);
   const [error, setError] = useState(false);
+  const { restore, onInput, drop } = useKept(`prayer:${day}`, content ?? "");
 
   if (content && !editing) {
     return (
@@ -34,6 +36,7 @@ export function PrayerBox({ day, content, placeholder }: { day: string; content:
       action={async (fd) => {
         try {
           await savePrayer(fd);
+          drop();
           setKept(null);
           setError(false);
           setEditing(false);
@@ -47,7 +50,7 @@ export function PrayerBox({ day, content, placeholder }: { day: string; content:
       {/* 고칠 때만: 어느 날의 기도인지 */}
       {content && <input type="hidden" name="date" value={day} />}
       <div className="flex items-center gap-2">
-        <input name="content" defaultValue={kept ?? content ?? ""} placeholder={placeholder} maxLength={MAX.prayer} className={inputClass} required autoFocus={editing} />
+        <input ref={restore} onInput={onInput} name="content" defaultValue={kept ?? content ?? ""} placeholder={placeholder} maxLength={MAX.prayer} className={inputClass} required autoFocus={editing} />
         <SubmitButton size="md" className="px-4" pendingText="보내는 중">
           {content ? "저장" : "보내기"}
         </SubmitButton>

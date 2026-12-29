@@ -29,6 +29,18 @@ export function formatDay(day: string): string {
   return formatDate(`${day}T12:00:00+09:00`);
 }
 
+/** 지난해 날짜면 연도를 붙여요 (달 이름 없이 날짜만 보이는 곳에 써요). 2027년에 보면 2026년 12월 9일 (수) */
+export function formatDateY(iso: string, now = new Date()): string {
+  return withYear(iso, now) + formatDate(iso);
+}
+export function formatDayY(day: string, now = new Date()): string {
+  return formatDateY(`${day}T12:00:00+09:00`, now);
+}
+const withYear = (iso: string, now: Date) => {
+  const year = todayKST(new Date(iso)).slice(0, 4);
+  return year < todayKST(now).slice(0, 4) ? `${year}년 ` : "";
+};
+
 export function formatDateTime(iso: string): string {
   return new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }).format(
     new Date(iso),
@@ -42,7 +54,7 @@ export function timeAgo(iso: string, now = new Date()): string {
   if (diff < 3600) return `${Math.floor(diff / 60)}분 전`;
   if (diff < 86400) return `${Math.floor(diff / 3600)}시간 전`;
   if (diff < 172800) return "어제";
-  return new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, month: "long", day: "numeric" }).format(new Date(iso));
+  return withYear(iso, now) + new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, month: "long", day: "numeric" }).format(new Date(iso));
 }
 
 /** 최근 n일의 한국 날짜 목록(오래된 순)과 시작 시각 */

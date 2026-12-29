@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronRight, ExternalLink, Heart, MapPin, Search } from "lucide-react";
 import { deleteWishes, likeWish, markWishesDone } from "@/app/actions";
@@ -64,6 +64,7 @@ export function WishList({ groups, kind, meta, partnerName }: { groups: Group[];
   const isLiked = (w: WishItem) => likeOverride[w.id] ?? w.liked;
   const toggleLike = (w: WishItem) => {
     const want = !isLiked(w);
+    setError(null);
     setLikeOverride((o) => ({ ...o, [w.id]: want }));
     startLike(async () => {
       try {
@@ -80,9 +81,16 @@ export function WishList({ groups, kind, meta, partnerName }: { groups: Group[];
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  useBottomBar(selected.size > 0);
+  useBottomBar(selected.size > 0 || !!error);
+  // 고른 게 없을 때의 안내(♥ 실패)는 화면을 가리지 않게 잠시 뒤 사라져요
+  useEffect(() => {
+    if (!error || selected.size > 0) return;
+    const t = setTimeout(() => setError(null), 6000);
+    return () => clearTimeout(t);
+  }, [error, selected.size]);
 
   const toggle = (id: string) => {
+    setError(null);
     setNotice(null);
     setSelected((prev) => {
       const next = new Set(prev);
@@ -102,7 +110,7 @@ export function WishList({ groups, kind, meta, partnerName }: { groups: Group[];
         setSelected(new Set());
         setError(null);
       } catch {
-        setError("지우지 못했어요. 다시 시도해 주세요.");
+        setError("삭제하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
       }
     });
   };
@@ -290,41 +298,47 @@ export function WishList({ groups, kind, meta, partnerName }: { groups: Group[];
         ),
       )}
 
-      {selected.size > 0 && (
-        <div className="fixed inset-x-0 bottom-24 z-30 flex justify-center px-4 pb-[env(safe-area-inset-bottom)]">
-          <div className="flex w-full max-w-md items-center gap-2 rounded-full bg-white/95 p-2 shadow-soft ring-1 ring-brand-100 backdrop-blur">
-            <button
-              type="button"
-              onClick={() => {
-                setSelected(allOn ? new Set() : new Set(allIds));
-              }}
-              className="whitespace-nowrap rounded-full px-2.5 py-2.5 text-sm font-semibold text-stone-500 active:bg-stone-100"
-            >
-              {allOn ? "해제" : "전체"}
-            </button>
-            {undone.length > 0 && (
+      {(selected.size > 0 || error) && (
+        <div className="fixed inset-x-0 bottom-24 z-30 flex flex-col items-center gap-2 px-4 pb-[env(safe-area-inset-bottom)]">
+          {error && (
+            <p role="alert" className="w-full max-w-md rounded-2xl bg-danger-50 px-4 py-3 text-center text-sm font-semibold text-danger-600 shadow-soft ring-1 ring-danger-100">
+              {error}
+            </p>
+          )}
+          {selected.size > 0 && (
+            <div className="flex w-full max-w-md items-center gap-2 rounded-full bg-white/95 p-2 shadow-soft ring-1 ring-brand-100 backdrop-blur">
               <button
                 type="button"
-                disabled={pending}
-                onClick={markDone}
-                className="ml-auto inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-brand-500 px-3.5 py-2.5 text-sm font-bold text-onbrand transition active:scale-[0.97] disabled:opacity-50"
+                onClick={() => {
+                  setSelected(allOn ? new Set() : new Set(allIds));
+                }}
+                className="whitespace-nowrap rounded-full px-2.5 py-2.5 text-sm font-semibold text-stone-500 active:bg-stone-100"
               >
-                <Check className="size-4" strokeWidth={3} /> {doneWord}
-                {undone.length > 1 && ` ${undone.length}`}
+                {allOn ? "해제" : "전체"}
               </button>
-            )}
-            <ConfirmDelete
-              label={selected.size > 1 ? `삭제 ${selected.size}` : "삭제"}
-              title={`고른 ${selected.size}개를 삭제할까요?`}
-              desc={`${meta.shared ? "남긴 후기와 사진도 함께 지워져요. " : ""}${partnerName ? "상대의 목록에서도 사라지고 " : ""}되돌릴 수 없어요.`}
-              disabled={pending}
-              onConfirm={remove}
-              className={cx(undone.length === 0 && "ml-auto", "!py-2.5")}
-            />
-          </div>
+              {undone.length > 0 && (
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={markDone}
+                  className="ml-auto inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-brand-500 px-3.5 py-2.5 text-sm font-bold text-onbrand transition active:scale-[0.97] disabled:opacity-50"
+                >
+                  <Check className="size-4" strokeWidth={3} /> {doneWord}
+                  {undone.length > 1 && ` ${undone.length}`}
+                </button>
+              )}
+              <ConfirmDelete
+                label={selected.size > 1 ? `삭제 ${selected.size}` : "삭제"}
+                title={`고른 ${selected.size}개를 삭제할까요?`}
+                desc={`${meta.shared ? "남긴 후기와 사진도 함께 지워져요. " : ""}${partnerName ? "상대의 목록에서도 사라지고 " : ""}되돌릴 수 없어요.`}
+                disabled={pending}
+                onConfirm={remove}
+                className={cx(undone.length === 0 && "ml-auto", "!py-2.5")}
+              />
+            </div>
+          )}
         </div>
       )}
-      {error && <p className="px-2 text-sm text-danger-600">{error}</p>}
     </>
   );
 }

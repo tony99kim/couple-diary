@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { ChevronRight } from "lucide-react";
-import { addTalk, deleteTalk, hearTalk, wantTalk } from "@/app/actions";
+import { addTalk, deleteTalk, hearTalk, readTalkNotices, wantTalk } from "@/app/actions";
 import { MAX, TALKS_MAX } from "@/lib/limits";
 import { josa } from "@/lib/josa";
 import { ConfirmDelete } from "@/components/confirm-delete";
@@ -36,7 +36,7 @@ export function TalkCard({ talks, me, partnerName }: { talks: Talk[]; me: string
   };
   const heard = (t: Talk) =>
     run(async () => {
-      await hearTalk(t.id, true);
+      if ((await hearTalk(t.id, true)).gone) return setError("그사이 지워진 얘기예요.");
       setUndo(t);
     }, "바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요.");
 
@@ -44,7 +44,10 @@ export function TalkCard({ talks, me, partnerName }: { talks: Talk[]; me: string
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOpen(true);
+          readTalkNotices().catch(() => {});
+        }}
         className="mt-3 flex w-full items-center gap-3 rounded-[24px] bg-white/90 px-4 py-3.5 text-left shadow-soft ring-1 ring-brand-100/60 transition active:scale-[0.98]"
       >
         <span className="text-2xl leading-none">🤫</span>

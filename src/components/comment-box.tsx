@@ -1,29 +1,37 @@
 "use client";
 
-import { useRef, useState, type ComponentProps } from "react";
+import { useCallback, useRef, useState, type ComponentProps } from "react";
 import { Send } from "lucide-react";
 import { addComment, deleteComment, updateComment } from "@/app/actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { SafeForm } from "@/components/safe-form";
 import { SubmitButton } from "@/components/submit-button";
+import { useKept } from "@/lib/kept-text";
 import { cx, inputClass } from "@/components/ui";
 
+const fit = (el: HTMLTextAreaElement) => {
+  el.style.height = "auto";
+  el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+};
+
 /** 글이 길어지면 같이 커지는 입력칸. 엔터는 줄바꿈이에요 (보내기는 버튼으로). */
-function GrowArea({ className, onInput, ...props }: ComponentProps<"textarea">) {
-  const fit = (el: HTMLTextAreaElement) => {
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
-  };
+function GrowArea({ className, writing, ...props }: ComponentProps<"textarea"> & { writing: ReturnType<typeof useKept> }) {
+  const { restore } = writing;
+  const ref = useCallback(
+    (el: HTMLTextAreaElement | null) => {
+      restore(el);
+      if (el) fit(el);
+    },
+    [restore],
+  );
   return (
     <textarea
       rows={1}
       enterKeyHint="enter"
-      ref={(el) => {
-        if (el) fit(el);
-      }}
+      ref={ref}
       onInput={(e) => {
         fit(e.currentTarget);
-        onInput?.(e);
+        writing.onInput(e);
       }}
       onKeyDown={(e) => {
         // PC에서는 Ctrl/⌘ + Enter 로 바로 보낼 수 있어요.
@@ -46,12 +54,14 @@ export function CommentForm({ diaryId }: { diaryId: string }) {
   // 보내기에 실패하면 쓰던 글을 다시 채워 둬요 (폼이 비워져도 이 값으로 돌아와요)
   const [kept, setKept] = useState("");
   const [error, setError] = useState(false);
+  const writing = useKept(`comment:${diaryId}`);
   return (
     <form
       ref={ref}
       action={async (fd) => {
         try {
           await addComment(fd);
+          writing.drop();
           setKept("");
           setError(false);
           const area = ref.current?.querySelector("textarea");
@@ -65,7 +75,7 @@ export function CommentForm({ diaryId }: { diaryId: string }) {
     >
       <div className="flex items-end gap-2">
         <input type="hidden" name="diary_id" value={diaryId} />
-        <GrowArea name="content" required maxLength={2000} defaultValue={kept} placeholder="따뜻한 한마디" />
+        <GrowArea writing={writing} name="content" required maxLength={2000} defaultValue={kept} placeholder="따뜻한 한마디" />
         <SubmitButton aria-label="댓글 등록" className="size-12 !px-0">
           <Send className="size-5" />
         </SubmitButton>
@@ -80,6 +90,7 @@ export function MyCommentActions({ id, diaryId, content }: { id: string; diaryId
   const [editing, setEditing] = useState(false);
   const [kept, setKept] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const writing = useKept(`comment-edit:${id}`, content);
 
   if (editing) {
     return (
@@ -92,6 +103,7 @@ export function MyCommentActions({ id, diaryId, content }: { id: string; diaryId
               setError("이미 지워진 댓글이라 수정할 수 없어요.");
               return;
             }
+            writing.drop();
             setKept(null);
             setError(null);
             setEditing(false);
@@ -104,12 +116,13 @@ export function MyCommentActions({ id, diaryId, content }: { id: string; diaryId
       >
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="diary_id" value={diaryId} />
-        <GrowArea name="content" required maxLength={2000} defaultValue={kept ?? content} autoFocus aria-label="댓글 수정" />
+        <GrowArea writing={writing} name="content" required maxLength={2000} defaultValue={kept ?? content} autoFocus aria-label="댓글 수정" />
         {error && <p role="alert" className="text-xs font-semibold text-danger-600">{error}</p>}
         <div className="flex gap-2">
           <button
             type="button"
             onClick={() => {
+              writing.drop();
               setKept(null);
               setError(null);
               setEditing(false);

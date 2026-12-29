@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getMe, getPeople, displayName } from "@/lib/data";
 import { josa } from "@/lib/josa";
-import { formatDay } from "@/lib/time";
+import { formatDay, formatDayY } from "@/lib/time";
 import { signPhotos } from "@/lib/photos";
 import { PhotoGrid } from "@/components/photo-grid";
 import { WishList } from "@/components/wish-list";
@@ -131,7 +131,7 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
               memo: w.memo,
               done: w.done,
               by: meta.shared && partner ? `${w.author_id === user.id ? "내가" : josa(partnerName, "이/가")} 추가` : null,
-              visited: w.done && w.visited_on ? `${formatDay(w.visited_on)} ${meta.done}` : null,
+              visited: w.done && w.visited_on ? `${formatDayY(w.visited_on)} ${meta.done}` : null,
               mine: w.author_id === user.id,
               area: meta.shared ? w.area : null,
               liked: meta.shared && !!w.liked_at,
