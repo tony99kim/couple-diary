@@ -11,6 +11,16 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 31,
+    date: "2026-12-30",
+    title: "놓친 컨디션도 홈에서",
+    quiet: true,
+    items: [
+      { q: "지나간 때 적기", a: "컨디션을 기록하는 사람은 홈의 컨디션 창 위에서 아침이나 점심을 골라, 놓친 때도 바로 적거나 고칠 수 있어요." },
+      { q: "전날 수면 시간", a: "‘잠’을 ‘수면 시간’으로 바꿨어요. 아침에 못 적었으면 점심이나 저녁에 ‘아침’을 눌러 같이 적으면 돼요." },
+    ],
+  },
+  {
     no: 30,
     date: "2026-12-30",
     title: "아침에 잠 시간도 바로",

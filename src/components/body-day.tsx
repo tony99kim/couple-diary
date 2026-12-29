@@ -26,7 +26,7 @@ export function BodyDayForm({ saved, now, options, usualSleep }: { saved: BodyDa
           </Fold>
         );
       })}
-      <Fold title="📝 하루" filled={factorsFilled(day)} text={factorsFilled(day) ? factorText(day) : "잠, 한 일"} open={open === "day"} onToggle={toggle("day")}>
+      <Fold title="📝 하루" filled={factorsFilled(day)} text={factorsFilled(day) ? factorText(day) : "전날 수면 시간, 한 일"} open={open === "day"} onToggle={toggle("day")}>
         <div className="flex flex-col gap-3.5">
           <Sleep key={day.sleep_min ?? "none"} saved={day.sleep_min} usual={usualSleep} onSave={(sleep_min) => change({ sleep_min })} />
           <DidForm day={day} options={options} past={!now} onChange={change} />

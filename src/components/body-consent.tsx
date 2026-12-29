@@ -13,7 +13,7 @@ export function BodyConsent({ onAgreed, children }: { onAgreed?: () => void; chi
   return (
     <div className="flex flex-col gap-3">
       <p className="break-keep text-sm leading-6 text-stone-600">
-        {children ?? "아침·점심·저녁의 몸, 속, 심장과 잠 같은 것을 한 번씩 눌러 적을 수 있어요. 건강 정보라서 처음 한 번만 여쭤봐요. 상대에게는 켜기 전까지 보이지 않아요."}
+        {children ?? "아침·점심·저녁의 몸, 속, 심장과 수면 시간 같은 것을 한 번씩 눌러 적을 수 있어요. 건강 정보라서 처음 한 번만 여쭤봐요. 상대에게는 켜기 전까지 보이지 않아요."}
       </p>
       <ConsentRows text={CYCLE_CONSENT} />
       {error && (

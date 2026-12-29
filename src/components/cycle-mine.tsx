@@ -286,7 +286,7 @@ function Sharing({ settings, partnerName }: { settings: CycleSettings; partnerNa
       on: now.share_dates && now.track_ovulation && now.share_ovulation,
       off: !now.share_dates || !now.track_ovulation,
     },
-    { field: "share_body", label: "아침·점심·저녁 컨디션", desc: "몸, 속, 심장과 증상이 보여요. 잠, 물 같은 하루 기록은 보이지 않아요", on: now.share_body },
+    { field: "share_body", label: "아침·점심·저녁 컨디션", desc: "몸, 속, 심장과 증상이 보여요. 수면 시간, 물 같은 하루 기록은 보이지 않아요", on: now.share_body },
     { field: "share_symptoms", label: "통증", desc: "전에 하루로 적은 증상도 함께 보여요. 기분, 월경량, 메모는 보이지 않아요", on: now.share_symptoms },
   ];
   return (

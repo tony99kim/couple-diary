@@ -107,7 +107,7 @@ export const slotShort = (s: Slot) => slotText({ ...s, body: s.body === 0 && ((s
 export const sleepText = (min: number) => [Math.floor(min / 60) > 0 && `${Math.floor(min / 60)}시간`, min % 60 > 0 && `${min % 60}분`].filter(Boolean).join(" ") || "0시간";
 
 export const factorText = (d: BodyDay) =>
-  [d.sleep_min !== null && `잠 ${sleepText(d.sleep_min)}`, ...d.did, d.busy !== null && BUSY[d.busy].label, ...FACTORS.map((f) => d[f.key] !== null && `${f.label} ${f.names[d[f.key]!]}`)].filter(Boolean).join(" · ");
+  [d.sleep_min !== null && `수면 ${sleepText(d.sleep_min)}`, ...d.did, d.busy !== null && BUSY[d.busy].label, ...FACTORS.map((f) => d[f.key] !== null && `${f.label} ${f.names[d[f.key]!]}`)].filter(Boolean).join(" · ");
 
 /** 지금 적을 때. 새벽 4시까지는 전날 저녁이에요 (기도와 똑같이). */
 export function bodyNow(now = new Date()): { day: string; slot: SlotKey } {
