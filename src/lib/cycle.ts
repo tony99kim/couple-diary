@@ -226,3 +226,80 @@ export function headline(v: CycleView, mine: boolean): { label: string; big: str
     ? { label: "다음 월경", big: "오늘 예정", sub: about }
     : { label: "월경 예정일에서", big: `${-v.daysLeft!}일 지났어요`, sub: "수면이나 스트레스에 따라서도 며칠씩 달라져요. 오래 이어지면 산부인과에서 확인해 보세요." };
 }
+
+/** 돌아보기에서 고를 수 있는 기간 */
+export const REVIEW_SPANS = [
+  { months: 3, days: 91, label: "3개월" },
+  { months: 6, days: 182, label: "6개월" },
+  { months: 12, days: 365, label: "1년" },
+] as const;
+/** 월경 시작 전 이만큼을 "월경 전 일주일"로 묶어요 */
+const BEFORE_DAYS = 7;
+
+/** 어느 때에 며칠 있었는지 */
+export type When = { days: number; period: number; before: number; other: number };
+export type CycleReview = {
+  /** 최근 것부터. length가 null이면 지금 주기예요. counted가 false면 간격이 너무 길거나 짧아서 평균에서 뺐어요 */
+  cycles: { start: string; periodDays: number | null; length: number | null; counted: boolean }[];
+  cycle: { mean: number; min: number; max: number; count: number } | null;
+  period: { mean: number; min: number; max: number; count: number } | null;
+  /** 가장 최근 월경 시작일 (고른 기간보다 앞이어도) */
+  lastStart: string | null;
+  /** 몸 상태(통증, 증상, 월경량)를 적은 날 */
+  loggedDays: number;
+  symptoms: (When & { name: string })[];
+  /** 심함이나 매우 심함인 날 */
+  badPain: When;
+  /** PAINS, FLOWS와 같은 순서의 날 수 */
+  pains: number[];
+  flows: number[];
+};
+
+/** 돌아보기: from부터 today까지의 기록을 모아요. 예상 날짜는 쓰지 않고, 적은 것만 세요. */
+export function buildReview(
+  input: { periods: Period[]; logs: Pick<CycleLog, "day" | "flow" | "pain" | "symptoms">[]; usual_period: number | null },
+  from: string,
+  today: string,
+): CycleReview {
+  const periods = input.periods.filter((p) => p.start_on <= today).sort((a, b) => (a.start_on < b.start_on ? -1 : 1));
+  const stat = (v: number[]) => (v.length ? { mean: Math.round(mean(v)), min: Math.min(...v), max: Math.max(...v), count: v.length } : null);
+
+  const cycles = periods
+    .map((p, i) => {
+      const length = i + 1 < periods.length ? daysBetween(p.start_on, periods[i + 1].start_on) : null;
+      return {
+        start: p.start_on,
+        periodDays: p.end_on ? daysBetween(p.start_on, p.end_on) + 1 : null,
+        length,
+        counted: length !== null && length >= MIN_GAP && length <= MAX_GAP,
+      };
+    })
+    .filter((c) => c.start >= from);
+
+  // 종료일을 안 적은 월경은 달력과 똑같이 평소 길이로 봐요
+  const { periodLength } = buildCycle({ periods, usual_cycle: null, usual_period: input.usual_period, ovulation: false }, today);
+  const whenOf = (day: string): "period" | "before" | "other" => {
+    if (periods.some((p) => p.start_on <= day && day <= (p.end_on ?? addDays(p.start_on, periodLength - 1)))) return "period";
+    return periods.some((p) => day < p.start_on && daysBetween(day, p.start_on) <= BEFORE_DAYS) ? "before" : "other";
+  };
+  const count = (days: string[]): When => {
+    const w: When = { days: days.length, period: 0, before: 0, other: 0 };
+    for (const d of days) w[whenOf(d)]++;
+    return w;
+  };
+
+  const logs = input.logs.filter((l) => l.day >= from && l.day <= today && (l.flow !== null || l.pain !== null || l.symptoms.length > 0));
+  return {
+    cycles: cycles.reverse(),
+    cycle: stat(cycles.flatMap((c) => (c.counted ? [c.length!] : []))),
+    period: stat(cycles.flatMap((c) => c.periodDays ?? [])),
+    lastStart: periods.at(-1)?.start_on ?? null,
+    loggedDays: logs.length,
+    symptoms: SYMPTOMS.map((s) => ({ name: symptomName(s), ...count(logs.filter((l) => l.symptoms.includes(s)).map((l) => l.day)) }))
+      .filter((s) => s.days > 0)
+      .sort((a, b) => b.days - a.days),
+    badPain: count(logs.filter((l) => (l.pain ?? 0) >= 2).map((l) => l.day)),
+    pains: PAINS.map((_, i) => logs.filter((l) => l.pain === i).length),
+    flows: FLOWS.map((_, i) => logs.filter((l) => l.flow === i + 1).length),
+  };
+}

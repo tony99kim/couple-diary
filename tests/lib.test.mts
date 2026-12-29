@@ -4,6 +4,7 @@ import * as nodeModule from "node:module";
 import { test } from "node:test";
 import { backupHtml, backupPhotos, type Backup } from "../src/lib/backup.ts";
 import { canAsk, cleanNeeds, sleepLabel, sleepState } from "../src/lib/mood.ts";
+import { buildReview } from "../src/lib/cycle.ts";
 import { formatDayY, prayerDay, shiftDay, timeAgo } from "../src/lib/time.ts";
 import { PUSH_KINDS } from "../src/lib/push-kinds.ts";
 import { WISH_FORM_KEYS, cleanTabs, kindsWith, mergeTabs, wishMeta, type WishKindRow } from "../src/lib/wish.ts";
@@ -176,4 +177,48 @@ test("위시 분류의 형식대로 칸과 표시가 달라져요", () => {
   const tabs = mergeTabs(cleanTabs([{ key: "c_check000", hidden: true }]), custom);
   assert.deepEqual(tabs[0], { key: "c_check000", label: "check", emoji: "⭐", hidden: true, form: "check" });
   assert.equal(tabs.find((t) => t.key === "place")?.form, undefined);
+});
+
+test("돌아보기는 적은 것만 세고, 빠진 기록으로 보이는 긴 간격은 평균에서 빼요", () => {
+  const log = (day: string, symptoms: string[], pain: number | null = null) => ({ day, symptoms, pain, flow: null });
+  const r = buildReview(
+    {
+      usual_period: 5,
+      periods: [
+        { start_on: "2025-01-01", end_on: "2025-01-05" }, // 고른 기간보다 앞
+        { start_on: "2025-04-01", end_on: "2025-04-04" },
+        { start_on: "2025-04-29", end_on: null },
+        { start_on: "2025-05-31", end_on: "2025-06-05" },
+        { start_on: "2025-08-20", end_on: "2025-08-24" }, // 81일 만
+      ],
+      logs: [
+        log("2025-01-02", ["머리"], 3), // 기간 밖
+        log("2025-04-01", ["머리", "배"], 2),
+        log("2025-05-03", ["머리"]), // 종료일을 안 적은 월경의 5일째
+        log("2025-05-24", ["머리"], 1), // 7일 전
+        log("2025-05-23", ["머리"], 0), // 8일 전
+        log("2025-05-22", []), // 몸 상태를 안 적은 날 (기분이나 메모만)
+      ],
+    },
+    "2025-03-01",
+    "2025-08-30",
+  );
+  assert.deepEqual(r.cycle, { mean: 30, min: 28, max: 32, count: 2 });
+  assert.deepEqual(r.period, { mean: 5, min: 4, max: 6, count: 3 });
+  assert.deepEqual(r.cycles.map((c) => [c.start, c.length, c.counted]), [
+    ["2025-08-20", null, false],
+    ["2025-05-31", 81, false],
+    ["2025-04-29", 32, true],
+    ["2025-04-01", 28, true],
+  ]);
+  assert.equal(r.lastStart, "2025-08-20");
+  assert.equal(r.loggedDays, 4);
+  assert.deepEqual(r.symptoms, [
+    { name: "두통", days: 4, period: 2, before: 1, other: 1 },
+    { name: "아랫배 통증", days: 1, period: 1, before: 0, other: 0 },
+  ]);
+  assert.equal(r.badPain.days, 1);
+  assert.deepEqual(r.pains, [1, 1, 1, 0]);
+  const none = buildReview({ usual_period: 5, periods: [], logs: [] }, "2025-03-01", "2025-08-30");
+  assert.deepEqual([none.cycle, none.period, none.lastStart, none.loggedDays], [null, null, null, 0]);
 });

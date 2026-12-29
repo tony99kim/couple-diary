@@ -11,6 +11,15 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 26,
+    date: "2026-12-30",
+    title: "챙김 달력 돌아보기",
+    items: [
+      { q: "내 기록 돌아보기", a: "챙김 달력에 기록하는 사람은 ‘돌아보기’에서 평균 주기, 월경 기간, 자주 겪은 증상을 한 화면에 모아 볼 수 있어요. 최근 3개월, 6개월, 1년 중에 골라요." },
+      { q: "병원에서 보여 주기", a: "마지막 월경 시작일과 통증이 심했던 날도 맨 위에 나와요. 기분과 메모는 들어 있지 않고, 상대에게는 이 화면이 보이지 않아요." },
+    ],
+  },
+  {
     no: 25,
     date: "2026-12-30",
     title: "화면이 늘 맨 위에서 열려요",

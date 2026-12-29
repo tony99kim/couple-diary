@@ -9,6 +9,7 @@ import { takeSiblingMove } from "@/lib/sibling-move";
 function parentOf(pathname: string, from: string | null): { href: string; label: string } {
   if (pathname.startsWith("/diary/")) return { href: "/diary", label: "일기 목록" };
   if (pathname.startsWith("/mood/")) return { href: "/mood", label: "지금 내 마음은?" };
+  if (pathname.startsWith("/cycle/")) return { href: "/cycle", label: "챙김 달력" };
   if (pathname.startsWith("/plan/")) return { href: "/plan", label: "일정 목록" };
   if (pathname.startsWith("/wish/")) return { href: "/wish", label: "위시리스트" };
   // 사용설명서는 ☰에서도 바로 열 수 있어서, 설정에서 들어왔을 때만 설정으로 돌아가요
