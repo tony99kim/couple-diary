@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { backupHtml, backupPhotos, type Backup } from "../src/lib/backup.ts";
 import { canAsk, cleanNeeds, sleepLabel, sleepState } from "../src/lib/mood.ts";
-import { prayerDay, shiftDay } from "../src/lib/time.ts";
+import { formatDayY, prayerDay, shiftDay, timeAgo } from "../src/lib/time.ts";
+import { dropKept, readKept, writeKept } from "../src/lib/kept-text.ts";
 
 test("새벽 4시까지 쓴 기도는 전날의 기도예요", () => {
   assert.equal(prayerDay(new Date("2026-12-29T23:59:00+09:00")), "2026-12-29");
@@ -59,4 +60,31 @@ test("혼자 있고 싶거나 방금 답했거나 잘 시간이면 물어보기 
   assert.equal(ask("alone", 7), true);
   assert.equal(ask("sleep2300", 5), false);
   assert.equal(ask("sleep2330", 5), true);
+});
+
+test("지난해 날짜에는 연도를 붙여요", () => {
+  const now = new Date("2027-01-01T00:30:00+09:00");
+  assert.equal(formatDayY("2026-12-31", now), "2026년 12월 31일 (목)");
+  assert.equal(formatDayY("2027-01-01", now), "1월 1일 (금)");
+  assert.equal(formatDayY("2027-01-03", new Date("2026-12-30T12:00:00+09:00")), "1월 3일 (일)");
+  assert.equal(timeAgo("2026-12-20T12:00:00+09:00", now), "2026년 12월 20일");
+});
+
+test("쓰던 글은 이 기기에 2주만 보관해요", () => {
+  const box: Record<string, string> = {};
+  const store = Object.defineProperties(box, {
+    getItem: { value: (k: string) => box[k] ?? null },
+    setItem: { value: (k: string, v: string) => void (box[k] = v) },
+    removeItem: { value: (k: string) => void delete box[k] },
+  });
+  Object.defineProperty(globalThis, "localStorage", { value: store, configurable: true });
+  const day = 86400000;
+  writeKept("comment:1", "쓰던 댓글", 0);
+  assert.equal(readKept("comment:1", 13 * day), "쓰던 댓글");
+  assert.equal(readKept("comment:1", 15 * day), null);
+  box["diary-backup:1"] = "다른 글";
+  writeKept("answer:1", "답", 15 * day);
+  assert.deepEqual(Object.keys(box).sort(), ["diary-backup:1", "kept:answer:1"]);
+  dropKept("answer:1");
+  assert.equal(readKept("answer:1", 15 * day), null);
 });

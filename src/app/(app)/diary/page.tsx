@@ -59,6 +59,17 @@ async function List({ searchParams }: PageProps<"/diary">) {
     supabase.from("diaries").select("id", { count: "exact", head: true }).eq("is_draft", true).eq("author_id", user.id),
   ]);
 
+  // 이 달이 비어 있으면(매달 1일처럼) 그 전에 쓴 가장 가까운 달로 갈 수 있게
+  let beforeMonth: string | null = null;
+  if (filter !== "draft" && !diaries?.length) {
+    let b = supabase.from("diaries").select("created_at").eq("is_draft", false).lt("created_at", startISO);
+    if (filter === "partner") b = b.neq("author_id", user.id);
+    else if (filter !== "all") b = b.eq("author_id", user.id);
+    if (filter === "private") b = b.eq("is_private", true);
+    const { data: last } = await b.order("created_at", { ascending: false }).limit(1);
+    if (last?.[0]) beforeMonth = todayKST(new Date(last[0].created_at)).slice(0, 7);
+  }
+
   const thumbs = await signPhotos(
     supabase,
     (diaries ?? []).map((d) => d.photos?.[0]).filter(Boolean) as string[],
@@ -95,7 +106,16 @@ async function List({ searchParams }: PageProps<"/diary">) {
           emoji={filter === "draft" ? "✏️" : "📔"}
           title={filter === "draft" ? "쓰다 만 일기가 없어요" : isCurMonth ? "이번 달 일기가 아직 없어요" : `${formatMonth(month)}엔 일기가 없어요`}
           desc={isCurMonth || filter === "draft" ? "오늘 하루를 적어 볼까요?" : "다른 달을 넘겨 보세요."}
-          action={isCurMonth || filter === "draft" ? <LinkButton href="/diary/new">일기 쓰기</LinkButton> : undefined}
+          action={
+            <div className="flex flex-col items-center gap-2">
+              {(isCurMonth || filter === "draft") && <LinkButton href="/diary/new">일기 쓰기</LinkButton>}
+              {beforeMonth && (
+                <LinkButton href={listHref(filter, beforeMonth)} variant="ghost">
+                  {formatMonth(beforeMonth)} 일기 보기
+                </LinkButton>
+              )}
+            </div>
+          }
         />
       ) : (
         <ul className="flex flex-col gap-3">

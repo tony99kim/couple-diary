@@ -1,15 +1,20 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { recordVisit, unvisitWish } from "@/app/actions";
 import { PhotoPicker } from "@/components/photo-picker";
 import { mergePhotos } from "@/lib/visit";
 import { useUnsavedUploads } from "@/lib/unsaved-uploads";
 import { MAX } from "@/lib/limits";
+import { dropKept, readKept, writeKept } from "@/lib/kept-text";
 import { Button, Card, cx, inputClass } from "@/components/ui";
 
 type Visit = { done: boolean; visited_on: string | null; review: string | null; photos: string[]; rating: number | null; again: boolean };
+
+/** 이 기기에 보관하는 쓰던 기록 (사진은 빼요). base는 쓰기 시작할 때 저장돼 있던 값이에요. */
+type Writing = Pick<Visit, "review" | "rating" | "again"> & { date: string };
+type KeptVisit = { mine: Writing; base: Writing };
 
 type Props = {
   id: string;
@@ -50,6 +55,38 @@ export function VisitForm({ id, kind, today, initial }: Props) {
     if (!reviewMine) setReview(initial.review ?? "");
     setBase({ ...initial, review: reviewMine ? base.review : initial.review });
   }
+
+  const keptKey = `visit:${id}`;
+  const ready = useRef(false);
+  useEffect(() => {
+    const kept = readKept<KeptVisit>(keptKey);
+    if (!kept) return;
+    const { mine, base: was } = kept;
+    /* eslint-disable react-hooks/set-state-in-effect -- 처음 열 때 한 번만 되살려요 */
+    setVisited(true);
+    if (mine.date !== was.date) setDate(mine.date);
+    if (mine.rating !== was.rating) setRating(mine.rating);
+    if (mine.again !== was.again) setAgain(mine.again);
+    if (mine.review !== was.review && mine.review !== (initial.review ?? "")) {
+      setReview(mine.review ?? "");
+      // 그사이 상대가 후기를 남겼으면 저장할 때 서버가 두 글을 합쳐요
+      setBase((b) => ({ ...b, review: was.review || null }));
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 열 때 한 번만
+  }, [keptKey]);
+  useEffect(() => {
+    // 첫 화면의 빈 칸이 보관해 둔 글을 지우지 않게 한 번 건너뛰어요
+    if (!ready.current) {
+      ready.current = true;
+      return;
+    }
+    const mine: Writing = { review, date, rating, again };
+    const was: Writing = { review: base.review ?? "", date: base.visited_on ?? today, rating: base.rating, again: base.again };
+    if (visited && JSON.stringify(mine) !== JSON.stringify(was)) writeKept(keptKey, { mine, base: was } satisfies KeptVisit);
+    else dropKept(keptKey);
+  }, [keptKey, visited, review, date, rating, again, base, today]);
+
   const theirReview = initial.review && initial.review !== base.review ? initial.review : null;
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -175,6 +212,12 @@ export function VisitForm({ id, kind, today, initial }: Props) {
                 return res;
               } catch (e) {
                 uploads.done(false);
+                // 잘 저장되면 목록으로 넘어가는 신호가 여기로 와요
+                try {
+                  unstable_rethrow(e);
+                } catch {
+                  dropKept(keptKey);
+                }
                 throw e;
               }
             })

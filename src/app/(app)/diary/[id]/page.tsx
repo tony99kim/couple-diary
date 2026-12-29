@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Lock, Users } from "lucide-react";
 import { getPeople, displayName } from "@/lib/data";
-import { formatDate, timeAgo } from "@/lib/time";
+import { formatDateY, timeAgo } from "@/lib/time";
 import { deleteDiary } from "@/app/actions";
 import { CommentForm, MyCommentActions } from "@/components/comment-box";
 import { DiaryEditor } from "@/components/diary-editor";
@@ -58,7 +58,7 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-stone-700">{nameOf(diary.author_id)}</p>
-            <p className="text-xs text-stone-400">{formatDate(diary.created_at)}</p>
+            <p className="text-xs text-stone-400">{formatDateY(diary.created_at)}</p>
           </div>
           {diary.is_private ? (
             <Badge tone="stone">

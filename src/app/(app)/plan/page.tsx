@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { getPeople } from "@/lib/data";
-import { formatDay, todayKST } from "@/lib/time";
+import { formatDayY, todayKST } from "@/lib/time";
 import { cleanItems, dayDate, daysLabel, planRoute } from "@/lib/plan";
 import { milestoneList } from "@/lib/together";
 import { PlanMonth } from "@/components/plan-calendar";
@@ -58,7 +58,7 @@ async function Plans() {
                       <p className="min-w-0 flex-1 text-[16px] font-bold text-stone-900">{p.title}</p>
                       <Badge>{daysLabel(p.days)}</Badge>
                     </div>
-                    <p className="text-xs font-semibold text-stone-500">{p.start_on ? formatDay(p.start_on) : "날짜 미정"}</p>
+                    <p className="text-xs font-semibold text-stone-500">{p.start_on ? formatDayY(p.start_on) : "날짜 미정"}</p>
                     {p.items.length > 0 && <p className="line-clamp-2 text-sm leading-6 text-stone-500">{planRoute(p.items)}</p>}
                   </Card>
                 </Link>

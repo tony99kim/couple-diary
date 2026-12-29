@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell } from "lucide-react";
 import { noticeCount } from "@/app/actions";
@@ -11,6 +11,8 @@ import { leaveOrAsk } from "@/lib/leave-guard";
 /** 우측 상단 알림 종 (자리는 top-actions.tsx): 안 읽은 알림 수를 보여주고, 누르면 알림함으로 가요. */
 export function NoticeBell() {
   const pathname = usePathname();
+  const query = useSearchParams().toString();
+  const path = query ? `${pathname}?${query}` : pathname;
   const router = useRouter();
   const [count, setCount] = useState(0);
 
@@ -24,7 +26,7 @@ export function NoticeBell() {
   }, []);
 
   // 화면을 옮기면 그 화면으로 가는 알림은 읽음으로
-  useEffect(() => refresh(pathname), [pathname, refresh]);
+  useEffect(() => refresh(path), [path, refresh]);
 
   // 실시간 연결은 앱을 여는 동안 하나만 두고, 화면을 옮겨도 끊지 않아요
   useEffect(() => {

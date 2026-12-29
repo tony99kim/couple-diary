@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getPeople, displayName } from "@/lib/data";
 import { josa } from "@/lib/josa";
-import { formatDay, todayKST } from "@/lib/time";
+import { formatDayY, todayKST } from "@/lib/time";
 import { linkLabel } from "@/lib/link-label";
 import { isPrice, wishMeta } from "@/lib/wish";
 import { getWishTabs } from "@/lib/wish-tabs";
@@ -82,7 +82,7 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
           {plans.map((p) => (
             <Link key={p.id} href={`/plan/${p.id}`} className="flex items-center gap-2 rounded-2xl bg-brand-50/70 px-4 py-3 text-sm font-semibold text-stone-700">
               <span className="min-w-0 flex-1 truncate">🗓 {p.title}</span>
-              <span className="shrink-0 text-xs text-stone-500">{p.start_on ? formatDay(p.start_on) : "날짜 미정"}</span>
+              <span className="shrink-0 text-xs text-stone-500">{p.start_on ? formatDayY(p.start_on) : "날짜 미정"}</span>
             </Link>
           ))}
           <Link href={`/plan/new?wish=${w.id}`} className="py-1 text-center text-sm font-semibold text-brand-600">
