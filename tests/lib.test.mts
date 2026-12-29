@@ -3,6 +3,8 @@ import { test } from "node:test";
 import { backupHtml, backupPhotos, type Backup } from "../src/lib/backup.ts";
 import { canAsk, cleanNeeds, sleepLabel, sleepState } from "../src/lib/mood.ts";
 import { formatDayY, prayerDay, shiftDay, timeAgo } from "../src/lib/time.ts";
+import { RELEASES, releasesFor } from "../src/lib/updates.ts";
+import { unseenReleases } from "../src/lib/updates-seen.ts";
 import { dropKept, readKept, writeKept } from "../src/lib/kept-text.ts";
 
 test("새벽 4시까지 쓴 기도는 전날의 기도예요", () => {
@@ -87,4 +89,24 @@ test("쓰던 글은 이 기기에 2주만 보관해요", () => {
   assert.deepEqual(Object.keys(box).sort(), ["diary-backup:1", "kept:answer:1"]);
   dropKept("answer:1");
   assert.equal(readKept("answer:1", 15 * day), null);
+});
+
+test("업데이트 소식은 새것이 위에 있고 번호가 하나씩 이어져요", () => {
+  RELEASES.forEach((r, i) => {
+    assert.equal(r.no, RELEASES.length - i, r.title);
+    if (i) assert.ok(r.date <= RELEASES[i - 1].date, r.title);
+    assert.ok(r.items.length > 0, r.title);
+  });
+});
+
+test("업데이트 팝업은 안 본 소식만, 처음 보는 기기에서는 하나만 보여요", () => {
+  const list = [{ no: 3 }, { no: 2 }, { no: 1 }];
+  assert.deepEqual(unseenReleases(list, null), [{ no: 3 }]);
+  assert.deepEqual(unseenReleases(list, 1), [{ no: 3 }, { no: 2 }]);
+  assert.deepEqual(unseenReleases(list, 3), []);
+});
+
+test("도트 친구가 없는 사람에게는 도트 친구 소식이 안 보여요", () => {
+  assert.ok(releasesFor(false).every((r) => r.items.every((i) => !i.dot)));
+  assert.ok(releasesFor(true).some((r) => r.items.some((i) => i.dot)));
 });

@@ -18,7 +18,9 @@ import { TogetherCard } from "@/components/together-card";
 import { ASK_AGAIN_HOURS, ASK_SHOW_HOURS, canAsk, findReact, needActive } from "@/lib/mood";
 import { MoodAnswer } from "@/components/mood-answer";
 import { TalkCard, type Talk } from "@/components/talk-card";
+import { UpdatePopup } from "@/components/update-popup";
 import { specialFor } from "@/lib/special";
+import { releasesFor } from "@/lib/updates";
 import { todayPings } from "@/lib/pings";
 import { TALKS_MAX } from "@/lib/limits";
 
@@ -125,6 +127,9 @@ async function HomeContent() {
 
   return (
     <>
+      {/* 오래 안 열었어도 창이 너무 길지 않게 최근 세 번까지만 */}
+      <UpdatePopup releases={releasesFor(!!dots.mine).filter((r) => !r.quiet).slice(0, 3)} isNew={!me.mood_updated_at} />
+
       <TodayStamps mine={stampsFor(me)} partner={partner && { name: partnerName, done: stampsFor(partner) }} />
 
       <header>

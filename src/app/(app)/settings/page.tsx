@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { Bell, BookOpen, CalendarHeart, ChevronRight, ClipboardList, Download, Flower2, HeartHandshake, MessageCircleHeart, Palette, UserRound } from "lucide-react";
+import { Bell, BookOpen, CalendarHeart, ChevronRight, ClipboardList, Download, Flower2, Gift, HeartHandshake, MessageCircleHeart, Palette, UserRound } from "lucide-react";
 import { ThemePicker } from "@/components/theme-picker";
 import { getPeople, displayName } from "@/lib/data";
 import { saveNickname } from "@/app/actions";
@@ -82,6 +82,7 @@ async function Content() {
       <Section title="도움말과 의견">
         <Rows>
           <LinkRow href="/guide?from=settings" icon={<BookOpen className="size-4" />} title="앱 사용설명서" desc="화면마다 할 수 있는 것을 모아 뒀어요" />
+          <LinkRow href="/updates" icon={<Gift className="size-4" />} title="업데이트 소식" desc="새로 생기고 바뀐 것을 날짜별로 봐요" />
           <LinkRow href="/feedback" icon={<MessageCircleHeart className="size-4" />} title="의견 보내기" desc="바라는 점, 불편한 점, 후기를 남겨 주세요" />
           {operator === true && (
             <LinkRow href="/operator" icon={<ClipboardList className="size-4" />} title="운영자 화면" desc="받은 의견, 가입 인원, 메일을 관리해요. 나에게만 보여요" />

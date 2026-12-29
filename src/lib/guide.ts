@@ -189,6 +189,7 @@ export const GUIDE: GuideSection[] = [
       { q: "알림 골라 받기", a: "‘받을 알림 고르기’를 누르면 목록이 펼쳐지고, 종류별로 켜고 꺼요. 다시 누르면 접혀요. 꺼도 상대의 소식은 앱의 종에 남아요. 밤 기도 알림과 월경 예정일 알림은 휴대폰으로만 와서 종에 남지 않아요." },
       { q: "알림이 안 올 때", a: "설정에서 알림과 그 종류가 켜져 있는지 보고 ‘테스트 알림’을 눌러요. 휴대폰을 바꾸면 새 휴대폰에서 다시 켜야 해요." },
       { q: "어두운 화면", a: "화면 모드에서 어둡게를 고르거나 휴대폰 설정을 따르게 할 수 있어요." },
+      { q: "업데이트 소식 보기", a: "앱에 새 기능이 생기면 홈을 열 때 창으로 알려 줘요. 한 번 닫으면 그 기기에서는 다시 안 나와요. 지난 소식은 ‘업데이트 소식’에 날짜별로 모여 있어요." },
       { q: "불편한 점 알리기", a: "‘의견 보내기’에 화면 캡처와 함께 남겨 주세요. 앱을 만든 사람에게만 가고 상대에게는 보이지 않아요. 반영되면 알림으로 알려 드려요." },
       { q: "내 정보가 어떻게 쓰이는지", a: "설정 맨 아래 ‘개인정보 처리방침’에 모아 뒀어요." },
     ],
@@ -200,7 +201,7 @@ export function guideFor(pathname: string): GuideSection | null {
   const key =
     pathname === "/" || pathname === "/notices"
       ? "home"
-      : ["/feedback", "/connect", "/account", "/backup", "/operator"].includes(pathname)
+      : ["/updates", "/feedback", "/connect", "/account", "/backup", "/operator"].includes(pathname)
         ? "settings"
         : pathname.split("/")[1];
   return GUIDE.find((s) => s.key === key) ?? null;
