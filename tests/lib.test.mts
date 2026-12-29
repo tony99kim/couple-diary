@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { backupHtml, backupPhotos, type Backup } from "../src/lib/backup.ts";
 import { canAsk, cleanNeeds, sleepLabel, sleepState } from "../src/lib/mood.ts";
 import { formatDayY, prayerDay, shiftDay, timeAgo } from "../src/lib/time.ts";
+import { PUSH_KINDS } from "../src/lib/push-kinds.ts";
 import { RELEASES, releasesFor } from "../src/lib/updates.ts";
 import { unseenReleases } from "../src/lib/updates-seen.ts";
 import { dropKept, readKept, writeKept } from "../src/lib/kept-text.ts";
@@ -109,4 +111,11 @@ test("업데이트 팝업은 안 본 소식만, 처음 보는 기기에서는 �
 test("도트 친구가 없는 사람에게는 도트 친구 소식이 안 보여요", () => {
   assert.ok(releasesFor(false).every((r) => r.items.every((i) => !i.dot)));
   assert.ok(releasesFor(true).some((r) => r.items.some((i) => i.dot)));
+});
+
+test("알림 종류마다 그림이 있고, 맨 위 아이콘은 배경이 투명해요", () => {
+  const icon = (name: string) => new URL(`../public/icons/${name}.png`, import.meta.url);
+  for (const k of [...PUSH_KINDS.map((x) => x.key), "etc"]) assert.ok(existsSync(icon(`push-${k}`)), k);
+  // PNG 머리글의 색 종류 6 = 투명도가 있는 색 (불투명하면 휴대폰에서 네모로 보여요)
+  assert.equal(readFileSync(icon("badge-96"))[25], 6);
 });

@@ -117,11 +117,15 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { body: event.data ? event.data.text() : "" };
   }
+  // icon: 알림 오른쪽 그림. 앱 로고는 휴대폰이 왼쪽에 이미 보여 줘서, 여기에는 알림 종류 그림을 넣어요.
+  //       (비워 두면 안드로이드 크롬이 주소 첫 글자로 된 그림을 대신 넣어요)
+  // badge: 화면 맨 위에 뜨는 작은 그림. 휴대폰이 투명한 곳만 빼고 한 색으로 칠해서, 배경이 투명한 하트여야 해요.
+  const kind = /^[a-z]+$/.test(data.kind || "") ? data.kind : "etc";
   event.waitUntil(
     self.registration.showNotification(data.title || "오늘의 우리", {
       body: data.body || "",
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      icon: `/icons/push-${kind}.png`,
+      badge: "/icons/badge-96.png",
       tag: data.tag || undefined,
       // quiet면 같은 알림을 소리·진동 없이 내용만 바꿔요
       renotify: !!data.tag && !data.quiet,
