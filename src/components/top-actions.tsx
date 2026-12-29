@@ -14,7 +14,7 @@ const more = [
   { href: "/guide", label: "사용설명서", Icon: BookOpen },
 ];
 /** ☰ 안의 화면들. 하단 메뉴에 없어서 ☰에 색을 켜 줘요. */
-const inMore = ["/settings", "/guide", "/feedback", "/connect", "/account", "/backup", "/operator"];
+const inMore = ["/settings", "/guide", "/updates", "/feedback", "/connect", "/account", "/backup", "/operator"];
 
 const round = "relative flex size-10 items-center justify-center rounded-full shadow-soft ring-1 ring-brand-100 backdrop-blur transition active:scale-[0.95]";
 const idle = "bg-white/80 text-stone-500";
