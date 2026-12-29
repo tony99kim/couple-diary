@@ -212,3 +212,14 @@ html[data-bottom-bar] .scroll-top {
     scroll-padding-bottom: 11rem;
   }
 }
+
+/* 앱을 켜고 저장해 둔 홈이 보이는 잠깐 동안, 예전 내용을 누르지 않게 (saved-home.tsx) */
+html[data-saved] main {
+  pointer-events: none;
+}
+.saved-note {
+  display: none;
+}
+html[data-saved] .saved-note {
+  display: flex;
+}

@@ -7,6 +7,7 @@ import { ScrollTop } from "@/components/scroll-top";
 import { PageHelp } from "@/components/page-help";
 import { LimitNotice } from "@/components/limit-notice";
 import { LiveRefresh } from "@/components/live-refresh";
+import { SavedHome } from "@/components/saved-home";
 import { getDots } from "@/lib/data";
 
 /** 도트 친구 사용법은 도트 친구가 있는 사람에게만 */
@@ -37,6 +38,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <OfflineBanner />
       <LimitNotice />
       <LiveRefresh />
+      <SavedHome />
     </>
   );
 }

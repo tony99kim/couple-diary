@@ -13,6 +13,7 @@ import { Badge, Card, Loading, SectionTitle, cx } from "@/components/ui";
 import { InviteCard } from "@/components/invite-card";
 import { MoodActions } from "@/components/mood-actions";
 import { MoodCard } from "@/components/mood-card";
+import { SavedHomeDone } from "@/components/saved-home";
 import { StartCard } from "@/components/start-card";
 import { TogetherCard } from "@/components/together-card";
 import { ASK_AGAIN_HOURS, ASK_SHOW_HOURS, canAsk, needActive } from "@/lib/mood";
@@ -23,6 +24,9 @@ import { specialFor, upcomingSpecialDays } from "@/lib/special";
 import { releasesFor } from "@/lib/updates";
 import { todayPings } from "@/lib/pings";
 import { TALKS_MAX } from "@/lib/limits";
+
+// 하단 메뉴를 오갈 때 30초 안에 본 화면은 기다리지 않고 바로 보여 줘요. 저장하거나 상대가 바꾸면 바로 새로 불러와요 (live-refresh.tsx).
+export const unstable_dynamicStaleTime = 30;
 
 export default function Home() {
   return (
@@ -125,6 +129,8 @@ async function HomeContent() {
 
   return (
     <>
+      <SavedHomeDone stamp={new Date().getTime()} />
+
       {/* 오래 안 열었어도 창이 너무 길지 않게 최근 다섯 번까지만 */}
       <UpdatePopup releases={releasesFor(!!dots.mine).filter((r) => !r.quiet).slice(0, 5)} isNew={!me.mood_updated_at} />
 
