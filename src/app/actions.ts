@@ -541,7 +541,7 @@ export async function toggleWish(formData: FormData) {
   const done = typeof to === "string" ? to === "true" : formData.get("done") !== "true";
   const { error } = await supabase
     .from("wishes")
-    .update({ done, done_at: done ? new Date().toISOString() : null })
+    .update(done ? { done, done_at: new Date().toISOString() } : { done, done_at: null, visited_on: null })
     .eq("id", text(formData, "id"))
     .neq("done", done);
   if (error) throw new Error("저장하지 못했어요.");

@@ -43,29 +43,29 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
     getWishTabs(),
   ]);
   if (!w) notFound();
-  const plans = w.kind === "place" ? from : null;
+  const plans = from;
   const mine = w.author_id === user.id;
   const meta = wishMeta(w.kind, custom);
   const noun = meta?.noun ?? "항목";
   const by = partner ? `${mine ? "내가" : josa(displayName(partner), "이/가")} 추가했어요` : null;
 
-  const place = w.kind === "place";
   // 상대가 넣은 것에는 ♥ 줄이 누가 넣었는지도 알려 줘요
-  const likeRow = !!meta?.shared && !w.done && !mine && !!partner;
+  const likeRow = !!meta?.want && !w.done && !mine && !!partner;
   const reserveRow = w.kind === "gift" && !mine && !!partner && !w.done;
-  const price = isPrice(w.price) ? w.price : null;
-  const canPlan = place && !w.done;
+  const area = meta?.area ? w.area : null;
+  const price = meta?.price && isPrice(w.price) ? w.price : null;
+  const canPlan = !!meta?.trip && !w.done;
   const tiles = (w.url ? 1 : 0) + (canPlan ? 1 : 0);
   const tile = cx(
     "flex min-w-0 items-center justify-center rounded-2xl bg-brand-50 px-3 text-sm font-semibold text-brand-600 transition active:scale-[0.98] active:bg-brand-100",
     tiles > 1 ? "flex-col gap-1.5 py-4" : "gap-2 py-3.5",
   );
 
-  const body = (w.area || price || w.memo || likeRow || tiles > 0 || !!plans?.length || reserveRow) && (
+  const body = (area || price || w.memo || likeRow || tiles > 0 || !!plans?.length || reserveRow) && (
     <>
-      {(w.area || price) && (
+      {(area || price) && (
         <div className="flex flex-wrap gap-1.5">
-          {w.area && <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-500">📍 {w.area}</span>}
+          {area && <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-500">📍 {area}</span>}
           {price && <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-600">💸 {PRICES[price]}</span>}
         </div>
       )}
@@ -76,14 +76,14 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
           id={w.id}
           liked={!!w.liked_at}
           want={meta.want}
-          byText={`${josa(displayName(partner), "이/가")} 넣은 ${w.kind === "food" ? "음식" : place ? "곳" : "것"}이에요`}
+          byText={`${josa(displayName(partner), "이/가")} 넣은 ${meta.form === "food" ? "음식" : meta.trip ? "곳" : "것"}이에요`}
         />
       )}
       {tiles > 0 && (
         <div className={cx("grid gap-2", tiles > 1 && "grid-cols-2")}>
           {w.url && (
             <a href={w.url} target="_blank" rel="noreferrer" className={tile}>
-              {place ? <MapPin className="size-5 shrink-0" /> : <ExternalLink className="size-5 shrink-0" />}
+              {meta?.trip ? <MapPin className="size-5 shrink-0" /> : <ExternalLink className="size-5 shrink-0" />}
               <span className="max-w-full truncate">{tiles > 1 ? linkName(w.url) : linkLabel(w.url)}</span>
             </a>
           )}
@@ -109,14 +109,13 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
     <>
       <WishInfo
         id={w.id}
-        kind={w.kind}
-        label={meta ? `${meta.emoji} ${meta.label}` : ""}
+        meta={meta}
         title={w.title}
         url={w.url}
         memo={w.memo}
         by={likeRow ? null : by}
-        liked={meta?.shared && !w.done && mine && w.liked_at ? `♥ ${josa(displayName(partner), "이/가")} ${meta.want} 싶대요` : null}
-        area={w.area}
+        liked={meta?.want && !w.done && mine && w.liked_at ? `♥ ${josa(displayName(partner), "이/가")} ${meta.want} 싶대요` : null}
+        area={area}
         price={price}
         trip={!!w.trip}
         remove={
@@ -132,34 +131,34 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
         }
       />
 
-      {meta?.shared ? (
+      {meta?.record ? (
         <VisitForm
           key={w.id}
           id={w.id}
-          kind={w.kind}
+          meta={meta}
           today={todayKST()}
           initial={{ done: w.done, visited_on: w.visited_on, review: w.review, photos: w.photos ?? [], rating: w.rating, again: w.again ?? false }}
         >
           {body}
         </VisitForm>
       ) : (
-        (body || w.kind === "gift") && (
+        (body || meta?.done) && (
           <Card className="flex flex-col gap-3">
             {body}
-            {w.kind === "gift" && (
+            {meta?.done && (
               <SafeForm action={toggleWish} errorText="저장하지 못했어요. 잠시 뒤 다시 눌러 주세요." className="flex flex-col gap-2">
                 <input type="hidden" name="id" value={w.id} />
                 <input type="hidden" name="to" value={String(!w.done)} />
                 {w.done ? (
                   <div className="flex items-center justify-between gap-3">
-                    <p className="px-1 text-[15px] font-bold text-stone-800">🎁 받았어요</p>
+                    <p className="px-1 text-[15px] font-bold text-stone-800">{w.kind === "gift" ? "🎁" : "✅"} {meta.done}</p>
                     <SubmitButton size="sm" variant="neutral" pendingText="바꾸는 중…">
-                      받았어요 취소
+                      {meta.done} 취소
                     </SubmitButton>
                   </div>
                 ) : (
                   <SubmitButton size="lg" pendingText="저장 중…">
-                    받았어요
+                    {meta.done}
                   </SubmitButton>
                 )}
               </SafeForm>

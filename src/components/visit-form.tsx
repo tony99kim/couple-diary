@@ -9,6 +9,7 @@ import { useUnsavedUploads } from "@/lib/unsaved-uploads";
 import { MAX } from "@/lib/limits";
 import { grow } from "@/lib/grow";
 import { useBottomBar } from "@/lib/bottom-bar";
+import type { WishKindMeta } from "@/lib/wish";
 import { dropKept, readKept, writeKept } from "@/lib/kept-text";
 import { Button, Card, cx, inputClass } from "@/components/ui";
 
@@ -20,7 +21,7 @@ type KeptVisit = { mine: Writing; base: Writing };
 
 type Props = {
   id: string;
-  kind: string;
+  meta: WishKindMeta;
   today: string;
   initial: Visit;
   /** 위쪽 칸에 같이 넣을 것 (메모, 링크, 일정 버튼) */
@@ -28,13 +29,12 @@ type Props = {
 };
 
 /** 자세히 보기의 큰 칸. "다녀왔어요"를 누르면 아래에 날짜·사진·후기 칸이 열리고, 저장한 뒤에는 거기서 취소해요. */
-export function VisitForm({ id, kind, today, initial, children }: Props) {
-  const words =
-    kind === "food"
-      ? { yes: "먹었어요", when: "언제 먹었어요?", again: "또 먹고 싶어요" }
-      : kind !== "place"
-        ? { yes: "했어요", when: "언제 했어요?", again: "또 하고 싶어요" }
-        : { yes: "다녀왔어요", when: "언제 갔어요?", again: "또 가고 싶어요" };
+export function VisitForm({ id, meta, today, initial, children }: Props) {
+  const words = {
+    yes: meta.done,
+    when: meta.trip ? "언제 갔어요?" : `언제 ${meta.done}?`,
+    again: `또 ${meta.want} 싶어요`,
+  };
   const [visited, setVisited] = useState(initial.done);
   const [date, setDate] = useState(initial.visited_on ?? today);
   const [review, setReview] = useState(initial.review ?? "");
@@ -199,7 +199,7 @@ export function VisitForm({ id, kind, today, initial, children }: Props) {
               value={review}
               onChange={(e) => setReview(e.target.value)}
               maxLength={MAX.review}
-              placeholder={kind === "place" || kind === "food" ? "한 줄 후기: 분위기, 맛, 다음에 또 올지…" : "한 줄 후기: 어땠는지, 또 하고 싶은지…"}
+              placeholder={meta.area ? "한 줄 후기: 분위기, 맛, 다음에 또 올지…" : "한 줄 후기: 어땠는지, 또 하고 싶은지…"}
               className={`${inputClass} field-sizing-content min-h-24 scroll-mb-44 resize-none`}
             />
             {theirReview && (

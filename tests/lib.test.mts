@@ -6,6 +6,7 @@ import { backupHtml, backupPhotos, type Backup } from "../src/lib/backup.ts";
 import { canAsk, cleanNeeds, sleepLabel, sleepState } from "../src/lib/mood.ts";
 import { formatDayY, prayerDay, shiftDay, timeAgo } from "../src/lib/time.ts";
 import { PUSH_KINDS } from "../src/lib/push-kinds.ts";
+import { WISH_FORM_KEYS, cleanTabs, kindsWith, mergeTabs, wishMeta, type WishKindRow } from "../src/lib/wish.ts";
 import { RELEASES, releasesFor } from "../src/lib/updates.ts";
 import { unseenReleases } from "../src/lib/updates-seen.ts";
 import { dropKept, readKept, writeKept } from "../src/lib/kept-text.ts";
@@ -162,4 +163,17 @@ test("2월 29일생은 평년에 2월 28일이 생일이에요", () => {
   assert.equal(on("2027-01-10"), "2027-02-28");
   assert.equal(on("2027-03-01"), "2028-02-29");
   assert.ok(isBirthday("02-29", "2027-02-28") && !isBirthday("02-29", "2028-02-28"));
+});
+
+test("위시 분류의 형식대로 칸과 표시가 달라져요", () => {
+  const custom = WISH_FORM_KEYS.map((form): WishKindRow => ({ key: `c_${form.padEnd(8, "0")}`, label: form, emoji: "⭐", form }));
+  assert.deepEqual(kindsWith(custom, (m) => m.record), ["place", "food", "c_todo0000", "c_place000", "c_food0000", "c_watch000", "c_buy00000"]);
+  assert.deepEqual(kindsWith(custom, (m) => m.area), ["place", "food", "c_place000", "c_food0000"]);
+  assert.deepEqual(kindsWith(custom, (m) => m.price), ["gift", "c_buy00000"]);
+  // ♥는 전처럼 선물과 좋아하는 것에는 없어요
+  assert.deepEqual(kindsWith([], (m) => !!m.want), ["place", "food"]);
+  assert.equal(wishMeta("c_none00000", custom), null);
+  const tabs = mergeTabs(cleanTabs([{ key: "c_check000", hidden: true }]), custom);
+  assert.deepEqual(tabs[0], { key: "c_check000", label: "check", emoji: "⭐", hidden: true, form: "check" });
+  assert.equal(tabs.find((t) => t.key === "place")?.form, undefined);
 });

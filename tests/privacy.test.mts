@@ -117,3 +117,13 @@ test("새 표를 만들 때 접근 규칙(RLS)을 빠뜨리지 않아요", async
   const { rows } = await db.query("select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and not relrowsecurity");
   assert.deepEqual(rows, []);
 });
+
+test("위시 분류의 형식은 우리 둘만 바꾸고, 정해진 형식만 돼요", async () => {
+  const add = "insert into wish_kinds (key, label, emoji) values ('c_abcdefgh', '영화', '🎬')";
+  const set = (form: string) => `update wish_kinds set form = '${form}' where key = 'c_abcdefgh' returning form`;
+  assert.deepEqual(await as(ME, add, "select form from wish_kinds"), [{ form: "todo" }]);
+  assert.deepEqual(await as(ME, add, set("watch")), [{ form: "watch" }]);
+  await assert.rejects(as(ME, add, set("gift")));
+  assert.deepEqual(await as(ME, add, `select set_config('test.uid', '${PARTNER}', true)`, set("buy")), [{ form: "buy" }]);
+  assert.deepEqual(await as(ME, add, `select set_config('test.uid', '${OTHER}', true)`, set("buy")), []);
+});
