@@ -1,5 +1,5 @@
 import { josa } from "@/lib/josa";
-import { upcomingMilestones } from "@/lib/together";
+import { upcomingMilestones, type Milestone } from "@/lib/together";
 
 /**
  * 생일, 기념일, 명절처럼 특별한 날. 홈 인사와 도트 캐릭터가 같이 써요. 날짜는 모두 한국 날짜(YYYY-MM-DD).
@@ -22,6 +22,8 @@ export type Special = { emoji: string; greeting: string; line: string; mine: Out
 type Day = {
   /** 그해의 날짜 "MM-DD". 모르는 해면 undefined */
   on: (year: number) => string | undefined;
+  /** 기념일 목록에 적을 이름. 전날(이브, 12월 31일)은 바로 다음 날이 목록에 있어서 넣지 않아요 */
+  name?: string;
   emoji: string;
   /** 홈 맨 위 인사 */
   greeting: string;
@@ -68,17 +70,17 @@ const thanksgivingOn = (y: number) => md(Date.UTC(y, 10, 1 + ((7 - new Date(Date
 const together = (name: string) => (nth: string) => `함께 보내는 ${nth} ${josa(name, "이에요/예요")}`;
 
 const DAYS: Day[] = [
-  { on: every("01-01"), emoji: "🌅", greeting: "새해 복 많이 받아요", outfit: { scene: "newyear" }, line: (n) => `함께 맞는 ${n} 새해예요`, plain: "올해도 좋은 일만 가득해요" },
-  { on: seollalOn, emoji: "🪁", greeting: "즐거운 설날이에요", outfit: { scene: "seollal", wear: "hanbok", bow: true }, line: together("설날"), plain: "떡국 먹고 복 많이 받아요" },
-  { on: every("02-14"), emoji: "💝", greeting: "달콤한 발렌타인데이예요", outfit: { scene: "valentine", hold: "choco" }, line: together("발렌타인데이"), plain: "초콜릿처럼 달콤한 하루 보내요" },
-  { on: every("03-14"), emoji: "🍭", greeting: "달콤한 화이트데이예요", outfit: { scene: "white", hold: "candy" }, line: together("화이트데이"), plain: "사탕처럼 달콤한 하루 보내요" },
-  { on: easterOn, emoji: "🐣", greeting: "기쁜 부활절이에요", outfit: { scene: "easter", hold: "egg" }, line: (n) => `함께 맞는 ${n} 부활절이에요`, plain: "기쁨이 가득한 하루 보내요" },
-  { on: chuseokOn, emoji: "🌕", greeting: "풍성한 한가위예요", outfit: { scene: "chuseok", wear: "hanbok" }, line: together("추석"), plain: "보름달 보며 소원 빌어요" },
-  { on: every("10-31"), emoji: "🎃", greeting: "해피 할로윈", outfit: { scene: "halloween", wear: "halloween" }, line: together("할로윈"), plain: "사탕 안 주면 장난칠 거예요" },
-  { on: every("11-11"), emoji: "🍫", greeting: "오늘은 빼빼로데이예요", outfit: { hold: "pepero" }, line: together("빼빼로데이"), plain: "빼빼로 하나 나눠 먹어요" },
-  { on: thanksgivingOn, emoji: "🌾", greeting: "감사한 추수감사절이에요", outfit: { scene: "harvest", hold: "basket" }, line: together("추수감사절"), plain: "고마운 일을 하나씩 떠올려 봐요" },
+  { on: every("01-01"), name: "새해", emoji: "🌅", greeting: "새해 복 많이 받아요", outfit: { scene: "newyear" }, line: (n) => `함께 맞는 ${n} 새해예요`, plain: "올해도 좋은 일만 가득해요" },
+  { on: seollalOn, name: "설날", emoji: "🪁", greeting: "즐거운 설날이에요", outfit: { scene: "seollal", wear: "hanbok", bow: true }, line: together("설날"), plain: "떡국 먹고 복 많이 받아요" },
+  { on: every("02-14"), name: "발렌타인데이", emoji: "💝", greeting: "달콤한 발렌타인데이예요", outfit: { scene: "valentine", hold: "choco" }, line: together("발렌타인데이"), plain: "초콜릿처럼 달콤한 하루 보내요" },
+  { on: every("03-14"), name: "화이트데이", emoji: "🍭", greeting: "달콤한 화이트데이예요", outfit: { scene: "white", hold: "candy" }, line: together("화이트데이"), plain: "사탕처럼 달콤한 하루 보내요" },
+  { on: easterOn, name: "부활절", emoji: "🐣", greeting: "기쁜 부활절이에요", outfit: { scene: "easter", hold: "egg" }, line: (n) => `함께 맞는 ${n} 부활절이에요`, plain: "기쁨이 가득한 하루 보내요" },
+  { on: chuseokOn, name: "추석", emoji: "🌕", greeting: "풍성한 한가위예요", outfit: { scene: "chuseok", wear: "hanbok" }, line: together("추석"), plain: "보름달 보며 소원 빌어요" },
+  { on: every("10-31"), name: "할로윈", emoji: "🎃", greeting: "해피 할로윈", outfit: { scene: "halloween", wear: "halloween" }, line: together("할로윈"), plain: "사탕 안 주면 장난칠 거예요" },
+  { on: every("11-11"), name: "빼빼로데이", emoji: "🍫", greeting: "오늘은 빼빼로데이예요", outfit: { hold: "pepero" }, line: together("빼빼로데이"), plain: "빼빼로 하나 나눠 먹어요" },
+  { on: thanksgivingOn, name: "추수감사절", emoji: "🌾", greeting: "감사한 추수감사절이에요", outfit: { scene: "harvest", hold: "basket" }, line: together("추수감사절"), plain: "고마운 일을 하나씩 떠올려 봐요" },
   { on: every("12-24"), emoji: "🎄", greeting: "크리스마스이브예요", outfit: { scene: "christmas", wear: "xmas" }, eve: true, line: (n) => `내일은 함께 보내는 ${n} 크리스마스예요`, plain: "내일은 크리스마스예요" },
-  { on: every("12-25"), emoji: "🎄", greeting: "메리 크리스마스", outfit: { scene: "christmas", wear: "xmas" }, line: together("크리스마스"), plain: "따뜻한 크리스마스 보내요" },
+  { on: every("12-25"), name: "크리스마스", emoji: "🎄", greeting: "메리 크리스마스", outfit: { scene: "christmas", wear: "xmas" }, line: together("크리스마스"), plain: "따뜻한 크리스마스 보내요" },
   { on: every("12-31"), emoji: "🎆", greeting: "올해도 고마웠어요", outfit: { scene: "yearend" }, eve: true, line: (n) => `내일은 함께 맞는 ${n} 새해예요`, plain: "내일은 새해예요" },
 ];
 
@@ -112,12 +114,16 @@ export function validBirthday(v: unknown, today: string): v is string {
 const ageOn = (birthday: string | null | undefined, today: string) =>
   birthday && birthday.length > 5 ? Number(today.slice(0, 4)) - Number(birthday.slice(0, 4)) : null;
 
-/** 생일("MM-DD"나 "YYYY-MM-DD")인지. 2월 29일생은 평년에 2월 28일에 축하해요. */
+/** 그해에 생일을 축하하는 날 "MM-DD". 2월 29일생은 평년에 2월 28일에 축하해요. */
+function birthdayIn(birthday: string, year: number) {
+  const day = birthday.slice(-5);
+  const leap = new Date(Date.UTC(year, 1, 29)).getUTCMonth() === 1;
+  return day === "02-29" && !leap ? "02-28" : day;
+}
+
+/** 생일("MM-DD"나 "YYYY-MM-DD")인지 */
 export function isBirthday(birthday: string | null | undefined, today: string) {
-  if (!birthday) return false;
-  const md = birthday.slice(-5);
-  const leap = new Date(Date.UTC(Number(today.slice(0, 4)), 1, 29)).getUTCMonth() === 1;
-  return (md === "02-29" && !leap ? "02-28" : md) === today.slice(5);
+  return !!birthday && birthdayIn(birthday, Number(today.slice(0, 4))) === today.slice(5);
 }
 
 type Couple = {
@@ -154,4 +160,25 @@ export function specialFor(today: string, { partnerName, since, myBirthday, part
   if (!d) return null;
   const nth = partnerName ? nthOf(d, today, since) : null;
   return { emoji: d.emoji, greeting: d.greeting, line: nth ? d.line(nth) : d.plain, mine: d.outfit, partner: d.outfit };
+}
+
+export type SpecialDay = Milestone & { emoji: string; birthday?: boolean };
+
+/** 다가오는 생일과 특별한 날. 저마다 가장 가까운 한 번씩(오늘 포함), 날짜순이고 같은 날이면 생일이 먼저예요. */
+export function upcomingSpecialDays(today: string, { partnerName, myBirthday, partnerBirthday }: Omit<Couple, "since">): SpecialDay[] {
+  const year = Number(today.slice(0, 4));
+  const out: SpecialDay[] = [];
+  const add = (label: string, emoji: string, on: Day["on"], birthday?: boolean) => {
+    for (const y of [year, year + 1]) {
+      const day = on(y);
+      if (!day || `${y}-${day}` < today) continue;
+      const date = `${y}-${day}`;
+      out.push({ label, emoji, date, dLeft: Math.round((Date.parse(date) - Date.parse(today)) / DAY), birthday });
+      return;
+    }
+  };
+  if (myBirthday) add("내 생일", "🎂", (y) => birthdayIn(myBirthday, y), true);
+  if (partnerName && partnerBirthday) add(`${partnerName} 생일`, "🎂", (y) => birthdayIn(partnerBirthday, y), true);
+  for (const d of DAYS) if (d.name) add(d.name, d.emoji, d.on);
+  return out.sort((a, b) => a.dLeft - b.dLeft);
 }

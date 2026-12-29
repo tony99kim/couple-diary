@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import * as nodeModule from "node:module";
 import { test } from "node:test";
 import { backupHtml, backupPhotos, type Backup } from "../src/lib/backup.ts";
 import { canAsk, cleanNeeds, sleepLabel, sleepState } from "../src/lib/mood.ts";
@@ -118,4 +119,42 @@ test("알림 종류마다 그림이 있고, 맨 위 아이콘은 투명한 곳�
   for (const k of [...PUSH_KINDS.map((x) => x.key), "etc"]) assert.ok(existsSync(icon(`push-${k}`)), k);
   // PNG 머리글의 색 종류 6 = 투명도가 있는 색 (불투명하면 휴대폰에서 네모로 보여요)
   assert.equal(readFileSync(icon("badge-96"))[25], 6);
+});
+
+// special.ts는 "@/lib/..."를 불러와서, 검사할 때만 그 주소를 풀어 줘요
+type Resolve = (name: string, context: unknown, next: (name: string, context: unknown) => unknown) => unknown;
+const { registerHooks } = nodeModule as unknown as { registerHooks: (hooks: { resolve: Resolve }) => void };
+registerHooks({
+  resolve: (name, context, next) => next(name.startsWith("@/") ? new URL(`../src/${name.slice(2)}.ts`, import.meta.url).href : name, context),
+});
+const { isBirthday, upcomingSpecialDays } = await import("../src/lib/special.ts");
+
+test("다가오는 생일과 특별한 날은 가장 가까운 한 번씩 날짜순으로 나와요", () => {
+  const days = upcomingSpecialDays("2026-12-29", { partnerName: "상대", myBirthday: "1990-12-28", partnerBirthday: "02-14" });
+  assert.deepEqual(
+    days.map((d) => `${d.label} ${d.date} ${d.dLeft}`),
+    [
+      "새해 2027-01-01 3",
+      "설날 2027-02-07 40",
+      "상대 생일 2027-02-14 47",
+      "발렌타인데이 2027-02-14 47",
+      "화이트데이 2027-03-14 75",
+      "부활절 2027-03-28 89",
+      "추석 2027-09-15 260",
+      "할로윈 2027-10-31 306",
+      "빼빼로데이 2027-11-11 317",
+      "추수감사절 2027-11-21 327",
+      "크리스마스 2027-12-25 361",
+      "내 생일 2027-12-28 364",
+    ],
+  );
+  const eve = upcomingSpecialDays("2026-12-25", { partnerName: null, partnerBirthday: "12-25" });
+  assert.deepEqual([eve[0].label, eve[0].dLeft, eve.some((d) => d.birthday)], ["크리스마스", 0, false]);
+});
+
+test("2월 29일생은 평년에 2월 28일이 생일이에요", () => {
+  const on = (today: string) => upcomingSpecialDays(today, { partnerName: null, myBirthday: "2000-02-29" }).find((d) => d.birthday)?.date;
+  assert.equal(on("2027-01-10"), "2027-02-28");
+  assert.equal(on("2027-03-01"), "2028-02-29");
+  assert.ok(isBirthday("02-29", "2027-02-28") && !isBirthday("02-29", "2028-02-28"));
 });
