@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronRight, ExternalLink, Heart, MapPin, Search } from "lucide-react";
-import { deleteWishes, likeWish, likeWishes, markWishesDone } from "@/app/actions";
+import { Check, ChevronRight, ExternalLink, Heart, MapPin, Search, Undo2 } from "lucide-react";
+import { deleteWishes, likeWish, likeWishes, markWishesDone, unmarkWishesDone } from "@/app/actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { Stars } from "@/components/stars";
 import { josa } from "@/lib/josa";
@@ -137,6 +137,21 @@ export function WishList({ groups, kind, meta, partnerName }: { groups: Group[];
         setNotice(meta.shared ? `${undone.length}개를 오늘 ${doneWord}로 표시했어요. 눌러서 날짜와 사진을 남길 수 있어요.` : `${undone.length}개를 ${doneWord}로 표시했어요.`);
       } catch {
         setError("표시하지 못했어요. 다시 시도해 주세요.");
+      }
+    });
+
+  // 다녀온 것만 골랐을 때는 표시를 취소할 수 있어요 (섞어 골랐을 때는 실수로 풀리지 않게 안 보여요)
+  const doneIds = doneWord && undone.length === 0 ? all.filter((w) => selected.has(w.id) && w.done).map((w) => w.id) : [];
+  const undoDone = () =>
+    start(async () => {
+      try {
+        await unmarkWishesDone(doneIds);
+        setSelected(new Set());
+        setError(null);
+        setNotice(null);
+        setTip(`${doneIds.length}개의 ‘${doneWord}’ 표시를 취소했어요.${meta.shared ? " 남긴 사진과 후기는 그대로 있어요." : ""}`);
+      } catch {
+        setError("취소하지 못했어요. 다시 시도해 주세요.");
       }
     });
 
@@ -377,13 +392,24 @@ export function WishList({ groups, kind, meta, partnerName }: { groups: Group[];
                   {allOn ? "해제" : "전체"}
                 </button>
                 {!canLike && doneButton}
+                {doneIds.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={undoDone}
+                    className="ml-auto inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-brand-50 px-3 py-2.5 text-sm font-bold text-brand-600 transition active:scale-[0.97] disabled:opacity-50"
+                  >
+                    <Undo2 className="size-4" /> {doneWord} 취소
+                    {doneIds.length > 1 && ` ${doneIds.length}`}
+                  </button>
+                )}
                 <ConfirmDelete
                   label={selected.size > 1 ? `삭제 ${selected.size}` : "삭제"}
                   title={`고른 ${selected.size}개를 삭제할까요?`}
                   desc={`${meta.shared ? "남긴 후기와 사진도 함께 지워져요. " : ""}${partnerName ? "상대의 목록에서도 사라지고 " : ""}되돌릴 수 없어요.`}
                   disabled={pending}
                   onConfirm={remove}
-                  className={cx((canLike || undone.length === 0) && "ml-auto", "!py-2.5")}
+                  className={cx((canLike || (undone.length === 0 && doneIds.length === 0)) && "ml-auto", "!py-2.5")}
                 />
               </div>
               {canLike && (

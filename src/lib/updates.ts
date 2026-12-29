@@ -11,6 +11,13 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 17,
+    date: "2026-12-29",
+    title: "다녀왔어요 취소",
+    quiet: true,
+    items: [{ q: "다녀왔어요 취소", a: "위시 목록에서 다녀온 것을 골라 표시를 한꺼번에 취소할 수 있어요. 남긴 사진과 후기는 그대로 있어요." }],
+  },
+  {
     no: 16,
     date: "2026-12-29",
     title: "위시 하트 한꺼번에",
