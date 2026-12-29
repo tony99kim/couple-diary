@@ -26,10 +26,12 @@ type Props = {
   initial: Visit;
   /** 위쪽 칸에 같이 넣을 것 (메모, 링크, 일정 버튼) */
   children?: ReactNode;
+  /** 기록 칸이 닫혀 있을 때만 아래에 보여 줄 것 */
+  below?: ReactNode;
 };
 
 /** 자세히 보기의 큰 칸. "다녀왔어요"를 누르면 아래에 날짜·사진·후기 칸이 열리고, 저장한 뒤에는 거기서 취소해요. */
-export function VisitForm({ id, meta, today, initial, children }: Props) {
+export function VisitForm({ id, meta, today, initial, children, below }: Props) {
   const words = {
     yes: meta.done,
     when: meta.trip ? "언제 갔어요?" : `언제 ${meta.done}?`,
@@ -241,6 +243,7 @@ export function VisitForm({ id, meta, today, initial, children }: Props) {
       )}
 
       {error && <p role="alert" className="px-2 text-sm text-danger-600">{error}</p>}
+      {!visited && below}
     </>
   );
 }

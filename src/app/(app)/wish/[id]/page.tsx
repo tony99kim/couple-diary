@@ -11,7 +11,8 @@ import { getWishTabs } from "@/lib/wish-tabs";
 import { LikeRow, ReserveRow } from "@/components/wish-toggles";
 import { deleteWish, toggleWish } from "@/app/actions";
 import { VisitForm } from "@/components/visit-form";
-import { WishInfo } from "@/components/wish-info";
+import { WishOthers } from "@/components/wish-others";
+import { WishFill, WishInfo } from "@/components/wish-info";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { SafeForm } from "@/components/safe-form";
 import { SubmitButton } from "@/components/submit-button";
@@ -56,12 +57,33 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
   const price = meta?.price && isPrice(w.price) ? w.price : null;
   const canPlan = !!meta?.trip && !w.done;
   const tiles = (w.url ? 1 : 0) + (canPlan ? 1 : 0);
+  // 내용이 적으면 화면이 비어 보여서, 빈 칸을 채우는 버튼과 같은 분류의 다른 위시를 보여 줘요. 많으면 그대로 둬요.
+  const amount = [w.memo, (w.memo?.length ?? 0) > 100, w.url, area || price, likeRow, reserveRow, canPlan].filter(Boolean).length + (plans?.length ?? 0);
+  const recorded = !!meta?.record && w.done;
+  // "메모 적기"는 메모가 없으면 늘 보여 줘요. 기록을 남긴 뒤에는 후기 칸이 있고, 상대의 선물에 적으면 상대에게 보여서 빼요.
+  const canFill = !recorded && (w.kind !== "gift" || mine);
+  const fillMemo = canFill && !w.memo;
+  const fillUrl = canFill && !w.done && !w.url && amount <= 1;
+  let others = null;
+  if (meta && !recorded && amount <= 2) {
+    let q = supabase.from("wishes").select("id, title, liked_at").eq("kind", w.kind).eq("done", false).neq("id", w.id);
+    if (!meta.shared) q = q.eq("author_id", w.author_id);
+    const { data: rows } = await q.order("liked_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(3);
+    if (rows?.length)
+      others = (
+        <WishOthers
+          title={`${meta.shared || !partner ? "" : mine ? "나의 " : `${displayName(partner)}의 `}다른 ${meta.label}`}
+          listHref={`/wish?kind=${w.kind}`}
+          items={rows.map((r) => ({ id: r.id, title: r.title, liked: !!meta.want && !!r.liked_at }))}
+        />
+      );
+  }
   const tile = cx(
     "flex min-w-0 items-center justify-center rounded-2xl bg-brand-50 px-3 text-sm font-semibold text-brand-600 transition active:scale-[0.98] active:bg-brand-100",
     tiles > 1 ? "flex-col gap-1.5 py-4" : "gap-2 py-3.5",
   );
 
-  const body = (area || price || w.memo || likeRow || tiles > 0 || !!plans?.length || reserveRow) && (
+  const body = (area || price || w.memo || likeRow || tiles > 0 || !!plans?.length || reserveRow || fillMemo || fillUrl) && (
     <>
       {(area || price) && (
         <div className="flex flex-wrap gap-1.5">
@@ -70,6 +92,12 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
         </div>
       )}
       {w.memo && <p className="whitespace-pre-wrap break-words px-1 text-[15px] leading-6 text-stone-700">{w.memo}</p>}
+      {(fillMemo || fillUrl) && (
+        <div className={cx("grid gap-2", fillMemo && fillUrl && "grid-cols-2")}>
+          {fillMemo && <WishFill field="memo" />}
+          {fillUrl && <WishFill field="url" />}
+        </div>
+      )}
       {likeRow && (
         <LikeRow
           key={String(!!w.liked_at)}
@@ -106,31 +134,30 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
   );
 
   return (
-    <>
-      <WishInfo
-        id={w.id}
-        meta={meta}
-        title={w.title}
-        url={w.url}
-        memo={w.memo}
-        by={likeRow ? null : by}
-        liked={meta?.want && !w.done && mine && w.liked_at ? `♥ ${josa(displayName(partner), "이/가")} ${meta.want} 싶대요` : null}
-        area={area}
-        price={price}
-        trip={!!w.trip}
-        remove={
-          <SafeForm action={deleteWish} errorText="삭제하지 못했어요. 잠시 뒤 다시 눌러 주세요." className="flex flex-col items-center gap-2">
-            <input type="hidden" name="id" value={w.id} />
-            <input type="hidden" name="back" value="1" />
-            <ConfirmDelete
-              label={`이 ${noun} 삭제`}
-              title={`${josa(w.title, "을/를")} 삭제할까요?`}
-              desc={`${w.done && (w.review || w.photos?.length) ? "남긴 후기와 사진도 함께 지워져요. " : ""}${partner ? "상대의 목록에서도 사라지고 " : ""}되돌릴 수 없어요.`}
-            />
-          </SafeForm>
-        }
-      />
-
+    <WishInfo
+      key={w.id}
+      id={w.id}
+      meta={meta}
+      title={w.title}
+      url={w.url}
+      memo={w.memo}
+      by={likeRow ? null : by}
+      liked={meta?.want && !w.done && mine && w.liked_at ? `♥ ${josa(displayName(partner), "이/가")} ${meta.want} 싶대요` : null}
+      area={area}
+      price={price}
+      trip={!!w.trip}
+      remove={
+        <SafeForm action={deleteWish} errorText="삭제하지 못했어요. 잠시 뒤 다시 눌러 주세요." className="flex flex-col items-center gap-2">
+          <input type="hidden" name="id" value={w.id} />
+          <input type="hidden" name="back" value="1" />
+          <ConfirmDelete
+            label={`이 ${noun} 삭제`}
+            title={`${josa(w.title, "을/를")} 삭제할까요?`}
+            desc={`${w.done && (w.review || w.photos?.length) ? "남긴 후기와 사진도 함께 지워져요. " : ""}${partner ? "상대의 목록에서도 사라지고 " : ""}되돌릴 수 없어요.`}
+          />
+        </SafeForm>
+      }
+    >
       {meta?.record ? (
         <VisitForm
           key={w.id}
@@ -138,6 +165,7 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
           meta={meta}
           today={todayKST()}
           initial={{ done: w.done, visited_on: w.visited_on, review: w.review, photos: w.photos ?? [], rating: w.rating, again: w.again ?? false }}
+          below={others}
         >
           {body}
         </VisitForm>
@@ -166,6 +194,7 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
           </Card>
         )
       )}
-    </>
+      {!meta?.record && others}
+    </WishInfo>
   );
 }
