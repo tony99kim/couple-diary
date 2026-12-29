@@ -7,6 +7,8 @@ import { PhotoPicker } from "@/components/photo-picker";
 import { mergePhotos } from "@/lib/visit";
 import { useUnsavedUploads } from "@/lib/unsaved-uploads";
 import { MAX } from "@/lib/limits";
+import { grow } from "@/lib/grow";
+import { useBottomBar } from "@/lib/bottom-bar";
 import { dropKept, readKept, writeKept } from "@/lib/kept-text";
 import { Button, Card, cx, inputClass } from "@/components/ui";
 
@@ -90,6 +92,11 @@ export function VisitForm({ id, kind, today, initial }: Props) {
   const theirReview = initial.review && initial.review !== base.review ? initial.review : null;
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // 새로 남기거나 고친 것이 있을 때만 저장 버튼이 아래에 떠 있어요. 보기만 할 때는 제자리에 있어요.
+  const changed =
+    review !== (base.review ?? "") || date !== (base.visited_on ?? today) || rating !== base.rating || again !== base.again || JSON.stringify(photos) !== JSON.stringify(base.photos);
+  const floating = visited && (!initial.done || changed);
+  useBottomBar(floating);
 
   const run = (fn: () => Promise<{ gone?: boolean } | void>) =>
     start(async () => {
@@ -181,12 +188,12 @@ export function VisitForm({ id, kind, today, initial }: Props) {
           <Card>
             <p className="mb-2 text-sm font-semibold text-stone-600">한 줄 후기 (선택)</p>
             <textarea
+              ref={(el) => grow(el)}
               value={review}
               onChange={(e) => setReview(e.target.value)}
-              rows={3}
               maxLength={MAX.review}
               placeholder={kind === "place" || kind === "food" ? "분위기, 맛, 다음에 또 올지…" : "어땠는지, 또 하고 싶은지…"}
-              className={`${inputClass} resize-none`}
+              className={`${inputClass} field-sizing-content min-h-24 scroll-mb-44 resize-none`}
             />
             {theirReview && (
               <p role="status" className="mt-2 whitespace-pre-wrap rounded-2xl bg-brand-50 px-4 py-3 text-sm text-stone-600">
@@ -202,7 +209,7 @@ export function VisitForm({ id, kind, today, initial }: Props) {
       {error && <p className="px-2 text-sm text-danger-600">{error}</p>}
 
       {visited ? (
-        <Button size="lg" disabled={pending || uploading} onClick={() =>
+        <Button size="lg" className={cx(floating && "sticky bottom-24 z-10")} disabled={pending || uploading} onClick={() =>
             run(async () => {
               uploads.start();
               try {

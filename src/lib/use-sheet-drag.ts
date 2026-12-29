@@ -8,8 +8,9 @@ const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
  * 아래에서 올라온 창의 위쪽을 잡고 끌어내려 닫기. 손가락으로만 돼요 (마우스는 X나 바깥 누르기).
  * careful: 고치던 글이 있을 수 있는 창이에요. 튕겨서는 안 닫히고 더 많이 내려야 해요.
  * onClose가 "저장 안 했어요"라고 물으며 창을 남겨 두면 제자리로 돌아와요.
+ * dim: 뒤 화면을 어둡게 한 정도
  */
-export function useSheetDrag(onClose: () => void, careful = false) {
+export function useSheetDrag(onClose: () => void, careful = false, dim = 0.3) {
   const panel = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; y: number; at: number } | null>(null);
 
@@ -18,7 +19,7 @@ export function useSheetDrag(onClose: () => void, careful = false) {
     if (!el) return;
     el.style.transform = dy ? `translateY(${dy}px)` : "";
     // 내려갈수록 뒤 화면이 밝아져요
-    if (el.parentElement) el.parentElement.style.backgroundColor = dy > 0 ? `rgb(0 0 0 / ${0.3 * Math.max(0, 1 - dy / el.offsetHeight)})` : "";
+    if (el.parentElement) el.parentElement.style.backgroundColor = dy > 0 ? `rgb(0 0 0 / ${dim * Math.max(0, 1 - dy / el.offsetHeight)})` : "";
   };
 
   const back = () => {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Button, cx, inputClass } from "@/components/ui";
 import { CYCLE_MOODS, FLOWS, MEMO_MAX, PAINS, SYMPTOMS, symptomName, type CycleLog } from "@/lib/cycle";
+import { grow } from "@/lib/grow";
 import { saveCycleLog, type LogInput } from "@/app/cycle-actions";
 
 export function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: string }) {
@@ -81,7 +82,7 @@ export function CycleLogForm({ day, log, partnerName, onSaved }: { day: string; 
       </Row>
       <label>
         <span className="mb-1.5 block px-1 text-xs font-semibold text-stone-500">메모 (나만 봐요)</span>
-        <textarea value={v.memo} onChange={(e) => setV({ ...v, memo: e.target.value })} maxLength={MEMO_MAX} rows={2} placeholder="예: 약 먹고 괜찮아짐" className={cx(inputClass, "resize-none")} />
+        <textarea ref={(el) => grow(el)} value={v.memo} onChange={(e) => setV({ ...v, memo: e.target.value })} maxLength={MEMO_MAX} rows={2} placeholder="예: 약 먹고 괜찮아짐" className={cx(inputClass, "field-sizing-content min-h-[4.5rem] resize-none")} />
       </label>
       {error && (
         <p role="alert" className="px-1 text-xs font-semibold text-danger-600">

@@ -8,6 +8,7 @@ import { SafeForm } from "@/components/safe-form";
 import { SubmitButton } from "@/components/submit-button";
 import { PRICES, parseShared, type WishKind, type WishKindMeta } from "@/lib/wish";
 import { cx, inputClass } from "@/components/ui";
+import { grow } from "@/lib/grow";
 
 type Props = {
   kind: WishKind;
@@ -229,7 +230,7 @@ export function WishAdd({ kind, meta, initial, defaultOpen = false, onAdded }: P
                 ))}
               </div>
             )}
-            <input name="memo" maxLength={500} placeholder="메모 (선택)" className={inputClass} />
+            <textarea name="memo" rows={1} ref={grow} onInput={(e) => grow(e.currentTarget)} maxLength={500} placeholder="메모 (선택)" className={cx(inputClass, "field-sizing-content resize-none")} />
             {error && <p className="px-1 text-sm text-danger-600">{error}</p>}
             <SubmitButton size="lg" className="mt-1" pendingText="추가하는 중…">
               {emoji} 추가

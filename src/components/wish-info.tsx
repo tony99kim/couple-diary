@@ -6,6 +6,7 @@ import { updateWish } from "@/app/actions";
 import { SafeForm } from "@/components/safe-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Button, Card, cx, inputClass } from "@/components/ui";
+import { grow } from "@/lib/grow";
 import { PRICES, type PriceTier } from "@/lib/wish";
 
 type Props = {
@@ -62,7 +63,7 @@ export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by, area
           <p className="mt-1 px-1 text-sm font-semibold text-stone-600">링크</p>
           <input name="url" maxLength={2000} inputMode="url" autoCapitalize="off" defaultValue={base.url} placeholder="인스타·지도 링크 (선택)" className={inputClass} />
           <p className="mt-1 px-1 text-sm font-semibold text-stone-600">메모</p>
-          <input name="memo" maxLength={500} defaultValue={base.memo} placeholder="주소, 메뉴, 기간 등 (선택)" className={inputClass} />
+          <textarea name="memo" rows={1} ref={grow} onInput={(e) => grow(e.currentTarget)} maxLength={500} defaultValue={base.memo} placeholder="주소, 메뉴, 기간 등 (선택)" className={cx(inputClass, "field-sizing-content resize-none")} />
           {kind === "place" && (
             <>
               <input type="hidden" name="base_trip" value={base.trip} />

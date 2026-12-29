@@ -8,7 +8,7 @@ import { MoodCalendarGrid, type DayLogs } from "@/components/mood-calendar";
 import { MonthPages } from "@/components/month-nav";
 import { GaugePicker, MoodText, NeedPicker } from "@/components/mood-pickers";
 import { Card, Loading } from "@/components/ui";
-import { SubmitButton } from "@/components/submit-button";
+import { MoodSave } from "@/components/mood-save";
 import { DotThumb } from "@/components/dot-stage";
 import { SafeForm } from "@/components/safe-form";
 
@@ -85,9 +85,7 @@ async function MoodForm({ searchParams }: PageProps<"/mood">) {
           <GaugePicker name="mood_love" label="사랑" icon="💗" initial={me.mood_love} />
         </div>
       </Card>
-      <SubmitButton size="lg" pendingText="공유하는 중…">
-        마음 공유하기
-      </SubmitButton>
+      <MoodSave />
     </SafeForm>
   );
 }

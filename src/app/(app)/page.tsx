@@ -128,8 +128,8 @@ async function HomeContent() {
 
   return (
     <>
-      {/* 오래 안 열었어도 창이 너무 길지 않게 최근 세 번까지만 */}
-      <UpdatePopup releases={releasesFor(!!dots.mine).filter((r) => !r.quiet).slice(0, 3)} isNew={!me.mood_updated_at} />
+      {/* 오래 안 열었어도 창이 너무 길지 않게 최근 다섯 번까지만 */}
+      <UpdatePopup releases={releasesFor(!!dots.mine).filter((r) => !r.quiet).slice(0, 5)} isNew={!me.mood_updated_at} />
 
       <TodayStamps mine={stampsFor(me)} partner={partner && { name: partnerName, done: stampsFor(partner) }} />
 
@@ -186,7 +186,7 @@ async function HomeContent() {
         <SectionTitle
           icon={<HandHeart className="size-4" />}
           action={
-            <Link href="/prayer" className="flex items-center text-xs font-semibold text-stone-400">
+            <Link href="/prayer" className="-my-3 -mr-2 flex items-center rounded-full px-2 py-3 text-xs font-semibold text-stone-400 active:bg-brand-50">
               지난 기도 <ChevronRight className="size-3.5" />
             </Link>
           }
@@ -203,7 +203,7 @@ async function HomeContent() {
           <div className="mb-3 flex items-start gap-3 rounded-2xl bg-amber-50/70 p-4">
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-amber-600">{partnerName} → 나</p>
-              <p className={cx("mt-1 text-[15px] leading-6", partnerPrayer ? "text-stone-800" : "text-stone-400")}>
+              <p className={cx("mt-1 whitespace-pre-wrap text-[15px] leading-6", partnerPrayer ? "text-stone-800" : "text-stone-400")}>
                 {partnerPrayer?.content ?? "아직 오늘의 기도가 도착하지 않았어요"}
               </p>
             </div>
@@ -238,7 +238,7 @@ async function HomeContent() {
         <SectionTitle
           icon={<MessageCircleHeart className="size-4" />}
           action={
-            <Link href="/question" className="flex items-center text-xs font-semibold text-stone-400">
+            <Link href="/question" className="-my-3 -mr-2 flex items-center rounded-full px-2 py-3 text-xs font-semibold text-stone-400 active:bg-brand-50">
               지난 질문 <ChevronRight className="size-3.5" />
             </Link>
           }

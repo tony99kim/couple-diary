@@ -110,7 +110,7 @@ async function List({ searchParams }: PageProps<"/diary">) {
           {diaries.map((d) => {
             const mine = d.author_id === user.id;
             const count = (d.comments as unknown as { count: number }[])[0]?.count ?? 0;
-            const href = d.is_draft ? `/diary/new?draft=${d.id}` : `/diary/${d.id}`;
+            const href = d.is_draft ? `/diary/new?draft=${d.id}` : `/diary/${d.id}${filter === "all" ? "" : `?f=${filter}`}`;
             return (
               <li key={d.id}>
                 <Link href={href} className="block transition active:scale-[0.99]">
