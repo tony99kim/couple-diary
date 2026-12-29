@@ -11,6 +11,16 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 26,
+    date: "2026-12-30",
+    title: "앱을 더 빠르게",
+    quiet: true,
+    items: [
+      { q: "앱을 켜면 바로", a: "앱을 켜면 지난번에 본 홈이 먼저 나오고, 곧 새 내용으로 바뀌어요. 바뀌는 동안에는 아래에 ‘새로 불러오는 중’이 보여요." },
+      { q: "방금 본 화면은 바로", a: "아래 메뉴로 일기, 노트, 홈, 일정, 위시를 오갈 때 방금 본 화면은 기다리지 않고 바로 열려요." },
+    ],
+  },
+  {
     no: 25,
     date: "2026-12-30",
     title: "화면이 늘 맨 위에서 열려요",
