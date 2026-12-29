@@ -11,10 +11,17 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
-    no: 15,
+    no: 16,
     date: "2026-12-29",
     title: "위시 하트 한꺼번에",
     items: [{ q: "여러 곳에 한꺼번에 하트", a: "위시 목록에서 왼쪽 네모로 여러 개를 고르면 ‘나도 가고 싶어’를 한 번에 눌러요. 상대가 담은 것에만 눌리고, 알림은 한 번만 가요." }],
+  },
+  {
+    no: 15,
+    date: "2026-12-29",
+    title: "마음 전하기 버튼",
+    quiet: true,
+    items: [{ q: "마음 전하기 버튼", a: "다섯 버튼을 같은 동그라미로 맞췄어요. 내가 보낸 콕 횟수도 다른 버튼처럼 숫자로 보여요." }],
   },
   {
     no: 14,

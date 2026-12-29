@@ -9,6 +9,9 @@ import { josa } from "@/lib/josa";
 import { useTaps } from "@/lib/use-taps";
 import { cx } from "@/components/ui";
 
+/** 한 줄에 똑같은 모양으로 놓는 버튼들. 콕(poke)만 알림과 기록이 따로예요. */
+const BUTTONS = [...REACTS.map(({ key, emoji, label }) => ({ key, emoji, label })), { key: "poke", emoji: "🥺", label: "보고 싶어" }];
+
 type Props = {
   partnerName: string;
   need: string | null; // 상대가 지금 필요하다고 한 것들 "comfort,call" (만료되면 null)
@@ -22,8 +25,7 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
   const router = useRouter();
   const [pending, start] = useTransition();
   const [isCared, setCared] = useOptimistic(cared);
-  const [reactBump, setReactBump] = useState<{ key: string; n: number }>({ key: "", n: 0 });
-  const [bump, setBump] = useState(0);
+  const [bump, setBump] = useState<{ key: string; n: number }>({ key: "", n: 0 });
   const [error, setError] = useState("");
   const taps = useTaps(
     { ...sentReacts, poke: myPokes },
@@ -51,9 +53,11 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
     <section className="flex flex-col gap-3 rounded-[28px] bg-white/90 p-4 shadow-soft ring-1 ring-brand-100/60">
       <div className="flex items-center justify-between gap-2 px-1">
         <h2 className="min-w-0 truncate text-[15px] font-bold text-stone-800">{partnerName}에게 마음 전하기</h2>
-        <span className="shrink-0 text-[11px] font-semibold text-stone-500">
-          오늘 콕 나 {taps.count("poke")} · {partnerName} {theirPokes}
-        </span>
+        {theirPokes > 0 && (
+          <span className="shrink-0 text-[11px] font-semibold text-stone-500">
+            {josa(partnerName, "이/가")} 오늘 콕 {theirPokes}번
+          </span>
+        )}
       </div>
 
       {needs.length > 0 && (
@@ -90,55 +94,36 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
         </div>
       )}
 
-      <div className="grid grid-cols-5 gap-1.5">
-        {REACTS.map((r) => {
-          const n = taps.count(r.key);
+      <div className="grid grid-cols-5">
+        {BUTTONS.map((b) => {
+          const n = taps.count(b.key);
           const on = n > 0;
+          const bumped = bump.key === b.key;
           return (
             <button
-              key={r.key}
+              key={b.key}
               type="button"
-              aria-label={on ? `${r.label} 보내기 (오늘 ${n}번 보냄)` : `${r.label} 보내기`}
+              aria-label={on ? `${b.label} 보내기 (오늘 ${n}번 보냄)` : `${b.label} 보내기`}
               onClick={() => {
-                tap(r.key);
-                setReactBump((b) => ({ key: r.key, n: b.n + 1 }));
+                tap(b.key);
+                setBump((v) => ({ key: b.key, n: v.n + 1 }));
               }}
-              className={cx(
-                "relative flex flex-col items-center gap-1 rounded-2xl py-2.5 transition active:scale-95",
-                on ? "bg-brand-50 ring-2 ring-brand-300" : "bg-stone-50 ring-1 ring-stone-200",
-              )}
+              className="flex flex-col items-center gap-1.5 py-0.5 transition active:scale-95"
             >
-              {on && (
-                <span className="absolute right-1 top-1 min-w-5 rounded-full bg-brand-500 px-1.5 text-[10px] font-bold leading-5 text-onbrand">
-                  {n}
+              <span className={cx("relative flex size-12 items-center justify-center rounded-full transition-colors", on ? "bg-brand-100" : "bg-stone-100")}>
+                <span key={bumped ? bump.n : 0} className={cx("text-[26px] leading-none", bumped && "animate-[poke_0.4s_ease-out]")}>
+                  {b.emoji}
                 </span>
-              )}
-              <span
-                key={reactBump.key === r.key ? reactBump.n : 0}
-                className={cx("text-2xl leading-none", reactBump.key === r.key && reactBump.n > 0 && "animate-[poke_0.4s_ease-out]")}
-              >
-                {r.emoji}
+                {on && (
+                  <span className="absolute -right-1.5 -top-1 min-w-5 rounded-full bg-brand-500 px-1.5 text-center text-[10px] font-bold leading-5 text-onbrand ring-2 ring-white">
+                    {n}
+                  </span>
+                )}
               </span>
-              <span className={cx("whitespace-nowrap text-[11px] font-semibold", on ? "text-brand-600" : "text-stone-500")}>
-                {r.label}
-              </span>
+              <span className={cx("whitespace-nowrap text-[11px] font-semibold", on ? "text-brand-600" : "text-stone-500")}>{b.label}</span>
             </button>
           );
         })}
-        <button
-          type="button"
-          aria-label="보고 싶어 콕"
-          onClick={() => {
-            tap("poke");
-            setBump((b) => b + 1);
-          }}
-          className="flex flex-col items-center gap-1 rounded-2xl bg-gradient-to-b from-brand-100 to-brand-50 py-2.5 transition active:scale-95"
-        >
-          <span key={bump} className={cx("text-2xl leading-none", bump > 0 && "animate-[poke_0.4s_ease-out]")}>
-            🥺
-          </span>
-          <span className="whitespace-nowrap text-[11px] font-bold text-brand-600">보고 싶어</span>
-        </button>
       </div>
       {error && <p className="px-1 text-xs font-semibold text-danger-600">{error}</p>}
     </section>
