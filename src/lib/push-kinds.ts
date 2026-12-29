@@ -1,4 +1,4 @@
-/** 따로 켜고 끌 수 있는 알림 종류. 설정 화면과 알림 보내기가 같이 써요. */
+/** 따로 켜고 끌 수 있는 알림 종류. 설정 화면과 알림 보내기가 같이 써요. 더할 때는 알림 그림 public/icons/push-<key>.png(192px)도 넣어요. */
 export const PUSH_KINDS = [
   { key: "reminder", emoji: "🌙", label: "밤 9시 반 기도 알림", desc: "그날 기도를 안 썼을 때" },
   { key: "prayer", emoji: "🙏", label: "기도", desc: "상대가 기도를 보냈을 때" },

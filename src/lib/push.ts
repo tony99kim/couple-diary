@@ -37,7 +37,7 @@ export async function sendPush(userIds: string[], payload: PushPayload) {
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          JSON.stringify(payload),
+          JSON.stringify({ ...payload, kind }), // kind: 알림에 넣을 그림 (public/sw.js)
           { TTL: 60 * 60 * 24, urgency: "high" },
         );
       } catch (err: unknown) {

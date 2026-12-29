@@ -11,6 +11,13 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 14,
+    date: "2026-12-29",
+    title: "알림 아이콘",
+    quiet: true,
+    items: [{ q: "알림 아이콘", a: "안드로이드에서 네모로 보이던 화면 맨 위 아이콘을 앱 아이콘 모양으로 바꾸고, 알림 오른쪽에는 일기, 기도처럼 알림 종류에 맞는 그림이 나와요." }],
+  },
+  {
     no: 13,
     date: "2026-12-29",
     title: "오늘 어때?, 밀어서 넘기기, 업데이트 소식",
