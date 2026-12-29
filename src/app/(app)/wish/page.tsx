@@ -6,9 +6,10 @@ import { formatDay, formatDayY } from "@/lib/time";
 import { signPhotos } from "@/lib/photos";
 import { PhotoGrid } from "@/components/photo-grid";
 import { WishList } from "@/components/wish-list";
+import { WishChecks } from "@/components/wish-checks";
 import { WishAdd } from "@/components/wish-add";
 import { linkLabel } from "@/lib/link-label";
-import { PERSONAL_KINDS, PRICES, WISH_KINDS, isBuiltinWishKind, isPrice, wishMeta } from "@/lib/wish";
+import { PRICES, WISH_KINDS, isBuiltinWishKind, isPrice, kindsWith, wishMeta } from "@/lib/wish";
 import { getWishTabs } from "@/lib/wish-tabs";
 import { WishKindsButton } from "@/components/wish-kinds";
 import { Badge, Card, Empty, Loading, PageHeader } from "@/components/ui";
@@ -54,6 +55,8 @@ type Wish = {
   rating: number | null;
   again: boolean;
   trip: boolean;
+  photos: string[] | null;
+  review: string | null;
 };
 
 async function Wishes({ searchParams }: PageProps<"/wish">) {
@@ -64,14 +67,13 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
   const kind = known ? raw : (tabs.find((t) => !t.hidden) ?? tabs[0]).key;
   if (kind === "memories") return <Memories />;
   const meta = wishMeta(kind, custom) ?? WISH_KINDS.place;
-  const located = kind === "place" || kind === "food";
   const { user, partner, supabase } = await getPeople();
   const partnerName = displayName(partner);
 
   const [{ data }, { data: reserved }] = await Promise.all([
     supabase
       .from("wishes")
-      .select("id, author_id, title, url, memo, done, visited_on, area, liked_at, price, rating, again, trip")
+      .select("id, author_id, title, url, memo, done, visited_on, area, liked_at, price, rating, again, trip, photos, review")
       .eq("kind", kind)
       .order("done")
       .order("created_at", { ascending: false }),
@@ -99,7 +101,7 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
 
       <WishAdd key={kind} kind={kind} meta={meta} />
 
-      {located && (
+      {meta.area && (
         <Tip id="wish-share" androidApp>
           인스타나 지도 앱에서 공유를 누르고 &lsquo;오늘의 우리&rsquo;를 고르면 여기에 바로 담겨요.
         </Tip>
@@ -112,13 +114,19 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
         <Empty
           emoji={meta.emoji}
           title={isBuiltinWishKind(kind) ? `아직 ${meta.label}이 없어요` : "아직 담은 게 없어요"}
-          desc={located ? "인스타에서 본 곳, DM 대신 여기 적어 두세요." : meta.shared ? "같이 하고 싶은 걸 여기 모아 두세요." : `${josa(partner ? partnerName : "상대방", "이/가")} 볼 수 있게 적어 두세요.`}
+          desc={meta.area ? "인스타에서 본 곳, DM 대신 여기 적어 두세요." : meta.shared ? meta.form === "check" ? "하나씩 적고, 하고 나면 눌러서 체크해요." : "같이 하고 싶은 걸 여기 모아 두세요." : `${josa(partner ? partnerName : "상대방", "이/가")} 볼 수 있게 적어 두세요.`}
         />
       )}
 
-      {wishes.length > 0 && (
+      {wishes.length > 0 && meta.form === "check" && (
+        <WishChecks
+          partner={!!partner}
+          items={wishes.map((w) => ({ id: w.id, title: w.title, memo: w.memo, url: w.url, done: w.done, kept: !!w.photos?.length || !!w.review }))}
+        />
+      )}
+
+      {wishes.length > 0 && meta.form !== "check" && (
         <WishList
-          kind={kind}
           meta={meta}
           partnerName={partner ? partnerName : null}
           groups={groups.map((g) => ({
@@ -131,12 +139,12 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
               memo: w.memo,
               done: w.done,
               by: meta.shared && partner ? `${w.author_id === user.id ? "내가" : josa(partnerName, "이/가")} 추가` : null,
-              visited: w.done && w.visited_on ? `${formatDayY(w.visited_on)} ${meta.done}` : null,
+              visited: meta.record && w.done && w.visited_on ? `${formatDayY(w.visited_on)} ${meta.done}` : null,
               mine: w.author_id === user.id,
-              area: meta.shared ? w.area : null,
-              liked: meta.shared && !!w.liked_at,
-              price: kind === "gift" && isPrice(w.price) ? PRICES[w.price] : null,
-              rating: w.done ? w.rating : null,
+              area: meta.area ? w.area : null,
+              liked: !!meta.want && !!w.liked_at,
+              price: meta.price && isPrice(w.price) ? PRICES[w.price] : null,
+              rating: meta.record && w.done ? w.rating : null,
               reserved: mineReserved.has(w.id),
               trip: w.trip,
             })),
@@ -165,7 +173,7 @@ async function Memories() {
   const { data } = await supabase
     .from("wishes")
     .select("id, kind, title, url, review, photos, visited_on, done_at, rating, again")
-    .not("kind", "in", PERSONAL_KINDS)
+    .in("kind", kindsWith(custom, (m) => m.record))
     .eq("done", true)
     .order("visited_on", { ascending: false, nullsFirst: false })
     .order("done_at", { ascending: false });

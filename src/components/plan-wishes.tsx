@@ -6,7 +6,7 @@ import { NoteSheet } from "@/components/note-sheet";
 import { ScrollRow } from "@/components/scroll-row";
 import { Button, cx } from "@/components/ui";
 
-export type PickWish = { id: string; kind: "place" | "food"; title: string; url: string | null; area: string | null };
+export type PickWish = { id: string; emoji: string; title: string; url: string | null; area: string | null };
 
 /** 담아 둔 가고 싶은 곳·먹고 싶은 것을 골라 일정에 넣는 창. 고른 순서대로 들어가요. */
 export function PlanWishes({ wishes, used, onPick, onClose }: { wishes: PickWish[]; used: Set<string>; onPick: (list: PickWish[]) => void; onClose: () => void }) {
@@ -43,7 +43,7 @@ export function PlanWishes({ wishes, used, onPick, onClose }: { wishes: PickWish
                     {at >= 0 && (chosen.length > 1 ? at + 1 : <Check className="size-4" strokeWidth={3} />)}
                   </span>
                   <span className="min-w-0 flex-1 break-words text-[15px] font-semibold text-stone-800">
-                    {w.kind === "food" ? "🍜" : "📍"} {w.title}
+                    {w.emoji} {w.title}
                   </span>
                   {used.has(w.title) && <span className="shrink-0 text-xs text-stone-500">넣었어요</span>}
                 </button>

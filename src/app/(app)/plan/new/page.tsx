@@ -3,7 +3,7 @@ import { displayName, getPeople } from "@/lib/data";
 import { PLAN_MAX, isDate, planPeople } from "@/lib/plan";
 import { PlanAdd } from "@/components/plan-add";
 import type { PlanDates } from "@/components/plan-calendar";
-import type { PickWish } from "@/components/plan-wishes";
+import { getPlanWishes } from "@/lib/wish-tabs";
 import { todayKST } from "@/lib/time";
 import { Loading, PageHeader } from "@/components/ui";
 
@@ -21,9 +21,9 @@ export default function NewPlanPage(props: PageProps<"/plan/new">) {
 async function NewPlan({ searchParams }: PageProps<"/plan/new">) {
   const { wish, date } = await searchParams;
   const { user, me, partner, supabase } = await getPeople();
-  const [{ data }, { data: wishes }, { data: plans }] = await Promise.all([
+  const [{ data }, wishes, { data: plans }] = await Promise.all([
     typeof wish === "string" ? supabase.from("wishes").select("id, title, trip").eq("id", wish).maybeSingle() : Promise.resolve({ data: null }),
-    supabase.from("wishes").select("id, kind, title, url, area").in("kind", ["place", "food"]).eq("done", false).order("created_at", { ascending: false }).limit(300),
+    getPlanWishes(),
     supabase.from("plans").select("id, title, start_on, days").not("start_on", "is", null).order("start_on", { ascending: false }).limit(200),
   ]);
   const on = isDate(date) ? date : "";
@@ -33,7 +33,7 @@ async function NewPlan({ searchParams }: PageProps<"/plan/new">) {
       userId={user.id}
       people={planPeople([me, ...(partner ? [partner] : [])].map((p) => ({ id: p.id, name: displayName(p) })))}
       wish={data && { id: data.id, title: data.title.slice(0, PLAN_MAX.title), trip: !!data.trip }}
-      wishes={(wishes ?? []) as PickWish[]}
+      wishes={wishes}
       today={todayKST()}
       on={on}
       plans={(plans ?? []) as PlanDates[]}

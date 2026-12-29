@@ -7,12 +7,12 @@ import { SafeForm } from "@/components/safe-form";
 import { SubmitButton } from "@/components/submit-button";
 import { Button, Card, cx, inputClass } from "@/components/ui";
 import { grow } from "@/lib/grow";
-import { PRICES, type PriceTier } from "@/lib/wish";
+import { PRICES, type PriceTier, type WishKindMeta } from "@/lib/wish";
 
 type Props = {
   id: string;
-  kind: string;
-  label: string;
+  /** 분류가 없으면 null (이름, 링크, 메모만 보여요) */
+  meta: WishKindMeta | null;
   title: string;
   url: string | null;
   memo: string | null;
@@ -27,9 +27,8 @@ type Props = {
 };
 
 /** 위시 자세히 보기: 제목 줄. "수정"을 누르면 이름·링크·메모를 고치거나 지워요 */
-export function WishInfo({ id, kind, label, title, url, memo, by, liked, area, price, trip, remove }: Props) {
-  const located = kind === "place" || kind === "food";
-  const tripLabel = kind === "place" ? (trip ? " · ✈️ 여행" : " · 💕 데이트") : "";
+export function WishInfo({ id, meta, title, url, memo, by, liked, area, price, trip, remove }: Props) {
+  const tripLabel = meta?.trip ? (trip ? " · ✈️ 여행" : " · 💕 데이트") : "";
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // "수정"을 누른 순간의 값. 고친 칸만 저장해서, 그 사이 상대가 고친 다른 칸을 되돌리지 않아요.
@@ -64,10 +63,10 @@ export function WishInfo({ id, kind, label, title, url, memo, by, liked, area, p
           <p className="px-1 text-sm font-semibold text-stone-600">이름</p>
           <input name="title" required maxLength={100} defaultValue={base.title} className={inputClass} />
           <p className="mt-1 px-1 text-sm font-semibold text-stone-600">링크</p>
-          <input name="url" maxLength={2000} inputMode="url" autoCapitalize="off" defaultValue={base.url} placeholder="인스타·지도 링크 (선택)" className={inputClass} />
+          <input name="url" maxLength={2000} inputMode="url" autoCapitalize="off" defaultValue={base.url} placeholder={meta?.area ? "인스타·지도 링크 (선택)" : "링크 (선택)"} className={inputClass} />
           <p className="mt-1 px-1 text-sm font-semibold text-stone-600">메모</p>
-          <textarea name="memo" rows={1} ref={grow} onInput={(e) => grow(e.currentTarget)} maxLength={500} defaultValue={base.memo} placeholder="주소, 메뉴, 기간 등 (선택)" className={cx(inputClass, "field-sizing-content resize-none")} />
-          {kind === "place" && (
+          <textarea name="memo" rows={1} ref={grow} onInput={(e) => grow(e.currentTarget)} maxLength={500} defaultValue={base.memo} placeholder={meta?.area ? "주소, 메뉴, 기간 등 (선택)" : "메모 (선택)"} className={cx(inputClass, "field-sizing-content resize-none")} />
+          {meta?.trip && (
             <>
               <input type="hidden" name="base_trip" value={base.trip} />
               <input type="hidden" name="trip" value={tripSel} />
@@ -89,14 +88,14 @@ export function WishInfo({ id, kind, label, title, url, memo, by, liked, area, p
               </div>
             </>
           )}
-          {located && (
+          {meta?.area && (
             <>
               <input type="hidden" name="base_area" value={base.area} />
               <p className="mt-1 px-1 text-sm font-semibold text-stone-600">동네</p>
               <input name="area" maxLength={20} defaultValue={base.area} placeholder="예: 성수, 연남동 (선택)" className={inputClass} />
             </>
           )}
-          {kind === "gift" && (
+          {meta?.price && (
             <>
               <input type="hidden" name="base_price" value={base.price} />
               <input type="hidden" name="price" value={priceSel} />
@@ -137,7 +136,7 @@ export function WishInfo({ id, kind, label, title, url, memo, by, liked, area, p
     <div className="flex items-start gap-3">
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium text-brand-500">
-          {label}
+          {meta && `${meta.emoji} ${meta.label}`}
           {tripLabel}
         </p>
         <h1 className="break-keep text-[26px] font-extrabold leading-tight tracking-tight text-stone-900">{title}</h1>
