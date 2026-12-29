@@ -2,7 +2,10 @@
  * 동의받는 내용. 뜻이 달라지게 고치면 version도 바꿔요 (누가 어느 내용에 동의했는지 DB에 남아요).
  * 처리방침(/privacy)의 내용과 맞아야 해요.
  */
-export const CONSENT_VERSION = "2026-12-28";
+export const CONSENT_VERSION = "2026-12-30";
+
+/** 컨디션 기록이 들어간 동의. 이 날짜부터의 동의가 있어야 DB에 저장돼요 (cycle_days의 규칙과 같은 날짜). */
+export const BODY_CONSENT_FROM = "2026-12-30";
 
 export type ConsentText = { title: string; rows: { label: string; text: string }[] };
 
@@ -27,10 +30,10 @@ export const SENSITIVE_CONSENT: ConsentText = {
 };
 
 export const CYCLE_CONSENT: ConsentText = {
-  title: "월경 기록 (민감정보)",
+  title: "월경과 컨디션 기록 (민감정보)",
   rows: [
-    { label: "쓰는 이유", text: "다음 월경 예정일과 배란 예상일 계산, 예정일 알림, 내가 고른 것만 상대에게 보여 주기" },
-    { label: "받는 것", text: "월경 시작일과 종료일, 월경량, 통증, 증상, 기분, 메모" },
+    { label: "쓰는 이유", text: "다음 월경 예정일과 배란 예상일 계산, 예정일 알림, 내 컨디션 모아 보기, 내가 고른 것만 상대에게 보여 주기" },
+    { label: "받는 것", text: "월경 시작일과 종료일, 월경량, 통증, 증상, 기분, 메모. 아침·점심·저녁의 몸, 소화, 심장 두근거림과 증상, 잠, 한 일과 하루가 빡빡했는지, 물, 카페인, 스트레스, 더위" },
     { label: "보관 기간", text: "‘내 기록 모두 삭제’를 누르거나 계정을 지울 때까지" },
     { label: "거부하면", text: "동의하지 않아도 다른 기능은 모두 그대로 쓸 수 있어요" },
   ],

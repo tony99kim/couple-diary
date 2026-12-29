@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { backupHtml, backupPhotos, type Backup } from "../src/lib/backup.ts";
 import { canAsk, cleanNeeds, sleepLabel, sleepState } from "../src/lib/mood.ts";
 import { buildReview } from "../src/lib/cycle.ts";
+import { bodyNow, buildBodyReview, cleanPatch, didOptions, emptyDay, mergeBody, sleepText } from "../src/lib/body.ts";
 import { formatDayY, prayerDay, shiftDay, timeAgo } from "../src/lib/time.ts";
 import { PUSH_KINDS } from "../src/lib/push-kinds.ts";
 import { WISH_FORM_KEYS, cleanTabs, kindsWith, mergeTabs, wishMeta, type WishKindRow } from "../src/lib/wish.ts";
@@ -221,4 +222,65 @@ test("돌아보기는 적은 것만 세고, 빠진 기록으로 보이는 긴 �
   assert.deepEqual(r.pains, [1, 1, 1, 0]);
   const none = buildReview({ usual_period: 5, periods: [], logs: [] }, "2025-03-01", "2025-08-30");
   assert.deepEqual([none.cycle, none.period, none.lastStart, none.loggedDays], [null, null, null, 0]);
+});
+
+test("컨디션을 적을 때: 새벽 4시까지는 전날 저녁이에요", () => {
+  const at = (t: string) => bodyNow(new Date(`2026-12-30T${t}:00+09:00`));
+  assert.deepEqual(at("03:59"), { day: "2026-12-29", slot: "pm" });
+  assert.deepEqual(at("04:00"), { day: "2026-12-30", slot: "am" });
+  assert.deepEqual(at("11:00"), { day: "2026-12-30", slot: "noon" });
+  assert.deepEqual(at("17:00"), { day: "2026-12-30", slot: "pm" });
+  assert.deepEqual([sleepText(420), sleepText(390), sleepText(50), sleepText(0)], ["7시간", "6시간 30분", "50분", "0시간"]);
+});
+
+test("컨디션은 정해진 칸과 값만 저장해요", () => {
+  assert.deepEqual(cleanPatch({ am_body: 2, noon_belly: 3, water: null, sleep_min: 430 }), { am_body: 2, noon_belly: 3, water: null, sleep_min: 430 });
+  assert.deepEqual(cleanPatch({ pm_symptoms: ["멍함", "이상한 것", "어지러움"] }), { pm_symptoms: ["어지러움", "멍함"] });
+  for (const bad of [null, {}, { am_body: 3 }, { am_heart: 1.5 }, { user_id: "x" }, { sleep_min: 1441 }, { am_symptoms: "멍함" }, { constructor: 1 }]) assert.equal(cleanPatch(bad), null);
+});
+
+test("컨디션 돌아보기: 적은 것만 세고, 힘든 날과 다른 날을 나눠요", () => {
+  const days = [
+    { ...emptyDay("2027-03-01"), am_body: 2, am_heart: 1, am_symptoms: ["머리"], noon_belly: 2, sleep_min: 300, water: 0 },
+    { ...emptyDay("2027-03-02"), am_body: 0, pm_body: 1, pm_symptoms: ["머리"], sleep_min: 420, water: 1 },
+    { ...emptyDay("2027-03-03"), sleep_min: 100, water: 0 }, // 때마다 적은 것이 없으면 견주지 않아요
+    { ...emptyDay("2027-01-01"), am_body: 2 }, // 기간 밖
+  ];
+  const r = buildBodyReview({ days, periods: [{ start_on: "2027-03-02", end_on: null }], periodLength: 5 }, "2027-02-01", "2027-03-04");
+  assert.equal(r.days, 2);
+  assert.deepEqual(r.hard, [{ days: 1, of: 2 }, { days: 0, of: 0 }, { days: 1, of: 1 }]);
+  assert.deepEqual(r.symptoms.find((s) => s.name === "두통")?.counts, [1, 0, 1]);
+  assert.deepEqual(r.symptoms.find((s) => s.name === "더부룩함")?.counts, [0, 1, 0]);
+  assert.deepEqual(r.symptoms.find((s) => s.name === "두근거림")?.counts, [1, 0, 0]);
+  assert.deepEqual(r.sleep, { bad: 300, other: 420 });
+  assert.deepEqual(r.factors, [{ label: "물을 적게 마셨어요", bad: { days: 1, of: 1 }, other: { days: 0, of: 1 } }]);
+  assert.deepEqual(r.strip.slice(-3).map((d) => [d.period, ...d.levels]), [[true, 0, null, 1], [true, null, null, null], [true, null, null, null]]);
+
+  // 한 일과 그다음 날: 두 번부터 나오고, 다음 날을 안 적었으면 세지 않아요
+  const busy = [
+    { ...emptyDay("2027-03-01"), busy: 2, did: ["일", "약속"], pm_body: 1 },
+    { ...emptyDay("2027-03-02"), busy: 0, did: ["푹 쉬기"], am_body: 2 },
+    { ...emptyDay("2027-03-03"), busy: 2, did: ["일", "약속"], am_body: 0 },
+  ];
+  const both = { same: { days: 0, of: 2 }, next: { days: 1, of: 1 } };
+  assert.deepEqual(buildBodyReview({ days: busy, periods: [], periodLength: 5 }, "2027-02-01", "2027-03-04").plans, [
+    { label: "빡빡했던 날", ...both }, { label: "일", ...both }, { label: "약속", ...both }, { label: "일 + 약속", ...both },
+  ]);
+  assert.deepEqual(r.plans, []);
+
+  // 하루 기록과 합칠 때 같은 날의 같은 증상은 한 번만
+  const logs = mergeBody([{ day: "2027-03-01", flow: 2, pain: 1, symptoms: ["머리"] }], days);
+  const all = buildReview({ usual_period: 5, periods: [], logs }, "2027-02-01", "2027-03-04");
+  assert.equal(all.loggedDays, 2);
+  assert.equal(all.symptoms.find((s) => s.name === "두통")?.days, 2);
+});
+
+test("한 일은 같은 요일에 자주 누른 것부터 나오고, 그날 누른 것으로는 자리가 바뀌지 않아요", () => {
+  const did = (day: string, ...names: string[]) => ({ day, did: names });
+  const days = [did("2027-03-07", "산책"), did("2027-03-08", "일"), did("2027-03-09", "일", "운동"), did("2027-03-14", "외출"), did("2026-10-04", "옛것")];
+  assert.deepEqual(didOptions(days, "2027-03-14").slice(0, 3), ["산책", "일", "운동"]);
+  assert.equal(didOptions(days, "2027-03-15")[0], "일");
+  assert.ok(!didOptions(days, "2027-03-14").includes("옛것"));
+  assert.deepEqual(cleanPatch({ did: [" 산책  하기 ", "산책 하기", "", "가".repeat(30)] }), { did: ["산책 하기", "가".repeat(12)] });
+  assert.equal(cleanPatch({ did: [1] }), null);
 });

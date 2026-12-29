@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Card, cx } from "@/components/ui";
 import { FLOWS, PAINS, daysBetween, monthDay, type CycleReview, type When } from "@/lib/cycle";
 
@@ -10,7 +11,7 @@ const WHEN = [
 ] as const;
 
 /** 돌아보기 내용. 병원에서 그대로 보여 줄 수 있게, 적은 것만 세고 판단하는 말은 쓰지 않아요. */
-export function CycleReviewView({ review: r, from, today }: { review: CycleReview; from: string; today: string }) {
+export function CycleReviewView({ review: r, from, today, body }: { review: CycleReview; from: string; today: string; /** 아침·점심·저녁 컨디션 */ body?: ReactNode }) {
   // 지난해 날짜에는 연도를 붙여요
   const date = (d: string) => (d.slice(0, 4) !== today.slice(0, 4) ? `${d.slice(0, 4)}년 ` : "") + monthDay(d);
   const longest = Math.max(35, ...r.cycles.map((c) => c.length ?? daysBetween(c.start, today) + 1));
@@ -31,10 +32,12 @@ export function CycleReviewView({ review: r, from, today }: { review: CycleRevie
         </dl>
       </Card>
 
+      {body}
+
       {r.symptoms.length > 0 && (
         <Card>
           <h2 className="text-[15px] font-bold text-stone-800">자주 겪은 증상</h2>
-          <p className="mt-0.5 break-keep text-xs leading-5 text-stone-500">몸 상태를 적은 {r.loggedDays}일 가운데 며칠 있었는지 세었어요.</p>
+          <p className="mt-0.5 break-keep text-xs leading-5 text-stone-500">통증이나 컨디션을 적은 {r.loggedDays}일 가운데 며칠 있었는지 세었어요.</p>
           <div className="mt-3 flex flex-wrap gap-x-3.5 gap-y-1.5 text-xs text-stone-500">
             {WHEN.map((w) => (
               <span key={w.key} className="flex items-center gap-1.5 whitespace-nowrap">

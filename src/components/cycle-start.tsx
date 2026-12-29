@@ -10,7 +10,7 @@ import { Button, Card, cx, inputClass } from "@/components/ui";
 const SHARES = (name: string) =>
   [
     { key: "dates", title: "월경 날짜만 보여 주기", desc: `${name}에게 월경 기간과 다음 예정일이 보이고, 예정일 전에 알림도 가요` },
-    { key: "all", title: "배란 예상일과 몸 상태까지 보여 주기", desc: "가임기, 배란 예상일, 통증과 증상도 보여요" },
+    { key: "all", title: "배란 예상일과 몸 상태까지 보여 주기", desc: "가임기, 배란 예상일, 통증, 아침·점심·저녁 컨디션도 보여요" },
     { key: "none", title: "나만 보기", desc: `${name}에게는 이 달력을 쓰는 것도 보이지 않아요` },
   ] as const;
 
@@ -80,7 +80,7 @@ export function CycleStart({ today, partnerName }: { today: string; partnerName:
       </Card>
       <Card>
         <h2 className="text-[15px] font-bold text-stone-800">{partnerName}에게 보여 줄 것</h2>
-        <p className="mb-3 mt-0.5 text-xs leading-5 text-stone-500">언제든 바꿀 수 있어요. 기분, 월경량, 메모는 늘 나만 봐요.</p>
+        <p className="mb-3 mt-0.5 text-xs leading-5 text-stone-500">언제든 바꿀 수 있어요. 기분, 월경량, 메모와 잠 같은 하루 기록은 늘 나만 봐요.</p>
         <div role="radiogroup" aria-label="보여 줄 것" className="flex flex-col gap-2">
           {SHARES(partnerName).map((o) => (
             <button
@@ -99,7 +99,7 @@ export function CycleStart({ today, partnerName }: { today: string; partnerName:
       </Card>
       <Card>
         <h2 className="mb-2 text-[15px] font-bold text-stone-800">기록 저장 동의</h2>
-        <ConsentCheck text={CYCLE_CONSENT} label="월경 기록을 저장하는 데 동의해요" checked={agreed} onChange={setAgreed} open />
+        <ConsentCheck text={CYCLE_CONSENT} label="월경과 컨디션 기록을 저장하는 데 동의해요" checked={agreed} onChange={setAgreed} open />
       </Card>
       {error && (
         <p role="alert" className="px-1 text-sm font-semibold text-danger-600">
