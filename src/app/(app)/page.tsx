@@ -15,7 +15,7 @@ import { MoodActions } from "@/components/mood-actions";
 import { MoodCard } from "@/components/mood-card";
 import { StartCard } from "@/components/start-card";
 import { TogetherCard } from "@/components/together-card";
-import { ASK_AGAIN_HOURS, ASK_SHOW_HOURS, canAsk, findReact, needActive } from "@/lib/mood";
+import { ASK_AGAIN_HOURS, ASK_SHOW_HOURS, canAsk, needActive } from "@/lib/mood";
 import { MoodAnswer } from "@/components/mood-answer";
 import { TalkCard, type Talk } from "@/components/talk-card";
 import { UpdatePopup } from "@/components/update-popup";
@@ -39,7 +39,7 @@ async function HomeContent() {
   const partnerName = displayName(partner);
 
   const dayStart = new Date(`${today}T00:00:00+09:00`).toISOString();
-  // 마음 반응·챙겨줬어: 오늘과 지금 두 사람 마음이 올라온 뒤 것만 (최대 3일)
+  // 챙겨줬어·오늘 어때?: 오늘과 지금 두 사람 마음이 올라온 뒤 것만 (최대 3일)
   const pingSince = [dayStart, hoursAgoISO(ASK_SHOW_HOURS), me.mood_updated_at, partner?.mood_updated_at]
     .filter((x): x is string => !!x)
     .reduce((a, b) => (a < b ? a : b));
@@ -78,8 +78,8 @@ async function HomeContent() {
     supabase.from("answers").select("user_id, content").eq("question_date", today),
     supabase
       .from("mood_pings")
-      .select("from_id, kind, value, created_at")
-      .neq("kind", "poke")
+      .select("from_id, kind, created_at")
+      .in("kind", ["care", "ask"])
       .gte("created_at", pingSince > floor ? pingSince : floor)
       .order("created_at", { ascending: false })
       .limit(1000),
@@ -92,9 +92,6 @@ async function HomeContent() {
   const after_ = (iso: string, since: string | null) => !!since && iso >= since;
   const pingsBy = (from: string | undefined, kind: string, since: string | null) =>
     (pings ?? []).filter((p) => p.from_id === from && p.kind === kind && after_(p.created_at, since));
-  const receivedReacts = [
-    ...new Set(pingsBy(partner?.id, "react", me.mood_updated_at).map((p): string | undefined => findReact(p.value)?.emoji).filter((e): e is string => !!e)),
-  ];
   const myNeedCared = pingsBy(partner?.id, "care", me.mood_updated_at).length > 0;
   const iCared = pingsBy(user.id, "care", partner?.mood_updated_at ?? null).length > 0;
   const partnerNeed = partner && needActive(partner.mood_updated_at) ? partner.mood_need : null;
@@ -163,7 +160,7 @@ async function HomeContent() {
         <SectionTitle>지금 우리 마음</SectionTitle>
         {askedMe && <MoodAnswer partnerName={partnerName} />}
         <div className="grid grid-cols-2 gap-3">
-          <MoodCard person={me} label="나" mine cared={myNeedCared} received={receivedReacts} dot={dots.mine} outfit={special?.mine} />
+          <MoodCard person={me} label="나" mine cared={myNeedCared} dot={dots.mine} outfit={special?.mine} />
           <MoodCard person={partner} label={partner ? partnerName : "상대방"} cared={iCared} dot={dots.partner} outfit={special?.partner} ask={ask} />
         </div>
         {partner && talks && <TalkCard talks={talks as Talk[]} me={user.id} partnerName={partnerName} />}
@@ -175,7 +172,7 @@ async function HomeContent() {
               cared={iCared}
               sentReacts={counts.reacts(user.id)}
               myPokes={counts.pokes(user.id)}
-              theirPokes={counts.pokes(partner.id)}
+              received={{ ...counts.reacts(partner.id), poke: counts.pokes(partner.id) }}
             />
           </div>
         )}

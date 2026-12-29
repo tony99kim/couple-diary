@@ -18,10 +18,10 @@ type Props = {
   cared: boolean; // 내가 이번 마음에 챙겨줬는지
   sentReacts: Record<string, number>; // 오늘 내가 보낸 반응 종류별 횟수
   myPokes: number; // 오늘 내가 콕 찌른 횟수
-  theirPokes: number; // 오늘 상대가 콕 찌른 횟수
+  received: Record<string, number>; // 오늘 상대가 보낸 반응과 콕(poke) 횟수
 };
 
-export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, theirPokes }: Props) {
+export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, received }: Props) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [isCared, setCared] = useOptimistic(cared);
@@ -36,6 +36,7 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
     setError("");
     taps.tap(key);
   };
+  const got = BUTTONS.filter((b) => received[b.key] > 0);
   const needs = parseNeeds(need);
   const words = careWords(needs);
 
@@ -51,14 +52,7 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
 
   return (
     <section className="flex flex-col gap-3 rounded-[28px] bg-white/90 p-4 shadow-soft ring-1 ring-brand-100/60">
-      <div className="flex items-center justify-between gap-2 px-1">
-        <h2 className="min-w-0 truncate text-[15px] font-bold text-stone-800">{partnerName}에게 마음 전하기</h2>
-        {theirPokes > 0 && (
-          <span className="shrink-0 text-[11px] font-semibold text-stone-500">
-            {josa(partnerName, "이/가")} 오늘 콕 {theirPokes}번
-          </span>
-        )}
-      </div>
+      <h2 className="truncate px-1 text-[15px] font-bold text-stone-800">{partnerName}에게 마음 전하기</h2>
 
       {needs.length > 0 && (
         <div className="flex items-center gap-3 rounded-2xl bg-brand-50 px-4 py-3">
@@ -91,6 +85,22 @@ export function MoodActions({ partnerName, need, cared, sentReacts, myPokes, the
             <Heart className="size-3.5" fill="currentColor" />
             {isCared ? words.done : words.button}
           </button>
+        </div>
+      )}
+
+      {got.length > 0 && (
+        <div className="flex flex-col gap-1.5 rounded-2xl bg-brand-50 px-4 py-2.5">
+          <h3 className="truncate text-[11px] font-semibold text-stone-500">{josa(partnerName, "이/가")} 오늘 보낸 마음</h3>
+          <ul className="flex flex-wrap gap-x-3 gap-y-1">
+            {got.map((b) => (
+              <li key={b.key} aria-label={`${b.label} ${received[b.key]}번`} className="flex items-center gap-1 text-sm font-bold text-brand-600">
+                <span aria-hidden className="text-lg leading-none">
+                  {b.emoji}
+                </span>
+                <span aria-hidden>{received[b.key]}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
