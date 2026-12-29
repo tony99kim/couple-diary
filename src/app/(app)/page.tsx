@@ -179,7 +179,7 @@ async function HomeContent() {
       </section>
 
       {/* 오늘의 기도 */}
-      <Card id="prayer" className="scroll-mt-6">
+      <Card id="prayer" className="scroll-mt-(--jump-top)">
         <SectionTitle
           icon={<HandHeart className="size-4" />}
           action={
@@ -231,7 +231,7 @@ async function HomeContent() {
       </Card>
 
       {/* 오늘의 질문 */}
-      <Card id="question" className="scroll-mt-6 bg-gradient-to-br from-white to-brand-50/60">
+      <Card id="question" className="scroll-mt-(--jump-top) bg-gradient-to-br from-white to-brand-50/60">
         <SectionTitle
           icon={<MessageCircleHeart className="size-4" />}
           action={
