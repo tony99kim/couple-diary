@@ -1,9 +1,11 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ChevronRight } from "lucide-react";
 import { BodyReviewView } from "@/components/body-review";
 import { CycleReviewView } from "@/components/cycle-review";
 import { Segments } from "@/components/segments";
-import { Empty, LinkButton, Loading, PageHeader } from "@/components/ui";
+import { Card, Empty, LinkButton, Loading, PageHeader } from "@/components/ui";
 import { BODY_COLUMNS, buildBodyReview, mergeBody, type BodyDay } from "@/lib/body";
 import { REVIEW_SPANS, addDays, buildCycle, buildReview, type CycleLog, type Period } from "@/lib/cycle";
 import { getPeople } from "@/lib/data";
@@ -53,6 +55,15 @@ async function Content({ searchParams }: PageProps<"/cycle/review">) {
     <>
       <PageHeader title="돌아보기" />
       <Segments items={REVIEW_SPANS.map((s) => ({ href: `/cycle/review?m=${s.months}`, label: `최근 ${s.label}`, active: s === span }))} />
+      <Link href="/cycle/visit">
+        <Card className="flex items-center gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-bold text-stone-800">진료 때 보여 주기</span>
+            <span className="block break-keep text-xs leading-5 text-stone-500">지난 진료부터 오늘까지를 한 장에 모아요</span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-stone-400" />
+        </Card>
+      </Link>
       {review.cycles.length || review.loggedDays ? (
         <CycleReviewView review={review} from={from} today={today} body={<BodyReviewView review={body} />} />
       ) : (

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Chip } from "@/components/cycle-log";
@@ -37,7 +36,7 @@ export function Pick({ label, items, value, onPick }: { label: string; items: { 
 }
 
 /** 한 때(아침, 점심, 저녁)의 칸. 누르면 바로 저장하고, 고른 것을 다시 누르면 비워요. */
-export function SlotForm({ day, slot, partnerName, onChange }: { day: SharedDay; slot: SlotKey; partnerName: string; onChange: (patch: Partial<Slot>) => void }) {
+export function SlotForm({ day, slot, onChange }: { day: SharedDay; slot: SlotKey; onChange: (patch: Partial<Slot>) => void }) {
   const v = slotOf(day, slot);
   const [more, setMore] = useState(false);
   const [asked, setAsked] = useState(false);
@@ -83,11 +82,6 @@ export function SlotForm({ day, slot, partnerName, onChange }: { day: SharedDay;
           </button>
         </div>
       </div>
-      {v.body === 2 && (
-        <Link href="/mood" className="rounded-2xl bg-amber-50 px-4 py-3 text-center text-sm font-semibold text-amber-700">
-          {partnerName}에게 ‘이거 필요해’ 보내기
-        </Link>
-      )}
     </div>
   );
 }

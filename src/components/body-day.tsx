@@ -10,7 +10,7 @@ import { FACTORS, SLEEP_MAX, SLEEP_STEP, SLOTS, factorText, factorsFilled, slotF
 import { useBodyDay } from "@/lib/use-body-day";
 
 /** 하루의 컨디션: 아침, 점심, 저녁과 하루에 한 번 적는 것. now가 있으면 그때가 아직 비었을 때 펼쳐 둬요. */
-export function BodyDayForm({ saved, now, options, usualSleep, partnerName }: { saved: BodyDay; now: SlotKey | null; options: string[]; usualSleep: number; partnerName: string }) {
+export function BodyDayForm({ saved, now, options, usualSleep }: { saved: BodyDay; now: SlotKey | null; options: string[]; usualSleep: number }) {
   const { day, change, error } = useBodyDay(saved);
   const [open, setOpen] = useState<SlotKey | "day" | null>(() => (now && !slotFilled(slotOf(saved, now)) ? now : null));
   // 적은 적이 있는 날이면 펼쳐 둬요
@@ -22,7 +22,7 @@ export function BodyDayForm({ saved, now, options, usualSleep, partnerName }: { 
         const slot = slotOf(day, s.key);
         return (
           <Fold key={s.key} title={`${s.emoji} ${s.label}`} now={s.key === now} filled={slotFilled(slot)} text={slotFilled(slot) ? slotShort(slot) : "아직 안 적었어요"} open={open === s.key} onToggle={toggle(s.key)}>
-            <SlotForm day={day} slot={s.key} partnerName={partnerName} onChange={(p) => change(slotPatch(s.key, p))} />
+            <SlotForm day={day} slot={s.key} onChange={(p) => change(slotPatch(s.key, p))} />
           </Fold>
         );
       })}

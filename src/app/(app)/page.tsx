@@ -156,7 +156,7 @@ async function HomeContent() {
         )}
       </header>
 
-      {recorder && <BodyLine stamp={stamp} partnerName={partnerName} />}
+      {recorder && <BodyLine stamp={stamp} />}
 
       {!partner && <InviteCard />}
 

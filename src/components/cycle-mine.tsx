@@ -59,7 +59,7 @@ export function CycleMine({ settings, periods, logs, days, now, today, partnerNa
           {bodyAgreed ? (
             <>
               <p className="mb-3 mt-0.5 text-xs leading-5 text-stone-500">누르면 바로 저장돼요. 놓친 때는 비워 둬도 괜찮아요.</p>
-              <BodyDayForm key={`${now.day}:${now.slot}`} saved={bodyOf(now.day)} now={now.slot} options={didOptions(days, now.day)} usualSleep={settings.usual_sleep} partnerName={partnerName} />
+              <BodyDayForm key={`${now.day}:${now.slot}`} saved={bodyOf(now.day)} now={now.slot} options={didOptions(days, now.day)} usualSleep={settings.usual_sleep} />
             </>
           ) : (
             <div className="mt-1.5">
@@ -106,7 +106,7 @@ export function CycleMine({ settings, periods, logs, days, now, today, partnerNa
             <ChevronDown className="size-5 shrink-0 text-stone-400 transition group-open:rotate-180" />
           </summary>
           <div className="mt-4">
-            <CycleLogForm key={`${today}:${byDay.get(today)?.updated_at ?? ""}`} day={today} log={byDay.get(today) ?? null} partnerName={partnerName} />
+            <CycleLogForm key={`${today}:${byDay.get(today)?.updated_at ?? ""}`} day={today} log={byDay.get(today) ?? null} />
           </div>
         </details>
       </Card>
@@ -177,8 +177,8 @@ export function CycleMine({ settings, periods, logs, days, now, today, partnerNa
               이날 월경 시작했어요
             </Button>
           )}
-          {bodyAgreed && <BodyDayForm key={day} saved={bodyOf(day)} now={null} options={didOptions(days, day)} usualSleep={settings.usual_sleep} partnerName={partnerName} />}
-          <CycleLogForm key={`${day}:${byDay.get(day)?.updated_at ?? ""}`} day={day} log={byDay.get(day) ?? null} partnerName={partnerName} onSaved={() => setSheet(null)} />
+          {bodyAgreed && <BodyDayForm key={day} saved={bodyOf(day)} now={null} options={didOptions(days, day)} usualSleep={settings.usual_sleep} />}
+          <CycleLogForm key={`${day}:${byDay.get(day)?.updated_at ?? ""}`} day={day} log={byDay.get(day) ?? null} onSaved={() => setSheet(null)} />
         </NoteSheet>
       )}
     </>

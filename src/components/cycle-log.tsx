@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Button, cx, inputClass } from "@/components/ui";
 import { CYCLE_MOODS, FLOWS, MEMO_MAX, PAINS, SYMPTOMS, symptomName, type CycleLog } from "@/lib/cycle";
@@ -33,7 +32,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /** 하루 기록 칸. 저장된 기록이 바뀌면 부모가 key로 새로 그려요. */
-export function CycleLogForm({ day, log, partnerName, onSaved }: { day: string; log: CycleLog | null; partnerName: string; onSaved?: () => void }) {
+export function CycleLogForm({ day, log, onSaved }: { day: string; log: CycleLog | null; onSaved?: () => void }) {
   const first: LogInput = { flow: log?.flow ?? null, pain: log?.pain ?? null, symptoms: log?.symptoms ?? [], moods: log?.moods ?? [], memo: log?.memo ?? "" };
   const [v, setV] = useState(first);
   const [error, setError] = useState<string | null>(null);
@@ -95,11 +94,6 @@ export function CycleLogForm({ day, log, partnerName, onSaved }: { day: string; 
       <Button type="button" disabled={!dirty || pending} aria-busy={pending} onClick={save}>
         {pending ? "저장하는 중…" : !dirty && log ? "저장했어요" : "기록 저장하기"}
       </Button>
-      {!dirty && (log?.pain ?? 0) >= 2 && (
-        <Link href="/mood" className="rounded-2xl bg-amber-50 px-4 py-3 text-center text-sm font-semibold text-amber-700">
-          {partnerName}에게 ‘이거 필요해’ 보내기
-        </Link>
-      )}
     </div>
   );
 }
