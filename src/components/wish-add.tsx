@@ -22,7 +22,7 @@ type Props = {
 
 /**
  * 위시 추가 창: 누르면 스르륵 펼쳐지고, 오른쪽 위 X나 제목 줄로 접어요.
- * 추가하면 칸을 비우고 저절로 접혀요.
+ * 추가하면 칸을 비우고 저절로 접혀요 (체크 목록은 이어서 적게 열어 둬요).
  * 네이버 지도 링크를 넣으면 이름이 비어 있을 때 가게 이름을 찾아 채워 줘요.
  */
 export function WishAdd({ kind, meta, initial, defaultOpen = false, onAdded }: Props) {
@@ -37,7 +37,9 @@ export function WishAdd({ kind, meta, initial, defaultOpen = false, onAdded }: P
   const url = useRef<HTMLInputElement>(null);
   const lookup = useRef(0);
   const lastLink = useRef("");
-  const located = kind === "place" || kind === "food";
+  const located = meta.area;
+  // 체크 목록은 이름만 적고 이어서 더 적어요 (링크와 메모는 눌러서 수정할 때 넣어요)
+  const brief = meta.form === "check" && !initial;
 
   const show = () => {
     // 펼친 뒤 같은 탭(누름) 안에서 바로 focus해야 휴대폰 키보드가 올라와요
@@ -141,7 +143,8 @@ export function WishAdd({ kind, meta, initial, defaultOpen = false, onAdded }: P
               form.current?.reset();
               setPrice(null);
               setTrip(false);
-              hide();
+              if (brief) title.current?.focus({ preventScroll: true });
+              else hide();
               onAdded?.();
             }}
             errorText="추가하지 못했어요. 적은 건 그대로 있어요. 잠시 뒤 다시 눌러 주세요."
@@ -162,7 +165,7 @@ export function WishAdd({ kind, meta, initial, defaultOpen = false, onAdded }: P
               }}
               className={inputClass}
             />
-            <div className="flex gap-2">
+            {!brief && <div className="flex gap-2">
               <input
                 ref={url}
                 name="url"
@@ -191,9 +194,9 @@ export function WishAdd({ kind, meta, initial, defaultOpen = false, onAdded }: P
               >
                 <ClipboardPaste className="size-4" /> 붙여넣기
               </button>
-            </div>
+            </div>}
             {located && <p className="px-1 text-xs text-stone-400">네이버 지도 링크를 넣으면 가게 이름을 찾아 채워 줘요.</p>}
-            {kind === "place" && (
+            {meta.trip && (
               <div className="grid grid-cols-2 gap-1 rounded-full bg-brand-50/70 p-1">
                 <input type="hidden" name="trip" value={String(trip)} />
                 {[false, true].map((v) => (
@@ -212,7 +215,7 @@ export function WishAdd({ kind, meta, initial, defaultOpen = false, onAdded }: P
               </div>
             )}
             {located && <input name="area" maxLength={20} placeholder="동네 (선택) 예: 성수, 연남동" className={inputClass} />}
-            {kind === "gift" && (
+            {meta.price && (
               <div className="flex flex-wrap gap-1.5">
                 <input type="hidden" name="price" value={price ?? ""} />
                 {Object.entries(PRICES).map(([k, v]) => (
@@ -230,7 +233,7 @@ export function WishAdd({ kind, meta, initial, defaultOpen = false, onAdded }: P
                 ))}
               </div>
             )}
-            <textarea name="memo" rows={1} ref={grow} onInput={(e) => grow(e.currentTarget)} maxLength={500} placeholder="메모 (선택)" className={cx(inputClass, "field-sizing-content resize-none")} />
+            {!brief && <textarea name="memo" rows={1} ref={grow} onInput={(e) => grow(e.currentTarget)} maxLength={500} placeholder="메모 (선택)" className={cx(inputClass, "field-sizing-content resize-none")} />}
             {error && <p className="px-1 text-sm text-danger-600">{error}</p>}
             <SubmitButton size="lg" className="mt-1" pendingText="추가하는 중…">
               {emoji} 추가

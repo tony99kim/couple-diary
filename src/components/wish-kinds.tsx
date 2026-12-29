@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Eye, EyeOff, GripVertical, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ChevronDown, Eye, EyeOff, GripVertical, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { saveWishTabs } from "@/app/actions";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, cx, inputClass } from "@/components/ui";
-import { CUSTOM_KINDS_MAX, WISH_EMOJIS, WISH_LABEL_MAX, isCustomWishKind, type WishTab } from "@/lib/wish";
+import { CUSTOM_KINDS_MAX, WISH_EMOJIS, WISH_FORMS, WISH_FORM_KEYS, WISH_LABEL_MAX, isCustomWishKind, toPickForm, type WishTab } from "@/lib/wish";
 
+type Picking = "emoji" | "form";
 const newKey = () => `c_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
 
 /** 위시 화면 오른쪽 위의 "분류" 버튼 */
@@ -34,8 +35,8 @@ function WishKinds({ tabs, onClose }: { tabs: WishTab[]; onClose: () => void }) 
   // 연 뒤에 화면이 새로 그려져도, 열 때 본 목록과 달라진 것만 저장해요
   const [opened] = useState(tabs);
   const [items, setItems] = useState(tabs);
-  const [picking, setPicking] = useState<string | null>(null);
-  const [added, setAdded] = useState<string | null>(null);
+  // 펼쳐 둔 고르기 칸 (한 번에 하나)
+  const [picking, setPicking] = useState<{ key: string; what: Picking } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
   const [pending, start] = useTransition();
@@ -60,8 +61,9 @@ function WishKinds({ tabs, onClose }: { tabs: WishTab[]; onClose: () => void }) 
   const create = () => {
     const key = newKey();
     setError(null);
-    setAdded(key);
-    setItems((list) => [...list, { key, label: "", emoji: WISH_EMOJIS[0], hidden: false }]);
+    // 새 분류는 형식부터 고르게 펼쳐 둬요
+    setPicking({ key, what: "form" });
+    setItems((list) => [...list, { key, label: "", emoji: WISH_EMOJIS[0], hidden: false, form: "todo" }]);
   };
   const save = () => {
     const next = items.map((k) => ({ ...k, label: k.label.trim() }));
@@ -71,7 +73,7 @@ function WishKinds({ tabs, onClose }: { tabs: WishTab[]; onClose: () => void }) 
     setError(null);
     const before = new Map(opened.map((k) => [k.key, k]));
     const removed = opened.filter((k) => !next.some((n) => n.key === k.key));
-    const row = ({ key, label, emoji }: WishTab) => ({ key, label, emoji });
+    const row = ({ key, label, emoji, form }: WishTab) => ({ key, label, emoji, form: toPickForm(form) });
     start(async () => {
       const res = await saveWishTabs({
         tabs: next.map(({ key, hidden }) => ({ key, hidden })),
@@ -79,7 +81,7 @@ function WishKinds({ tabs, onClose }: { tabs: WishTab[]; onClose: () => void }) 
         changed: next
           .filter((k) => {
             const old = before.get(k.key);
-            return old && (old.label !== k.label || old.emoji !== k.emoji);
+            return old && (old.label !== k.label || old.emoji !== k.emoji || old.form !== k.form);
           })
           .map(row),
         removed: removed.map((k) => k.key),
@@ -96,7 +98,7 @@ function WishKinds({ tabs, onClose }: { tabs: WishTab[]; onClose: () => void }) 
 
   return (
     <NoteSheet title="위시 분류" onClose={close} closeOnBackdrop={!changed}>
-      <p className="break-keep text-xs leading-5 text-stone-500">순서와 숨기기는 내 화면만 바뀌어요. 새로 만든 분류는 두 사람 모두에게 보여요.</p>
+      <p className="break-keep text-xs leading-5 text-stone-500">순서와 숨기기는 내 화면만 바뀌어요. 새로 만든 분류의 이름, 그림, 형식은 두 사람에게 똑같이 보여요. 형식을 바꿔도 담아 둔 건 그대로예요.</p>
       <DndContext
         id="wish-kinds"
         sensors={sensors}
@@ -121,9 +123,8 @@ function WishKinds({ tabs, onClose }: { tabs: WishTab[]; onClose: () => void }) 
               <Row
                 key={k.key}
                 item={k}
-                focus={k.key === added}
-                picking={picking === k.key}
-                onPick={() => setPicking((p) => (p === k.key ? null : k.key))}
+                picking={picking?.key === k.key ? picking.what : null}
+                onPick={(what) => setPicking((p) => (p?.key === k.key && p.what === what ? null : { key: k.key, what }))}
                 onPatch={(p) => patch(k.key, p)}
                 onRemove={() => {
                   setError(null);
@@ -153,17 +154,23 @@ function WishKinds({ tabs, onClose }: { tabs: WishTab[]; onClose: () => void }) 
 
 type RowProps = {
   item: WishTab;
-  focus: boolean;
-  picking: boolean;
-  onPick: () => void;
+  picking: Picking | null;
+  onPick: (what: Picking) => void;
   onPatch: (p: Partial<WishTab>) => void;
   onRemove: () => void;
 };
 
-function Row({ item: k, focus, picking, onPick, onPatch, onRemove }: RowProps) {
+function Row({ item: k, picking, onPick, onPatch, onRemove }: RowProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: k.key });
   const custom = isCustomWishKind(k.key);
+  const form = toPickForm(k.form);
   const name = k.label || "새 분류";
+  const nameBox = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // 아래쪽 분류를 펼치면 고르는 칸이 화면 밖에 있을 수 있어요
+  useEffect(() => {
+    if (picking) panel.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [picking]);
   return (
     <li
       ref={setNodeRef}
@@ -186,15 +193,15 @@ function Row({ item: k, focus, picking, onPick, onPatch, onRemove }: RowProps) {
             <button
               type="button"
               aria-label={`${name} 그림 바꾸기`}
-              aria-expanded={picking}
-              onClick={onPick}
-              className={cx("flex size-11 shrink-0 items-center justify-center rounded-2xl text-lg", picking ? "bg-brand-100" : "bg-brand-50")}
+              aria-expanded={picking === "emoji"}
+              onClick={() => onPick("emoji")}
+              className={cx("flex size-11 shrink-0 items-center justify-center rounded-2xl text-lg", picking === "emoji" ? "bg-brand-100" : "bg-brand-50")}
             >
               <span className={cx(k.hidden && "opacity-40")}>{k.emoji}</span>
             </button>
             <input
               value={k.label}
-              autoFocus={focus}
+              ref={nameBox}
               maxLength={WISH_LABEL_MAX}
               onChange={(e) => onPatch({ label: e.target.value })}
               aria-label={`${name} 이름`}
@@ -221,8 +228,46 @@ function Row({ item: k, focus, picking, onPick, onPatch, onRemove }: RowProps) {
           {k.hidden ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
         </button>
       </div>
-      {picking && (
-        <div className="grid grid-cols-8 gap-1 py-2">
+      {custom && (
+        <button
+          type="button"
+          aria-label={`${name} 형식 바꾸기, 지금은 ${WISH_FORMS[form].label}`}
+          aria-expanded={picking === "form"}
+          onClick={() => onPick("form")}
+          className={cx("ml-[4.75rem] flex h-9 items-center gap-1 whitespace-nowrap px-1 text-xs font-semibold", picking === "form" ? "text-brand-600" : "text-stone-500", k.hidden && "opacity-40")}
+        >
+          형식: {WISH_FORMS[form].label}
+          <ChevronDown className={cx("size-3.5 transition-transform", picking === "form" && "rotate-180")} />
+        </button>
+      )}
+      {picking === "form" && (
+        <div ref={panel} role="group" aria-label={`${name} 형식`} className="flex scroll-mb-20 flex-col gap-1.5 pb-3">
+          {WISH_FORM_KEYS.map((f) => (
+            <button
+              key={f}
+              type="button"
+              aria-pressed={form === f}
+              onClick={() => {
+                onPatch({ form: f });
+                onPick("form");
+                // 새 분류는 형식을 고르면 바로 이름을 적게 해요
+                if (!k.label) nameBox.current?.focus({ preventScroll: true });
+              }}
+              className={cx("flex items-center gap-3 rounded-2xl p-2.5 text-left", form === f ? "bg-brand-50 ring-2 ring-brand-300" : "ring-1 ring-brand-100")}
+            >
+              <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white text-xl ring-1 ring-brand-100">
+                {WISH_FORMS[f].emoji}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-stone-800">{WISH_FORMS[f].label}</span>
+                <span className="block break-keep text-xs leading-5 text-stone-500">{WISH_FORMS[f].desc}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+      {picking === "emoji" && (
+        <div ref={panel} className="grid scroll-mb-20 grid-cols-8 gap-1 py-2">
           {WISH_EMOJIS.map((e) => (
             <button
               key={e}
@@ -231,7 +276,7 @@ function Row({ item: k, focus, picking, onPick, onPatch, onRemove }: RowProps) {
               aria-pressed={k.emoji === e}
               onClick={() => {
                 onPatch({ emoji: e });
-                onPick();
+                onPick("emoji");
               }}
               className={cx("flex h-10 items-center justify-center rounded-xl text-lg", k.emoji === e && "bg-brand-100")}
             >

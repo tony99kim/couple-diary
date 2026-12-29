@@ -38,7 +38,7 @@ type Group = { title: string; items: WishItem[]; hideEmpty?: boolean };
 /**
  * 위시 목록: 왼쪽 네모로 골라서 한꺼번에 ♥를 누르거나 다녀왔어요로 바꾸거나 지우고, 칸을 누르면 자세히 보기로 가요.
  */
-export function WishList({ groups, kind, meta, partnerName }: { groups: Group[]; kind: string; meta: WishKindMeta; partnerName: string | null }) {
+export function WishList({ groups, meta, partnerName }: { groups: Group[]; meta: WishKindMeta; partnerName: string | null }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [area, setArea] = useState<string | null>(null);
@@ -56,11 +56,11 @@ export function WishList({ groups, kind, meta, partnerName }: { groups: Group[];
   const activeArea = area && areas.includes(area) ? area : null;
   const q = query.trim().toLowerCase();
   const shown = (w: WishItem) =>
-    (kind !== "place" || scope === "all" || (scope === "trip") === w.trip) &&
+    (!meta.trip || scope === "all" || (scope === "trip") === w.trip) &&
     (!activeArea || w.area === activeArea) &&
     (!q || [w.title, w.memo, w.area].some((t) => t?.toLowerCase().includes(q)));
   const visibleGroups = groups.map((g) => ({ ...g, items: g.items.filter(shown) }));
-  const filtering = !!q || !!activeArea || (kind === "place" && scope !== "all");
+  const filtering = !!q || !!activeArea || (meta.trip && scope !== "all");
 
   const isLiked = (w: WishItem) => likeOverride[w.id] ?? w.liked;
   const toggleLike = (w: WishItem) => {
@@ -156,7 +156,7 @@ export function WishList({ groups, kind, meta, partnerName }: { groups: Group[];
     });
 
   // 고른 것 중 ♥를 누를 수 있는 것: 상대가 담았고, 아직 안 다녀왔고, 아직 안 누른 것
-  const canLike = meta.shared && !!partnerName && undone.length > 0;
+  const canLike = !!meta.want && !!partnerName && undone.length > 0;
   const theirs = all.filter((w) => selected.has(w.id) && !w.mine && !w.done);
   const likeable = theirs.filter((w) => !isLiked(w)).map((w) => w.id);
   const likeAll = () => {
@@ -201,9 +201,9 @@ export function WishList({ groups, kind, meta, partnerName }: { groups: Group[];
           {notice}
         </p>
       )}
-      {(all.length > 5 || areas.length > 0 || kind === "place") && (
+      {(all.length > 5 || areas.length > 0 || meta.trip) && (
         <div className="flex flex-col gap-2.5">
-          {kind === "place" && (
+          {meta.trip && (
             <div className="grid grid-cols-3 gap-1 rounded-full bg-brand-50/70 p-1">
               {(
                 [
@@ -236,7 +236,7 @@ export function WishList({ groups, kind, meta, partnerName }: { groups: Group[];
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={kind === "place" || kind === "food" ? "이름·메모·동네로 찾기" : "이름·메모로 찾기"}
+                placeholder={meta.area ? "이름·메모·동네로 찾기" : "이름·메모로 찾기"}
                 className={cx(inputClass, "pl-10")}
               />
             </label>
@@ -317,7 +317,7 @@ export function WishList({ groups, kind, meta, partnerName }: { groups: Group[];
                         onClick={(e) => e.stopPropagation()}
                         className="mt-2 inline-flex max-w-full items-center gap-1 truncate rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600"
                       >
-                        {kind === "place" ? <MapPin className="size-3.5 shrink-0" /> : <ExternalLink className="size-3.5 shrink-0" />}
+                        {meta.trip ? <MapPin className="size-3.5 shrink-0" /> : <ExternalLink className="size-3.5 shrink-0" />}
                         <span className="truncate">{w.urlLabel}</span>
                       </a>
                     )}
@@ -338,7 +338,7 @@ export function WishList({ groups, kind, meta, partnerName }: { groups: Group[];
                       <p className="mt-1.5 text-[11px] text-stone-400">{[w.visited, w.by].filter(Boolean).join(" · ")}</p>
                     )}
                   </div>
-                  {meta.shared && !w.mine && !w.done && partnerName ? (
+                  {meta.want && !w.mine && !w.done && partnerName ? (
                     <button
                       type="button"
                       aria-pressed={isLiked(w)}
