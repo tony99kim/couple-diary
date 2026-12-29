@@ -650,6 +650,37 @@ export async function likeWish(id: string, want: boolean): Promise<{ gone?: bool
   return {};
 }
 
+/** 목록에서 고른 것들에 한꺼번에 "나도 가고 싶어 ♥". 상대가 담은 것 중 아직 안 누른 것에만 남고, 알림은 한 번만 가요. */
+export async function likeWishes(ids: string[]): Promise<{ count: number }> {
+  const { user, me, partner, supabase } = await getPeople();
+  const list = ids.filter((id) => typeof id === "string").slice(0, 200);
+  if (list.length === 0) return { count: 0 };
+  const { data, error } = await supabase
+    .from("wishes")
+    .update({ liked_at: new Date().toISOString() })
+    .in("id", list)
+    .neq("author_id", user.id)
+    .not("kind", "in", PERSONAL_KINDS)
+    .eq("done", false)
+    .is("liked_at", null)
+    .select("id, title, kind");
+  if (error) throw new Error("저장하지 못했어요.");
+  if (data.length > 0) {
+    const w = data[0];
+    const k = wishMeta(w.kind, isBuiltinWishKind(w.kind) ? [] : (await getWishTabs()).custom) ?? WISH_KINDS.place;
+    const more = data.length > 1;
+    notifyPartner(
+      partner?.id,
+      `♥ ${displayName(me)}도 ${k.want} 싶대요`,
+      `${k.emoji} ${w.title}${more ? ` 외 ${data.length - 1}개` : ""}`,
+      more ? `/wish?kind=${w.kind}` : `/wish/${w.id}`,
+      `wish-like-${w.id}`,
+    );
+  }
+  revalidatePath("/wish", "layout");
+  return { count: data.length };
+}
+
 /** 상대의 받고 싶은 선물을 "내가 준비할게"로 몰래 찜해요. 찜한 사람에게만 보여요 (알림도 안 가요). */
 export async function reserveGift(id: string, want: boolean): Promise<{ gone?: boolean }> {
   const { user, supabase } = await getMe();
