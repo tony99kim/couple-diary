@@ -11,6 +11,13 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 30,
+    date: "2026-12-30",
+    title: "아침에 잠 시간도 바로",
+    quiet: true,
+    items: [{ q: "홈에서 잠 적기", a: "컨디션을 기록하는 사람은 아침 컨디션 창 맨 위에서 몇 시간 잤는지도 바로 적을 수 있어요. 평소 시간이면 한 번만 눌러요." }],
+  },
+  {
     no: 29,
     date: "2026-12-30",
     title: "진료 때 보여 주기",
