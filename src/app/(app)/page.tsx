@@ -13,6 +13,7 @@ import { Badge, Card, Loading, SectionTitle, cx } from "@/components/ui";
 import { InviteCard } from "@/components/invite-card";
 import { MoodActions } from "@/components/mood-actions";
 import { MoodCard } from "@/components/mood-card";
+import { SavedHomeDone } from "@/components/saved-home";
 import { StartCard } from "@/components/start-card";
 import { TogetherCard } from "@/components/together-card";
 import { ASK_AGAIN_HOURS, ASK_SHOW_HOURS, canAsk, needActive } from "@/lib/mood";
@@ -128,6 +129,8 @@ async function HomeContent() {
 
   return (
     <>
+      <SavedHomeDone stamp={new Date().getTime()} />
+
       {/* 오래 안 열었어도 창이 너무 길지 않게 최근 다섯 번까지만 */}
       <UpdatePopup releases={releasesFor(!!dots.mine).filter((r) => !r.quiet).slice(0, 5)} isNew={!me.mood_updated_at} />
 
@@ -182,7 +185,7 @@ async function HomeContent() {
       </section>
 
       {/* 오늘의 기도 */}
-      <Card id="prayer" className="scroll-mt-6">
+      <Card id="prayer" className="scroll-mt-(--jump-top)">
         <SectionTitle
           icon={<HandHeart className="size-4" />}
           action={
@@ -234,7 +237,7 @@ async function HomeContent() {
       </Card>
 
       {/* 오늘의 질문 */}
-      <Card id="question" className="scroll-mt-6 bg-gradient-to-br from-white to-brand-50/60">
+      <Card id="question" className="scroll-mt-(--jump-top) bg-gradient-to-br from-white to-brand-50/60">
         <SectionTitle
           icon={<MessageCircleHeart className="size-4" />}
           action={

@@ -8,6 +8,7 @@ import { TogetherForm } from "@/components/together-form";
 import { MAX } from "@/lib/limits";
 import { josa } from "@/lib/josa";
 import { todayKST } from "@/lib/time";
+import { HashJump } from "@/components/hash-jump";
 import { LogoutButton } from "@/components/logout-button";
 import { PushKinds } from "@/components/push-kinds";
 import { PushToggle } from "@/components/push-toggle";
@@ -37,6 +38,7 @@ async function Content() {
   const viewer = me.gender === "m";
   return (
     <div className="flex flex-col gap-8">
+      <HashJump />
       <Section title="나와 우리">
         <Card>
           <SectionTitle icon={<UserRound className="size-4" />}>내 정보</SectionTitle>
@@ -47,7 +49,7 @@ async function Content() {
             </div>
           </SafeForm>
           <p className="mt-2 px-1 text-xs text-stone-400">{partner ? `${displayName(partner)}의 화면에 이 이름으로 보여요.` : "상대방 화면에 이 이름으로 보여요."}</p>
-          <div id="birthday" className="mt-4 scroll-mt-6 border-t border-brand-100 pt-4">
+          <div id="birthday" className="mt-4 scroll-mt-(--jump-top) border-t border-brand-100 pt-4">
             <p className="mb-2 px-1 text-sm font-semibold text-stone-600">생일</p>
             <BirthdayForm value={me.birthday} partnerName={displayName(partner)} thisYear={Number(todayKST().slice(0, 4))} />
           </div>
@@ -62,13 +64,13 @@ async function Content() {
           <LinkRow href="/cycle" icon={<Flower2 className="size-4" />} title={viewer ? `${displayName(partner)} 챙김 달력` : "챙김 달력"} desc={viewer ? "다음 월경 예정일과 챙길 것을 봐요" : "다음 월경 예정일과 배란 예상일을 계산해요"} />
         </Rows>
         <Card>
-          <div id="together" className="scroll-mt-6" />
+          <div id="together" className="scroll-mt-(--jump-top)" />
           <SectionTitle icon={<CalendarHeart className="size-4" />}>사귄 날</SectionTitle>
           <TogetherForm since={since ?? ""} today={todayKST()} />
         </Card>
       </Section>
       <Section title="알림과 화면">
-        <Card id="push" className="scroll-mt-6">
+        <Card id="push" className="scroll-mt-(--jump-top)">
           <SectionTitle icon={<Bell className="size-4" />}>알림</SectionTitle>
           <PushToggle />
           {/* 못 불러오면 전부 켜진 것처럼 보이지 않게 감춰요 */}

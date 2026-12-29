@@ -7,6 +7,9 @@
   --onink: #ffffff;
   --glow-1: #ffe4ea;
   --glow-2: #fff0e2;
+  --page-top: calc(env(safe-area-inset-top, 0px) + 7rem);
+  /* 칸으로 바로 내려갈 때(#prayer 등): 위 여백을 빼서 칸이 화면 맨 위 가까이에 와요 */
+  --jump-top: calc(1.5rem - var(--page-top));
 }
 
 /* 다크 모드: 설정에서 고르면 html[data-theme] 로 켜져요 (기본은 밝게) */
@@ -162,6 +165,10 @@ html[data-theme="dark"] .text-brand-600 {
 
 html {
   -webkit-tap-highlight-color: transparent;
+  /* 다른 화면으로 가면 늘 맨 위에서 시작하게.
+     Next.js는 새 화면의 첫 줄이 이미 보이면 맨 위로 올리지 않아요. 불러오는 동안의 짧은 화면에서는 그 첫 줄이 늘 보여서,
+     내용이 다 뜨면 앞 화면에서 내려가 있던 자리로 돌아가 버렸어요. 첫 줄 위 여백(버튼 줄 포함)보다 크게 잡으면 늘 올려 줘요. */
+  scroll-padding-top: var(--page-top);
 }
 
 body {
@@ -204,4 +211,15 @@ html[data-bottom-bar] .scroll-top {
   html[data-bottom-bar] {
     scroll-padding-bottom: 11rem;
   }
+}
+
+/* 앱을 켜고 저장해 둔 홈이 보이는 잠깐 동안, 예전 내용을 누르지 않게 (saved-home.tsx) */
+html[data-saved] main {
+  pointer-events: none;
+}
+.saved-note {
+  display: none;
+}
+html[data-saved] .saved-note {
+  display: flex;
 }
