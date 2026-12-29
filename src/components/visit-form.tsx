@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { unstable_rethrow } from "next/navigation";
 import { recordVisit, unvisitWish } from "@/app/actions";
 import { PhotoPicker } from "@/components/photo-picker";
@@ -23,16 +23,18 @@ type Props = {
   kind: string;
   today: string;
   initial: Visit;
+  /** 위쪽 칸에 같이 넣을 것 (메모, 링크, 일정 버튼) */
+  children?: ReactNode;
 };
 
-/** 방문 상태: 처음엔 "아직 안 가봤어요", 다녀오면 날짜·사진·후기를 남겨요 */
-export function VisitForm({ id, kind, today, initial }: Props) {
+/** 자세히 보기의 큰 칸. "다녀왔어요"를 누르면 아래에 날짜·사진·후기 칸이 열리고, 저장한 뒤에는 거기서 취소해요. */
+export function VisitForm({ id, kind, today, initial, children }: Props) {
   const words =
     kind === "food"
-      ? { not: "아직 안 먹어봤어요", yes: "먹었어요", when: "언제 먹었어요?", undo: "안 먹어본 걸로 바꾸기", again: "또 먹고 싶어요" }
+      ? { yes: "먹었어요", when: "언제 먹었어요?", again: "또 먹고 싶어요" }
       : kind !== "place"
-        ? { not: "아직 안 했어요", yes: "했어요", when: "언제 했어요?", undo: "안 한 걸로 바꾸기", again: "또 하고 싶어요" }
-        : { not: "아직 안 가봤어요", yes: "다녀왔어요", when: "언제 갔어요?", undo: "안 가본 걸로 바꾸기", again: "또 가고 싶어요" };
+        ? { yes: "했어요", when: "언제 했어요?", again: "또 하고 싶어요" }
+        : { yes: "다녀왔어요", when: "언제 갔어요?", again: "또 가고 싶어요" };
   const [visited, setVisited] = useState(initial.done);
   const [date, setDate] = useState(initial.visited_on ?? today);
   const [review, setReview] = useState(initial.review ?? "");
@@ -111,88 +113,93 @@ export function VisitForm({ id, kind, today, initial }: Props) {
     });
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card>
-        <p className="mb-3 text-sm font-semibold text-stone-600">{kind === "place" || kind === "food" ? "방문 여부" : "해 봤나요?"}</p>
-        <div className="grid grid-cols-2 gap-1 rounded-full bg-brand-50/70 p-1">
-          {[false, true].map((v) => (
-            <button
-              key={String(v)}
-              type="button"
-              onClick={() => setVisited(v)}
-              className={cx(
-                "whitespace-nowrap rounded-full py-2.5 text-sm font-semibold transition",
-                visited === v ? "bg-white text-brand-600 shadow-soft" : "text-stone-500",
-              )}
-            >
-              {v ? `✅ ${words.yes}` : words.not}
-            </button>
-          ))}
-        </div>
-        {!visited && !initial.done && (
-          <p className="mt-3 px-1 text-sm text-stone-400">
-            {kind === "place" || kind === "food" ? "다녀오면" : "하고 나면"} &lsquo;{words.yes}&rsquo;를 눌러 날짜와 사진을 남길 수 있어요.
-          </p>
-        )}
-      </Card>
+    <>
+      {(children || !visited) && (
+        <Card className="flex flex-col gap-3">
+          {children}
+          {!visited && (
+            <Button type="button" size="lg" onClick={() => setVisited(true)}>
+              {words.yes}
+            </Button>
+          )}
+        </Card>
+      )}
 
       {visited && (
-        <>
-          <Card>
-            <p className="mb-2 text-sm font-semibold text-stone-600">{words.when}</p>
+        <Card className="flex flex-col gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[15px] font-bold text-stone-800">✅ {words.yes}</p>
+            {initial.done ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="neutral"
+                disabled={pending || uploading}
+                onClick={() =>
+                  run(async () => {
+                    const fd = new FormData();
+                    fd.set("id", id);
+                    await unvisitWish(fd);
+                  })
+                }
+              >
+                {words.yes} 취소
+              </Button>
+            ) : (
+              <Button type="button" size="sm" variant="neutral" disabled={pending || uploading} onClick={() => setVisited(false)}>
+                닫기
+              </Button>
+            )}
+          </div>
+          <label className="flex items-center gap-3">
+            <span className="shrink-0 text-sm font-semibold text-stone-600">{words.when}</span>
             <input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} className={inputClass} />
-          </Card>
-          <Card className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-semibold text-stone-600">별점 (선택)</p>
-              <div className="flex" role="radiogroup" aria-label="별점">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    role="radio"
-                    aria-checked={rating === n}
-                    aria-label={`${n}점`}
-                    onClick={() => setRating(rating === n ? null : n)}
-                    className={cx("px-0.5 text-[26px] leading-none transition active:scale-90", rating && n <= rating ? "text-amber-400" : "text-stone-200")}
-                  >
-                    ★
-                  </button>
-                ))}
-              </div>
+          </label>
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
+            <div className="-ml-0.5 flex" role="radiogroup" aria-label="별점">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={rating === n}
+                  aria-label={`${n}점`}
+                  onClick={() => setRating(rating === n ? null : n)}
+                  className={cx("px-0.5 text-[26px] leading-none transition active:scale-90", rating && n <= rating ? "text-amber-400" : "text-stone-200")}
+                >
+                  ★
+                </button>
+              ))}
             </div>
             <button
               type="button"
               aria-pressed={again}
               onClick={() => setAgain(!again)}
               className={cx(
-                "flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full py-2.5 text-sm font-semibold transition active:scale-[0.98]",
+                "whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-semibold transition active:scale-[0.98]",
                 again ? "bg-brand-500 text-onbrand" : "bg-brand-50 text-brand-600",
               )}
             >
               🔁 {words.again}
               {again && " ✓"}
             </button>
-          </Card>
-          <Card>
-            <p className="mb-2 text-sm font-semibold text-stone-600">사진 (선택)</p>
-            <PhotoPicker
-              value={photos}
-              onChange={(next) => {
-                uploads.track(next);
-                setPhotos(next);
-              }}
-              onBusy={setUploading}
-            />
-          </Card>
-          <Card>
-            <p className="mb-2 text-sm font-semibold text-stone-600">한 줄 후기 (선택)</p>
+          </div>
+          <PhotoPicker
+            value={photos}
+            onChange={(next) => {
+              uploads.track(next);
+              setPhotos(next);
+            }}
+            onBusy={setUploading}
+          />
+          <div>
             <textarea
+              aria-label="한 줄 후기"
               ref={(el) => grow(el)}
               value={review}
               onChange={(e) => setReview(e.target.value)}
               maxLength={MAX.review}
-              placeholder={kind === "place" || kind === "food" ? "분위기, 맛, 다음에 또 올지…" : "어땠는지, 또 하고 싶은지…"}
+              placeholder={kind === "place" || kind === "food" ? "한 줄 후기: 분위기, 맛, 다음에 또 올지…" : "한 줄 후기: 어땠는지, 또 하고 싶은지…"}
               className={`${inputClass} field-sizing-content min-h-24 scroll-mb-44 resize-none`}
             />
             {theirReview && (
@@ -202,53 +209,38 @@ export function VisitForm({ id, kind, today, initial }: Props) {
                 {theirReview}
               </p>
             )}
-          </Card>
-        </>
-      )}
-
-      {error && <p className="px-2 text-sm text-danger-600">{error}</p>}
-
-      {visited ? (
-        <Button size="lg" className={cx(floating && "sticky bottom-24 z-10")} disabled={pending || uploading} onClick={() =>
-            run(async () => {
-              uploads.start();
-              try {
-                const res = await recordVisit({ id, visited_on: date, review, photos, rating, again, base: { ...base, visited_on: base.visited_on ?? today } });
-                // 지워진 위시였으면 서버가 사진을 이미 정리했어요
-                uploads.done(true);
-                return res;
-              } catch (e) {
-                uploads.done(false);
-                // 잘 저장되면 목록으로 넘어가는 신호가 여기로 와요
-                try {
-                  unstable_rethrow(e);
-                } catch {
-                  dropKept(keptKey);
-                }
-                throw e;
-              }
-            })
-          }>
-          {pending ? "저장 중…" : uploading ? "사진 올리는 중…" : `${words.yes} 저장하기`}
-        </Button>
-      ) : (
-        initial.done && (
+          </div>
           <Button
             size="lg"
-            variant="soft"
-            disabled={pending}
+            className={cx(floating && "sticky bottom-24 z-10")}
+            disabled={pending || uploading}
             onClick={() =>
               run(async () => {
-                const fd = new FormData();
-                fd.set("id", id);
-                await unvisitWish(fd);
+                uploads.start();
+                try {
+                  const res = await recordVisit({ id, visited_on: date, review, photos, rating, again, base: { ...base, visited_on: base.visited_on ?? today } });
+                  // 지워진 위시였으면 서버가 사진을 이미 정리했어요
+                  uploads.done(true);
+                  return res;
+                } catch (e) {
+                  uploads.done(false);
+                  // 잘 저장되면 목록으로 넘어가는 신호가 여기로 와요
+                  try {
+                    unstable_rethrow(e);
+                  } catch {
+                    dropKept(keptKey);
+                  }
+                  throw e;
+                }
               })
             }
           >
-            {pending ? "바꾸는 중…" : words.undo}
+            {pending ? "저장 중…" : uploading ? "사진 올리는 중…" : `${words.yes} 저장하기`}
           </Button>
-        )
+        </Card>
       )}
-    </div>
+
+      {error && <p role="alert" className="px-2 text-sm text-danger-600">{error}</p>}
+    </>
   );
 }

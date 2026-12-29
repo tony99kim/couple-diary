@@ -11,6 +11,17 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 22,
+    date: "2026-12-30",
+    title: "위시 화면을 한눈에",
+    quiet: true,
+    items: [
+      { q: "담은 것 자세히 보기", a: "흩어져 있던 칸을 하나로 모았어요. 링크, 일정 짜기, 다녀왔어요를 큰 버튼으로 바로 눌러요." },
+      { q: "다녀온 기록", a: "날짜, 별점, 사진, 후기를 한 칸에서 적고, 표시를 되돌릴 때는 같은 칸의 ‘다녀왔어요 취소’를 눌러요." },
+      { q: "위시 삭제", a: "실수로 누르지 않게 ‘수정’ 안으로 옮겼어요." },
+    ],
+  },
+  {
     no: 21,
     date: "2026-12-30",
     title: "일기 넘기기를 더 자연스럽게",
