@@ -1,14 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { Check, CloudUpload, Lock, Users } from "lucide-react";
+import { Check, CloudUpload, ImagePlus, Lock, Users } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
 import { discardDraft, publishDiary, saveDraft } from "@/app/actions";
 import { useBottomBar } from "@/lib/bottom-bar";
 import { setLeaveGuard } from "@/lib/leave-guard";
 import { useBackClose } from "@/lib/use-back-close";
 import { Button, cx } from "@/components/ui";
-import { PhotoPicker } from "@/components/photo-picker";
+import { PhotoPicker, type PhotoPickerHandle } from "@/components/photo-picker";
+import { grow } from "@/lib/grow";
 import { MAX } from "@/lib/limits";
 import { josa } from "@/lib/josa";
 
@@ -56,6 +57,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
   const dirty = useRef(false);
   const publishingRef = useRef(false);
   const [uploading, setUploading] = useState(false);
+  const picker = useRef<PhotoPickerHandle>(null);
   // 서버가 준 초안 번호. 화면이 다시 그려지기 전에도 바로 쓸 수 있게 따로 들고 있어요.
   const idRef = useRef<string | null>(initial?.id ?? null);
   // 진행 중인 임시저장. 겹쳐 보내면 초안이 두 개 생겨서, 앞의 것이 끝난 뒤에 보내요.
@@ -87,6 +89,9 @@ export function DiaryEditor({ partnerName, initial }: Props) {
     dirty.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const area = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => grow(area.current), [content]);
 
   // 고칠 때마다 이 기기에 바로 보관
   useEffect(() => {
@@ -307,18 +312,21 @@ export function DiaryEditor({ partnerName, initial }: Props) {
         />
         <div className="my-3 h-px bg-brand-100" />
         <textarea
+          ref={area}
           value={content}
           onChange={(e) => {
             setContent(e.target.value);
             touch();
           }}
           rows={14}
+          // 글이 길어지면 칸도 길어져요. 안쪽에서 따로 움직이지 않아서 앞에 쓴 글을 보기 쉬워요.
           maxLength={MAX.diary}
           placeholder="오늘 하루는 어땠어?"
-          className="w-full resize-none bg-transparent text-[16px] leading-7 text-stone-700 outline-none placeholder:text-stone-300"
+          className="block field-sizing-content min-h-56 w-full scroll-mb-44 resize-none bg-transparent text-[16px] leading-7 text-stone-700 outline-none placeholder:text-stone-300"
         />
         <div className="mt-2 border-t border-brand-100 pt-3">
           <PhotoPicker
+            ref={picker}
             value={photos}
             onChange={(p) => {
               setPhotos(p);
@@ -368,18 +376,18 @@ export function DiaryEditor({ partnerName, initial }: Props) {
       )}
 
       <div className="sticky bottom-24 z-10 flex items-center gap-2 rounded-full bg-white/95 p-1.5 pl-4 shadow-soft ring-1 ring-brand-100 backdrop-blur">
-        <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate text-xs text-stone-400">
+        <span className="flex min-w-0 flex-1 items-center gap-1 break-keep text-xs leading-4 text-stone-400">
           {isDraftMode ? (
             status === "saving" ? (
               "저장 중…"
             ) : status === "saved" ? (
               <>
-                <Check className="size-3.5 text-emerald-500" /> {savedAt ? `${savedAt} 임시저장됨` : "임시저장됨"}
+                <Check className="size-3.5 shrink-0 text-emerald-500" /> {savedAt ? `${savedAt} 임시저장됨` : "임시저장됨"}
               </>
             ) : offline ? (
-              "인터넷 연결 없음 · 이 기기에 보관 중"
+              "연결 끊김, 기기에 보관 중"
             ) : status === "error" ? (
-              "저장 실패, 다시 시도해 주세요"
+              "저장하지 못했어요"
             ) : (
               "자동으로 임시저장돼요"
             )
@@ -387,6 +395,15 @@ export function DiaryEditor({ partnerName, initial }: Props) {
             "수정 중"
           )}
         </span>
+        <button
+          type="button"
+          aria-label="사진 넣기"
+          disabled={photos.length >= 6}
+          onClick={() => picker.current?.open()}
+          className="flex size-10 shrink-0 items-center justify-center rounded-full text-brand-500 active:bg-brand-50 disabled:opacity-30"
+        >
+          <ImagePlus className="size-5" />
+        </button>
         {isDraftMode && (
           <Button type="button" variant="soft" size="sm" onClick={save} disabled={status === "saving"}>
             <CloudUpload className="size-4" /> 임시저장

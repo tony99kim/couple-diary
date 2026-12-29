@@ -28,10 +28,12 @@ export function dropKept(key: string) {
 }
 
 /**
- * 입력칸 하나의 쓰던 글을 보관해요. saved는 이미 저장된 글이에요.
+ * 입력칸 하나의 쓰던 글을 보관해요. stored는 이미 저장된 글이에요.
  * 보관한 뒤 저장된 글이 바뀌었으면(다른 기기에서 보냈거나 고쳤으면) 되살리지 않아요.
  */
-export function useKept(key: string, saved = "") {
+export function useKept(key: string, stored = "") {
+  // 폼으로 보낸 줄바꿈은 \r\n으로 저장돼서, 입력칸의 글(\n)과 맞춰 비교해요
+  const saved = stored.replaceAll("\r\n", "\n");
   const restore = useCallback(
     (el: HTMLInputElement | HTMLTextAreaElement | null) => {
       if (!el || el.value !== saved) return;

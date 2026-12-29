@@ -102,10 +102,15 @@ test("업데이트 소식은 새것이 위에 있고 번호가 하나씩 이어�
   });
 });
 
-test("업데이트 팝업은 안 본 소식만, 처음 보는 기기에서는 하나만 보여요", () => {
-  const list = [{ no: 3 }, { no: 2 }, { no: 1 }];
-  assert.deepEqual(unseenReleases(list, null), [{ no: 3 }]);
-  assert.deepEqual(unseenReleases(list, 1), [{ no: 3 }, { no: 2 }]);
+test("업데이트 팝업은 안 본 소식만, 처음 보는 기기에서는 요즘 것만 보여요", () => {
+  const list = [
+    { no: 3, date: "2027-01-01" },
+    { no: 2, date: "2026-12-30" },
+    { no: 1, date: "2026-12-29" },
+  ];
+  assert.deepEqual(unseenReleases(list, null), list.slice(0, 2));
+  assert.deepEqual(unseenReleases(list, 1), list.slice(0, 2));
+  assert.deepEqual(unseenReleases([], null), []);
   assert.deepEqual(unseenReleases(list, 3), []);
 });
 

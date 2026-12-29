@@ -27,7 +27,7 @@ export default function DiaryPage(props: PageProps<"/diary/[id]">) {
 
 async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
   const { id } = await params;
-  const { edit } = await searchParams;
+  const { edit, f } = await searchParams;
   const { user, me, partner, supabase } = await getPeople();
 
   const [{ data: diary }, { data: comments }, { data: reactions }] = await Promise.all([
@@ -46,8 +46,15 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
     return <DiaryEditor partnerName={partnerName} initial={diary} />;
   }
 
-  // 앞뒤로 쓴 일기 (볼 수 있는 것만 와요)
-  const around = () => supabase.from("diaries").select("id, created_at").eq("is_draft", false).limit(1);
+  // 앞뒤로 쓴 일기 (볼 수 있는 것만 와요). 목록에서 "나"처럼 골라 보다 왔으면 그 안에서만 넘어가요.
+  const filter = f === "mine" || f === "partner" || f === "private" ? f : null;
+  const around = () => {
+    let q = supabase.from("diaries").select("id, created_at").eq("is_draft", false).limit(1);
+    if (filter === "partner") q = q.neq("author_id", user.id);
+    else if (filter) q = q.eq("author_id", user.id);
+    if (filter === "private") q = q.eq("is_private", true);
+    return q;
+  };
   const [photoUrls, { data: older }, { data: newer }] = await Promise.all([
     signPhotos(supabase, diary.photos ?? []),
     around().lt("created_at", diary.created_at).order("created_at", { ascending: false }),
@@ -58,7 +65,7 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
   const theyLiked = !!reactions?.some((r) => r.user_id !== user.id);
 
   return (
-    <DiaryTurn id={id} prev={neighbor(older)} next={neighbor(newer)}>
+    <DiaryTurn id={id} query={filter ? `?f=${filter}` : ""} prev={neighbor(older)} next={neighbor(newer)}>
       <Card className="p-6">
         <div className="mb-4 flex items-center gap-2">
           <span className={cx("flex size-9 items-center justify-center rounded-full text-sm font-bold", mine ? "bg-stone-100 text-stone-500" : "bg-brand-100 text-brand-600")}>

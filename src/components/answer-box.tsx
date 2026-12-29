@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Pencil } from "lucide-react";
 import { saveAnswer } from "@/app/actions";
 import { MAX } from "@/lib/limits";
 import { useKept } from "@/lib/kept-text";
+import { grow } from "@/lib/grow";
 import { cx, inputClass } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
 
@@ -27,6 +28,13 @@ export function AnswerBox({
   const [kept, setKept] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const { restore, onInput, drop } = useKept(`answer:${day}`, content ?? "");
+  const area = useCallback(
+    (el: HTMLTextAreaElement | null) => {
+      restore(el);
+      grow(el);
+    },
+    [restore],
+  );
 
   if (content && !editing) {
     return (
@@ -36,7 +44,7 @@ export function AnswerBox({
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="-my-1 flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold text-stone-400 active:bg-stone-100"
+            className="-my-3 -mr-2 flex items-center gap-1 rounded-full px-3 py-3 text-[11px] font-semibold text-stone-400 active:bg-stone-100"
           >
             <Pencil className="size-3" /> 수정
           </button>
@@ -65,8 +73,11 @@ export function AnswerBox({
       {hint}
       <input type="hidden" name="date" value={day} />
       <textarea
-        ref={restore}
-        onInput={onInput}
+        ref={area}
+        onInput={(e) => {
+          onInput(e);
+          grow(e.currentTarget);
+        }}
         name="content"
         required
         maxLength={MAX.answer}
@@ -74,7 +85,7 @@ export function AnswerBox({
         defaultValue={kept ?? content ?? ""}
         autoFocus={editing}
         placeholder="내 답을 적어 주세요"
-        className={cx(inputClass, "resize-none")}
+        className={cx(inputClass, "field-sizing-content min-h-20 resize-none leading-6")}
       />
       {error && <p role="alert" className="px-1 text-xs font-semibold text-danger-600">저장하지 못했어요. 쓰던 답은 그대로 있어요. 잠시 뒤 다시 눌러 주세요.</p>}
       <div className="flex justify-end gap-2">

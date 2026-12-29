@@ -72,10 +72,13 @@ async function PrayerList({ searchParams }: PageProps<"/prayer">) {
             <Card className="p-4">
               <p className="mb-3 text-xs font-bold text-stone-400">{day === today ? "오늘" : formatDay(day)}</p>
               <div className="flex flex-col gap-2">
-                <Bubble from={`${me_} → ${them}`} text={p.mine?.content} mine>
-                  {p.mine && liked(p.mine.id, false) && <span className="text-[11px] font-semibold text-brand-500">♥ {them}</span>}
-                </Bubble>
-                {partner && (
+                {/* 지난 날은 쓴 기도만 보여 줘요 (빈 칸까지 나오면 목록이 너무 길어져요) */}
+                {(p.mine || day === today) && (
+                  <Bubble from={`${me_} → ${them}`} text={p.mine?.content} mine>
+                    {p.mine && liked(p.mine.id, false) && <span className="text-[11px] font-semibold text-brand-500">♥ {them}</span>}
+                  </Bubble>
+                )}
+                {partner && (p.theirs || day === today) && (
                   <Bubble from={`${them} → ${me_}`} text={p.theirs?.content}>
                     {p.theirs && <HeartButton type="prayer" id={p.theirs.id} size="sm" mine={liked(p.theirs.id, true)} theirs={false} />}
                   </Bubble>
@@ -94,7 +97,7 @@ function Bubble({ from, text, mine, children }: { from: string; text?: string; m
     <div className={cx("flex items-start gap-2 rounded-2xl px-4 py-3", mine ? "bg-stone-50" : "bg-amber-50/70")}>
       <div className="min-w-0 flex-1">
         <p className={cx("text-[11px] font-semibold", mine ? "text-stone-400" : "text-amber-600")}>{from}</p>
-        <p className={cx("mt-0.5 text-[15px] leading-6", text ? "text-stone-800" : "text-stone-400")}>{text ?? "이 날은 기도가 없어요"}</p>
+        <p className={cx("mt-0.5 whitespace-pre-wrap text-[15px] leading-6", text ? "text-stone-800" : "text-stone-400")}>{text ?? "아직 없어요"}</p>
       </div>
       {children}
     </div>

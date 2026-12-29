@@ -1,3 +1,5 @@
+import { shiftDay } from "./time.ts";
+
 /** 이 기기에서 마지막으로 본 업데이트 소식의 번호 */
 const KEY = "updates-seen";
 
@@ -19,8 +21,10 @@ export function writeSeen(no: number) {
 
 /**
  * 팝업에 띄울 소식. releases는 새것부터.
- * seen이 null이면 이 기기에서 처음이에요. 지난 소식을 쏟아 내지 않게 가장 새로운 것 하나만 보여 줘요.
+ * seen이 null이면 이 기기에서 처음이에요. 지난 소식을 쏟아 내지 않게 가장 새로운 날과 그 앞 이틀 것만 보여 줘요.
  */
-export function unseenReleases<T extends { no: number }>(releases: T[], seen: number | null): T[] {
-  return seen === null ? releases.slice(0, 1) : releases.filter((r) => r.no > seen);
+export function unseenReleases<T extends { no: number; date: string }>(releases: T[], seen: number | null): T[] {
+  if (seen !== null) return releases.filter((r) => r.no > seen);
+  const from = releases[0] ? shiftDay(releases[0].date, -2) : "";
+  return releases.filter((r) => r.date >= from);
 }

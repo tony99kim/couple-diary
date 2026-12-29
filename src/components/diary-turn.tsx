@@ -11,7 +11,7 @@ import { markSiblingMove, setArrival, takeArrival } from "@/lib/sibling-move";
 export type Neighbor = { id: string; date: string } | null;
 
 /** 일기 하나. 왼쪽으로 밀면 다음(더 나중에 쓴) 일기, 오른쪽으로 밀면 이전 일기로 가요. */
-export function DiaryTurn({ id, prev, next, children }: { id: string; prev: Neighbor; next: Neighbor; children: ReactNode }) {
+export function DiaryTurn({ id, query, prev, next, children }: { id: string; /** 옆 일기 주소에 이어 붙일 것 */ query: string; prev: Neighbor; next: Neighbor; children: ReactNode }) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
   const [pending, start] = useTransition();
@@ -27,13 +27,13 @@ export function DiaryTurn({ id, prev, next, children }: { id: string; prev: Neig
     if (!to) return;
     setArrival(to.id, way);
     markSiblingMove();
-    start(() => router.replace(`/diary/${to.id}`));
+    start(() => router.replace(`/diary/${to.id}${query}`));
   };
   const link = (to: Neighbor, way: 1 | -1) =>
     to ? (
       <Link
         replace
-        href={`/diary/${to.id}`}
+        href={`/diary/${to.id}${query}`}
         aria-label={`${way === 1 ? "다음" : "이전"} 일기, ${to.date}`}
         onNavigate={(e) => {
           e.preventDefault();

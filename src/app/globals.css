@@ -198,3 +198,10 @@ html[data-bottom-bar] .scroll-top {
   40% { transform: scale(1.35) rotate(-8deg); }
   100% { transform: scale(1); }
 }
+
+/* PC에서 긴 글을 쓸 때, 쓰는 줄이 아래에 떠 있는 막대에 가리지 않게 (휴대폰은 키보드가 막대를 덮어서 필요 없어요) */
+@media (hover: hover) and (pointer: fine) {
+  html[data-bottom-bar] {
+    scroll-padding-bottom: 11rem;
+  }
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { DndContext, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type Modifier } from "@dnd-kit/core";
 import { SortableContext, arrayMove, horizontalListSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -9,18 +9,24 @@ import { discardUploads } from "@/app/actions";
 import { ScrollRow } from "@/components/scroll-row";
 import { cx } from "@/components/ui";
 import { compressImage } from "@/lib/image";
+import { smoothScroll } from "@/lib/scroll-top";
 import { thumbPath, thumbSrc } from "@/lib/photo-path";
 
-type Props = { value: string[]; onChange: (paths: string[]) => void; max?: number; /** 사진을 올리는 중인지 (그동안 저장 버튼을 막아요) */ onBusy?: (busy: boolean) => void };
+/** 다른 곳에 둔 버튼으로 사진 고르기 */
+export type PhotoPickerHandle = { open: () => void };
+
+type Props = { ref?: Ref<PhotoPickerHandle>; value: string[]; onChange: (paths: string[]) => void; max?: number; /** 사진을 올리는 중인지 (그동안 저장 버튼을 막아요) */ onBusy?: (busy: boolean) => void };
 
 /** 한 줄이라 옆으로만 움직여요 */
 const onlySideways: Modifier = ({ transform }) => ({ ...transform, y: 0 });
 
-export function PhotoPicker({ value, onChange, max = 6, onBusy }: Props) {
+export function PhotoPicker({ ref, value, onChange, max = 6, onBusy }: Props) {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useImperativeHandle(ref, () => ({ open: () => input.current?.click() }), []);
   const sensors = useSensors(
     // 꾹 눌러야 집혀요. 그 전에 손가락이 움직이면 평소처럼 줄이 옆으로 넘어가요.
     useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
@@ -43,6 +49,8 @@ export function PhotoPicker({ value, onChange, max = 6, onBusy }: Props) {
   async function onFiles(files: FileList | null) {
     if (!files?.length) return;
     setError(null);
+    // 긴 글 아래에 있어도 올라가는 사진이 보이게
+    box.current?.scrollIntoView({ block: "nearest", behavior: smoothScroll() });
     onBusy?.(true);
     try {
       await upload(files);
@@ -91,7 +99,7 @@ export function PhotoPicker({ value, onChange, max = 6, onBusy }: Props) {
   }
 
   return (
-    <div>
+    <div ref={box} className="scroll-mb-44">
       <ScrollRow rowClassName="flex gap-2 pb-1">
         <DndContext
           id="photos"
