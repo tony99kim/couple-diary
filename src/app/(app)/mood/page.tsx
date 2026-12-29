@@ -5,7 +5,7 @@ import { formatTime, monthRange, parseMonth, todayKST } from "@/lib/time";
 import { saveMood } from "@/app/actions";
 import { MOODS, WEATHER_LEGEND, cleanNeeds, moodVersion, needActive, parseSleep, sleepState } from "@/lib/mood";
 import { MoodCalendarGrid, type DayLogs } from "@/components/mood-calendar";
-import { MonthNav } from "@/components/month-nav";
+import { MonthPages } from "@/components/month-nav";
 import { GaugePicker, MoodText, NeedPicker } from "@/components/mood-pickers";
 import { Card, Loading } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
@@ -127,7 +127,7 @@ async function MoodCalendar({ searchParams }: PageProps<"/mood">) {
   return (
     <section className="mt-6 flex flex-col gap-3">
       <h2 className="px-1 text-[15px] font-bold text-stone-800">마음 날씨 달력</h2>
-      <MonthNav month={month} href={(mm) => `/mood?m=${mm}`} />
+      <MonthPages month={month} href={(mm) => `/mood?m=${mm}`}>
       <Card className="px-3">
         <div className="mb-3 flex items-center justify-center gap-4 text-xs font-semibold text-stone-500">
           <span className="flex items-center gap-1.5">
@@ -149,6 +149,7 @@ async function MoodCalendar({ searchParams }: PageProps<"/mood">) {
           ))}
         </div>
       </Card>
+      </MonthPages>
     </section>
   );
 }

@@ -4,7 +4,7 @@ import { formatDay, formatMonth, monthRange, parseMonth, todayKST } from "@/lib/
 import { questionFor } from "@/lib/questions";
 import { ChevronDown } from "lucide-react";
 import { AnswerBox } from "@/components/answer-box";
-import { MonthNav } from "@/components/month-nav";
+import { MonthPages } from "@/components/month-nav";
 import { Card, Empty, Loading, PageHeader, cx } from "@/components/ui";
 
 export default function QuestionPage(props: PageProps<"/question">) {
@@ -53,21 +53,19 @@ async function List({ searchParams }: PageProps<"/question">) {
   for (const d of byDay.keys()) if (!days.includes(d)) days.push(d);
   days.sort().reverse();
 
-  const nav = <MonthNav month={month} href={(mo) => (mo === today.slice(0, 7) ? "/question" : `/question?m=${mo}`)} />;
+  const nav = { month, href: (mo: string) => (mo === today.slice(0, 7) ? "/question" : `/question?m=${mo}`) };
   if (days.length === 0) {
     return (
-      <>
-        {nav}
+      <MonthPages {...nav}>
         <Empty emoji="💭" title={`${formatMonth(month)}엔 질문이 없어요`} desc="다른 달을 넘겨 보세요." />
-      </>
+      </MonthPages>
     );
   }
 
   const them = displayName(partner);
   const answeredCount = days.filter((d) => byDay.get(d)?.mine).length;
   return (
-    <>
-      {nav}
+    <MonthPages {...nav} className="flex flex-col gap-5">
       <p className="-mt-2 px-1 text-sm text-stone-500">
         이 달 {days.length}개 질문 중 {answeredCount}개에 답했어요. 지난 질문에도 답할 수 있어요.
       </p>
@@ -114,7 +112,7 @@ async function List({ searchParams }: PageProps<"/question">) {
           );
         })}
       </ul>
-    </>
+    </MonthPages>
   );
 }
 

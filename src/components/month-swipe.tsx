@@ -14,7 +14,7 @@ const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
  * 손가락으로 옆으로 밀어 달 넘기기. 왼쪽으로 밀면 다음 달, 오른쪽으로 밀면 이전 달이에요.
  * 위아래 스크롤은 그대로 되고, 더 넘길 수 없는 쪽은 조금만 따라왔다가 돌아가요. 마우스는 화살표 버튼을 써요.
  */
-export function MonthSwipe({ month, canNext, onMove, children }: { month: string; canNext: boolean; onMove: (way: 1 | -1) => void; children: ReactNode }) {
+export function MonthSwipe({ month, canNext, onMove, className, children }: { month: string; canNext: boolean; onMove: (way: 1 | -1) => void; className?: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; y: number; at: number; on: boolean } | null>(null);
   const swiped = useRef(false);
@@ -77,6 +77,8 @@ export function MonthSwipe({ month, canNext, onMove, children }: { month: string
     if (!enough || (way === 1 && !canNext)) return back();
     came.current = way;
     onMove(way);
+    // 새 달을 불러오는 데 시간이 걸리면 밀린 채로 두지 않고 제자리에서 기다려요
+    requestAnimationFrame(() => came.current && back());
   };
 
   return (
@@ -86,6 +88,9 @@ export function MonthSwipe({ month, canNext, onMove, children }: { month: string
       onPointerDown={(e) => {
         if (!e.isPrimary) return;
         swiped.current = false;
+        // 글을 쓰는 칸에서는 커서를 옮기는 중일 수 있어요. 위에 뜬 창에서 온 것도 밀기가 아니에요.
+        const at = e.target as Element;
+        if (at.closest("input, textarea, select") || !e.currentTarget.contains(at)) return;
         drag.current = e.pointerType === "mouse" ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, on: false };
       }}
       onPointerMove={move}
@@ -103,7 +108,9 @@ export function MonthSwipe({ month, canNext, onMove, children }: { month: string
         e.stopPropagation();
       }}
     >
-      <div ref={box}>{children}</div>
+      <div ref={box} className={className}>
+        {children}
+      </div>
     </div>
   );
 }
