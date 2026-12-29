@@ -50,9 +50,9 @@ export function TopActions() {
 
   return (
     <div className={cx("absolute right-5 top-[max(1.5rem,env(safe-area-inset-top))] flex gap-2 md:right-8 md:top-10", open ? "z-30" : "z-10")}>
-      {/* 홈은 휴대폰에 저장되는 화면이라 챙김 달력 내용은 여기에 넣지 않아요 */}
+      {/* 홈은 휴대폰에 저장되는 화면이라 챙김 달력 내용은 여기에 넣지 않아요. 오른쪽 빈자리(mr-12)는 오늘의 도장 버튼 자리 (today-stamps.tsx, 홈이 그려요) */}
       {pathname === "/" && (
-        <Link href="/cycle" aria-label="챙김 달력" className={cx(round, idle)}>
+        <Link href="/cycle" aria-label="챙김 달력" className={cx(round, idle, "mr-12")}>
           <Flower2 className="size-5" strokeWidth={2.2} />
         </Link>
       )}

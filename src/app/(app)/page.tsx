@@ -104,12 +104,12 @@ async function HomeContent() {
   const ask = partner && canAsk(partner) ? { asked: askedBy(user.id, partner, ASK_AGAIN_HOURS) } : null;
 
   const answeredSet = new Set<string>((answered as string[] | null) ?? []);
-  const stampsFor = (p: Profile): Set<StampKey> => {
-    const s = new Set<StampKey>();
-    if (prayers?.some((x) => x.author_id === p.id)) s.add("prayer");
-    if (todayDiaries?.some((x) => x.author_id === p.id)) s.add("diary");
-    if (p.mood_updated_at && p.mood_updated_at >= dayStart) s.add("mood");
-    if (answeredSet.has(p.id)) s.add("answer");
+  const stampsFor = (p: Profile): StampKey[] => {
+    const s: StampKey[] = [];
+    if (prayers?.some((x) => x.author_id === p.id)) s.push("prayer");
+    if (todayDiaries?.some((x) => x.author_id === p.id)) s.push("diary");
+    if (p.mood_updated_at && p.mood_updated_at >= dayStart) s.push("mood");
+    if (answeredSet.has(p.id)) s.push("answer");
     return s;
   };
   const myAnswer = answers?.find((a) => a.user_id === user.id);
@@ -125,9 +125,11 @@ async function HomeContent() {
 
   return (
     <>
+      <TodayStamps mine={stampsFor(me)} partner={partner && { name: partnerName, done: stampsFor(partner) }} />
+
       <header>
         {/* 날짜는 오른쪽 위 버튼들과 한 줄 */}
-        <p className="flex h-10 items-center pr-36 text-sm font-medium text-brand-500">{formatDate(new Date().toISOString())}</p>
+        <p className="flex h-10 items-center pr-48 text-sm font-medium text-brand-500">{formatDate(new Date().toISOString())}</p>
         <h1 className="mt-1 text-[26px] font-extrabold leading-tight tracking-tight text-stone-900">
           {greeting},<br />
           {displayName(me)} {partner && <span className="text-brand-500">♥ {partnerName}</span>}
@@ -167,13 +169,6 @@ async function HomeContent() {
           </div>
         )}
       </section>
-
-      <TodayStamps
-        rows={[
-          { name: "나", done: stampsFor(me), mine: true },
-          ...(partner ? [{ name: partnerName, done: stampsFor(partner) }] : []),
-        ]}
-      />
 
       {/* 오늘의 기도 */}
       <Card id="prayer" className="scroll-mt-6">
