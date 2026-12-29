@@ -11,6 +11,13 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 25,
+    date: "2026-12-30",
+    title: "화면을 더 빠르게",
+    quiet: true,
+    items: [{ q: "방금 본 화면은 바로", a: "아래 메뉴로 일기, 노트, 홈, 일정, 위시를 오갈 때 방금 본 화면은 기다리지 않고 바로 열려요." }],
+  },
+  {
     no: 24,
     date: "2026-12-30",
     title: "위시 화면을 더 알차게",

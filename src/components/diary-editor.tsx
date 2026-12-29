@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Check, CloudUpload, ImagePlus, Lock, Users } from "lucide-react";
-import { unstable_rethrow } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { discardDraft, publishDiary, saveDraft } from "@/app/actions";
 import { useBottomBar } from "@/lib/bottom-bar";
 import { setLeaveGuard } from "@/lib/leave-guard";
@@ -55,6 +55,9 @@ export function DiaryEditor({ partnerName, initial }: Props) {
   // 이미 올린 일기를 고칠 땐 자동 임시저장하지 않아요 (고치는 중인 글이 바로 보이면 안 되니까)
   const isDraftMode = !initial || initial.is_draft;
   const dirty = useRef(false);
+  /** 이 화면에서 임시저장한 적이 있는지. 나갈 때 홈·일기 목록의 "쓰다 만 일기"를 맞춰요. */
+  const savedHere = useRef(false);
+  const router = useRouter();
   const publishingRef = useRef(false);
   const [uploading, setUploading] = useState(false);
   const picker = useRef<PhotoPickerHandle>(null);
@@ -114,6 +117,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
       const res = await saveDraft({ id: curId, title: cur.title, content: cur.content, is_private: cur.isPrivate, photos: cur.photos });
       // 서버에 저장됐으니 기기 보관본은 지워요 (저장하는 사이 또 고쳤으면 남겨 둬요)
       idRef.current = res.id;
+      savedHere.current = true;
       const now = latest.current;
       const unchanged = now.title === cur.title && now.content === cur.content && now.photos === cur.photos && now.isPrivate === cur.isPrivate;
       if (unchanged) {
@@ -201,9 +205,13 @@ export function DiaryEditor({ partnerName, initial }: Props) {
   useEffect(() => {
     if (!isDraftMode) return;
     return () => {
-      if (dirty.current && !leavingRef.current) void save();
+      const left = dirty.current && !leavingRef.current ? save() : Promise.resolve();
+      // 방금 본 홈·일기 목록은 잠깐 기억해 둔 화면으로 열려서, 임시저장한 것이 빠져 보이지 않게 새로 불러와요
+      void left.then(() => {
+        if (savedHere.current && !publishingRef.current) router.refresh();
+      });
     };
-  }, [isDraftMode, save]);
+  }, [isDraftMode, save, router]);
 
   // PC에서 저장 전에 창을 닫으려 하면 브라우저가 한 번 확인해요
   useEffect(() => {

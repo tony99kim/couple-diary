@@ -17,6 +17,9 @@ import { Segments } from "@/components/segments";
 import { Tip } from "@/components/tip";
 import { Stars } from "@/components/stars";
 
+// 하단 메뉴를 오갈 때 30초 안에 본 화면은 기다리지 않고 바로 보여 줘요. 저장하거나 상대가 바꾸면 바로 새로 불러와요 (live-refresh.tsx).
+export const unstable_dynamicStaleTime = 30;
+
 export default function WishPage(props: PageProps<"/wish">) {
   return (
     <>

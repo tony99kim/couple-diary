@@ -17,6 +17,8 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => !KEEP.includes(k)).map((k) => caches.delete(k))))
+      // 앱을 열 때 이 파일이 깨어나기를 기다리지 않고 서버에 먼저 물어봐요
+      .then(() => self.registration.navigationPreload?.enable().catch(() => {}))
       .then(() => self.clients.claim()),
   );
 });
@@ -25,6 +27,11 @@ async function trim(name, max) {
   const cache = await caches.open(name);
   const keys = await cache.keys();
   for (let i = 0; i < keys.length - max; i++) await cache.delete(keys[i]);
+}
+
+/** 화면 받기. 미리 물어본 답이 있으면 그걸 쓰고, 없으면 지금 받아요. */
+async function getPage(event) {
+  return (await event.preloadResponse) || fetch(event.request);
 }
 
 // 진짜 파일만 저장해요. 로그인이 풀려서 로그인 화면으로 돌려보내진 응답이 사진 자리에 저장되면 안 되니까요.
@@ -71,11 +78,11 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate") {
     // 상대방 노트, 월경 달력, 초대 코드, 운영자 화면은 민감해서 이 기기에 화면을 저장해 두지 않아요
     if (["/note", "/cycle", "/connect", "/operator"].some((p) => url.pathname === p || url.pathname.startsWith(`${p}/`))) {
-      event.respondWith(fetch(req).catch(() => caches.match("/offline.html")));
+      event.respondWith(getPage(event).catch(() => caches.match("/offline.html")));
       return;
     }
     event.respondWith(
-      fetch(req)
+      getPage(event)
         .then((res) => {
           const finalPath = new URL(res.url || req.url).pathname;
           if (finalPath.startsWith("/login") || finalPath.startsWith("/signup")) {
