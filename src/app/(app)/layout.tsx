@@ -17,7 +17,8 @@ async function Help() {
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <>
-      <main className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-32 md:max-w-2xl md:px-8 md:pt-10">
+      {/* 설치한 앱에서는 100dvh가 보이는 화면보다 커서 맨 아래 "도움말"이 홈 버튼에 가려져요. 그만큼 짧게 잡아요. */}
+      <main className="relative mx-auto flex min-h-[calc(100dvh-3rem)] w-full max-w-md flex-col gap-5 px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-32 md:max-w-2xl md:px-8 md:pt-10">
         <Suspense fallback={null}>
           <BackBar />
         </Suspense>

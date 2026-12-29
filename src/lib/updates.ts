@@ -11,6 +11,16 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 24,
+    date: "2026-12-30",
+    title: "위시 화면을 더 알차게",
+    quiet: true,
+    items: [
+      { q: "메모와 링크 바로 넣기", a: "위시에 메모가 없으면 ‘메모 적기’가 보여요. 적은 게 별로 없으면 ‘링크 넣기’도 나와요." },
+      { q: "같은 분류의 다른 위시", a: "적은 게 별로 없는 위시 아래에서 다른 위시로 바로 넘어가요." },
+    ],
+  },
+  {
     no: 23,
     date: "2026-12-30",
     title: "위시 분류마다 형식 고르기",
