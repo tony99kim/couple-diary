@@ -11,10 +11,16 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
-    no: 16,
+    no: 17,
     date: "2026-12-29",
     title: "생일과 특별한 날 D-day",
     items: [{ q: "생일과 특별한 날 D-day", a: "홈의 함께한 날 카드를 누르고 ‘생일·특별한 날’을 고르면 두 사람 생일, 발렌타인데이, 크리스마스 같은 날까지 며칠 남았는지 보여요." }],
+  },
+  {
+    no: 16,
+    date: "2026-12-29",
+    title: "위시 하트 한꺼번에",
+    items: [{ q: "여러 곳에 한꺼번에 하트", a: "위시 목록에서 왼쪽 네모로 여러 개를 고르면 ‘나도 가고 싶어’를 한 번에 눌러요. 상대가 담은 것에만 눌리고, 알림은 한 번만 가요." }],
   },
   {
     no: 15,

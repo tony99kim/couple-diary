@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronRight, ExternalLink, Heart, MapPin, Search } from "lucide-react";
-import { deleteWishes, likeWish, markWishesDone } from "@/app/actions";
+import { deleteWishes, likeWish, likeWishes, markWishesDone } from "@/app/actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { Stars } from "@/components/stars";
+import { josa } from "@/lib/josa";
 import { useBottomBar } from "@/lib/bottom-bar";
 import type { WishKindMeta } from "@/lib/wish";
 import { ScrollRow } from "@/components/scroll-row";
@@ -35,7 +36,7 @@ export type WishItem = {
 type Group = { title: string; items: WishItem[]; hideEmpty?: boolean };
 
 /**
- * 위시 목록: 왼쪽 네모로 골라서 한꺼번에 지우고, 칸을 누르면 자세히 보기로 가요.
+ * 위시 목록: 왼쪽 네모로 골라서 한꺼번에 ♥를 누르거나 다녀왔어요로 바꾸거나 지우고, 칸을 누르면 자세히 보기로 가요.
  */
 export function WishList({ groups, kind, meta, partnerName }: { groups: Group[]; kind: string; meta: WishKindMeta; partnerName: string | null }) {
   const router = useRouter();
@@ -81,7 +82,15 @@ export function WishList({ groups, kind, meta, partnerName }: { groups: Group[];
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  useBottomBar(selected.size > 0 || !!error);
+  // 아래 막대 위에 잠깐 뜨는 안내 (♥를 한꺼번에 누른 결과, 누를 수 없는 까닭)
+  const [tip, setTip] = useState<string | null>(null);
+
+  useBottomBar(selected.size > 0 || !!error || !!tip);
+  useEffect(() => {
+    if (!tip) return;
+    const t = setTimeout(() => setTip(null), 5000);
+    return () => clearTimeout(t);
+  }, [tip]);
   // 고른 게 없을 때의 안내(♥ 실패)는 화면을 가리지 않게 잠시 뒤 사라져요
   useEffect(() => {
     if (!error || selected.size > 0) return;
@@ -92,6 +101,7 @@ export function WishList({ groups, kind, meta, partnerName }: { groups: Group[];
   const toggle = (id: string) => {
     setError(null);
     setNotice(null);
+    setTip(null);
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -129,6 +139,45 @@ export function WishList({ groups, kind, meta, partnerName }: { groups: Group[];
         setError("표시하지 못했어요. 다시 시도해 주세요.");
       }
     });
+
+  // 고른 것 중 ♥를 누를 수 있는 것: 상대가 담았고, 아직 안 다녀왔고, 아직 안 누른 것
+  const canLike = meta.shared && !!partnerName && undone.length > 0;
+  const theirs = all.filter((w) => selected.has(w.id) && !w.mine && !w.done);
+  const likeable = theirs.filter((w) => !isLiked(w)).map((w) => w.id);
+  const likeAll = () => {
+    setError(null);
+    if (likeable.length === 0) {
+      setTip(theirs.length > 0 ? "고른 것에는 이미 ♥를 눌렀어요." : `내가 담은 것에는 ${josa(partnerName ?? "상대", "이/가")} ♥를 눌러요.`);
+      return;
+    }
+    const mark = (on: boolean) => setLikeOverride((o) => ({ ...o, ...Object.fromEntries(likeable.map((id) => [id, on])) }));
+    mark(true);
+    start(async () => {
+      try {
+        const { count } = await likeWishes(likeable);
+        setSelected(new Set());
+        setTip(count > 0 ? `♥ ${count}개에 ‘나도 ${meta.want} 싶어’를 눌렀어요.` : "그사이 바뀐 위시예요. 목록을 다시 확인해 주세요.");
+      } catch {
+        mark(false);
+        setError("저장하지 못했어요. 다시 시도해 주세요.");
+      }
+    });
+  };
+
+  const doneButton = undone.length > 0 && (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={markDone}
+      className={cx(
+        "inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-full bg-brand-500 px-3 py-2.5 text-sm font-bold text-onbrand transition active:scale-[0.97] disabled:opacity-50",
+        canLike ? "flex-1" : "ml-auto",
+      )}
+    >
+      <Check className="size-4" strokeWidth={3} /> {doneWord}
+      {undone.length > 1 && ` ${undone.length}`}
+    </button>
+  );
 
   return (
     <>
@@ -298,43 +347,62 @@ export function WishList({ groups, kind, meta, partnerName }: { groups: Group[];
         ),
       )}
 
-      {(selected.size > 0 || error) && (
+      {(selected.size > 0 || error || tip) && (
         <div className="fixed inset-x-0 bottom-24 z-30 flex flex-col items-center gap-2 px-4 pb-[env(safe-area-inset-bottom)]">
           {error && (
             <p role="alert" className="w-full max-w-md rounded-2xl bg-danger-50 px-4 py-3 text-center text-sm font-semibold text-danger-600 shadow-soft ring-1 ring-danger-100">
               {error}
             </p>
           )}
+          {tip && !error && (
+            <p role="status" className="w-full max-w-md break-keep rounded-2xl bg-white px-4 py-3 text-center text-sm font-semibold text-brand-600 shadow-soft ring-1 ring-brand-100">
+              {tip}
+            </p>
+          )}
           {selected.size > 0 && (
-            <div className="flex w-full max-w-md items-center gap-2 rounded-full bg-white/95 p-2 shadow-soft ring-1 ring-brand-100 backdrop-blur">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelected(allOn ? new Set() : new Set(allIds));
-                }}
-                className="whitespace-nowrap rounded-full px-2.5 py-2.5 text-sm font-semibold text-stone-500 active:bg-stone-100"
-              >
-                {allOn ? "해제" : "전체"}
-              </button>
-              {undone.length > 0 && (
+            <div
+              className={cx(
+                "flex w-full max-w-md flex-col gap-2 bg-white/95 p-2 shadow-soft ring-1 ring-brand-100 backdrop-blur",
+                canLike ? "rounded-[28px]" : "rounded-full",
+              )}
+            >
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  disabled={pending}
-                  onClick={markDone}
-                  className="ml-auto inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-brand-500 px-3.5 py-2.5 text-sm font-bold text-onbrand transition active:scale-[0.97] disabled:opacity-50"
+                  onClick={() => {
+                    setSelected(allOn ? new Set() : new Set(allIds));
+                  }}
+                  className="whitespace-nowrap rounded-full px-2.5 py-2.5 text-sm font-semibold text-stone-500 active:bg-stone-100"
                 >
-                  <Check className="size-4" strokeWidth={3} /> {doneWord}
-                  {undone.length > 1 && ` ${undone.length}`}
+                  {allOn ? "해제" : "전체"}
                 </button>
+                {!canLike && doneButton}
+                <ConfirmDelete
+                  label={selected.size > 1 ? `삭제 ${selected.size}` : "삭제"}
+                  title={`고른 ${selected.size}개를 삭제할까요?`}
+                  desc={`${meta.shared ? "남긴 후기와 사진도 함께 지워져요. " : ""}${partnerName ? "상대의 목록에서도 사라지고 " : ""}되돌릴 수 없어요.`}
+                  disabled={pending}
+                  onConfirm={remove}
+                  className={cx((canLike || undone.length === 0) && "ml-auto", "!py-2.5")}
+                />
+              </div>
+              {canLike && (
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={likeAll}
+                    className={cx(
+                      "inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-brand-50 px-3 py-2.5 text-sm font-bold text-brand-600 transition active:scale-[0.97] disabled:opacity-50",
+                      likeable.length === 0 && "opacity-50",
+                    )}
+                  >
+                    <Heart className="size-4 fill-current" /> 나도 {meta.want} 싶어
+                    {likeable.length > 1 && ` ${likeable.length}`}
+                  </button>
+                  {doneButton}
+                </div>
               )}
-              <ConfirmDelete
-                label={selected.size > 1 ? `삭제 ${selected.size}` : "삭제"}
-                title={`고른 ${selected.size}개를 삭제할까요?`}
-                desc={`${meta.shared ? "남긴 후기와 사진도 함께 지워져요. " : ""}${partnerName ? "상대의 목록에서도 사라지고 " : ""}되돌릴 수 없어요.`}
-                disabled={pending}
-                onConfirm={remove}
-                className={cx(undone.length === 0 && "ml-auto", "!py-2.5")}
-              />
             </div>
           )}
         </div>
