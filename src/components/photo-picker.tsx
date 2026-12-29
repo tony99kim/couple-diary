@@ -1,19 +1,32 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { DndContext, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type Modifier } from "@dnd-kit/core";
+import { SortableContext, arrayMove, horizontalListSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { ImagePlus, Loader2, X } from "lucide-react";
 import { discardUploads } from "@/app/actions";
 import { ScrollRow } from "@/components/scroll-row";
+import { cx } from "@/components/ui";
 import { compressImage } from "@/lib/image";
 import { thumbPath, thumbSrc } from "@/lib/photo-path";
 
 type Props = { value: string[]; onChange: (paths: string[]) => void; max?: number; /** 사진을 올리는 중인지 (그동안 저장 버튼을 막아요) */ onBusy?: (busy: boolean) => void };
+
+/** 한 줄이라 옆으로만 움직여요 */
+const onlySideways: Modifier = ({ transform }) => ({ ...transform, y: 0 });
 
 export function PhotoPicker({ value, onChange, max = 6, onBusy }: Props) {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const sensors = useSensors(
+    // 꾹 눌러야 집혀요. 그 전에 손가락이 움직이면 평소처럼 줄이 옆으로 넘어가요.
+    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
   // 올리는 동안 사진을 빼도 다시 살아나지 않게 늘 최신 목록을 써요
   const current = useRef(value);
   useEffect(() => {
@@ -80,20 +93,25 @@ export function PhotoPicker({ value, onChange, max = 6, onBusy }: Props) {
   return (
     <div>
       <ScrollRow rowClassName="flex gap-2 pb-1">
-        {value.map((p) => (
-          <div key={p} className="relative size-20 shrink-0 overflow-hidden rounded-2xl bg-brand-50">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={urls[p] ?? thumbSrc(p)} alt="" className="size-full object-cover" />
-            <button
-              type="button"
-              aria-label="사진 빼기"
-              onClick={() => onChange(value.filter((x) => x !== p))}
-              className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-black/50 text-onbrand"
-            >
-              <X className="size-3.5" />
-            </button>
-          </div>
-        ))}
+        <DndContext
+          id="photos"
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          modifiers={[onlySideways]}
+          accessibility={{ screenReaderInstructions: { draggable: "스페이스를 누르면 사진을 집고, 방향키로 옮긴 뒤 스페이스로 내려놓아요." } }}
+          onDragStart={() => void navigator.vibrate?.(15)}
+          onDragEnd={({ active, over }) => {
+            const from = value.indexOf(String(active.id));
+            const to = value.indexOf(String(over?.id));
+            if (from >= 0 && to >= 0 && from !== to) onChange(arrayMove(value, from, to));
+          }}
+        >
+          <SortableContext items={value} strategy={horizontalListSortingStrategy}>
+            {value.map((p, i) => (
+              <Photo key={p} path={p} src={urls[p] ?? thumbSrc(p)} label={`사진 ${i + 1}`} sortable={value.length > 1} onRemove={() => onChange(value.filter((x) => x !== p))} />
+            ))}
+          </SortableContext>
+        </DndContext>
         {Array.from({ length: uploading }).map((_, i) => (
           <div key={`u${i}`} className="flex size-20 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-400">
             <Loader2 className="size-5 animate-spin" />
@@ -113,7 +131,35 @@ export function PhotoPicker({ value, onChange, max = 6, onBusy }: Props) {
         )}
       </ScrollRow>
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
+      {value.length > 1 && <p className="mt-1 text-xs text-stone-400">사진을 꾹 눌러 끌면 순서가 바뀌어요.</p>}
       {error && <p className="mt-1 text-xs text-danger-600">{error}</p>}
+    </div>
+  );
+}
+
+function Photo({ path, src, label, sortable, onRemove }: { path: string; src: string; label: string; sortable: boolean; onRemove: () => void }) {
+  const { listeners, attributes, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: path, disabled: !sortable });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      // 마우스로 사진을 끌 때 줄까지 같이 움직이지 않게 (scroll-row.tsx)
+      onPointerDown={(e) => sortable && e.stopPropagation()}
+      className={cx("relative size-20 shrink-0 overflow-hidden rounded-2xl bg-brand-50", isDragging && "z-10 shadow-lg ring-2 ring-brand-300")}
+    >
+      <div
+        ref={setActivatorNodeRef}
+        {...(sortable ? { ...attributes, ...listeners, "aria-label": `${label}, 순서 바꾸기` } : {})}
+        // 꾹 누르는 동안 사진 메뉴가 뜨지 않게
+        onContextMenu={(e) => sortable && e.preventDefault()}
+        className={cx("size-full", sortable && "touch-manipulation select-none [-webkit-touch-callout:none]")}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt="" draggable={false} className="pointer-events-none size-full object-cover" />
+      </div>
+      <button type="button" aria-label="사진 빼기" onClick={onRemove} className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-black/50 text-onbrand">
+        <X className="size-3.5" />
+      </button>
     </div>
   );
 }

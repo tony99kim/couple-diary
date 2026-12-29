@@ -3,9 +3,10 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Lock, Users } from "lucide-react";
 import { getPeople, displayName } from "@/lib/data";
-import { formatDateY, timeAgo } from "@/lib/time";
+import { formatDate, formatDateY, timeAgo } from "@/lib/time";
 import { deleteDiary } from "@/app/actions";
 import { CommentForm, MyCommentActions } from "@/components/comment-box";
+import { DiaryTurn, type Neighbor } from "@/components/diary-turn";
 import { DiaryEditor } from "@/components/diary-editor";
 import { PhotoGrid } from "@/components/photo-grid";
 import { HeartButton } from "@/components/heart-button";
@@ -45,12 +46,19 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
     return <DiaryEditor partnerName={partnerName} initial={diary} />;
   }
 
-  const photoUrls = await signPhotos(supabase, diary.photos ?? []);
+  // 앞뒤로 쓴 일기 (볼 수 있는 것만 와요)
+  const around = () => supabase.from("diaries").select("id, created_at").eq("is_draft", false).limit(1);
+  const [photoUrls, { data: older }, { data: newer }] = await Promise.all([
+    signPhotos(supabase, diary.photos ?? []),
+    around().lt("created_at", diary.created_at).order("created_at", { ascending: false }),
+    around().gt("created_at", diary.created_at).order("created_at"),
+  ]);
+  const neighbor = (rows: { id: string; created_at: string }[] | null): Neighbor => (rows?.[0] ? { id: rows[0].id, date: formatDate(rows[0].created_at) } : null);
   const iLiked = !!reactions?.some((r) => r.user_id === user.id);
   const theyLiked = !!reactions?.some((r) => r.user_id !== user.id);
 
   return (
-    <>
+    <DiaryTurn id={id} prev={neighbor(older)} next={neighbor(newer)}>
       <Card className="p-6">
         <div className="mb-4 flex items-center gap-2">
           <span className={cx("flex size-9 items-center justify-center rounded-full text-sm font-bold", mine ? "bg-stone-100 text-stone-500" : "bg-brand-100 text-brand-600")}>
@@ -124,6 +132,6 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
           <CommentForm diaryId={id} />
         </Card>
       )}
-    </>
+    </DiaryTurn>
   );
 }
