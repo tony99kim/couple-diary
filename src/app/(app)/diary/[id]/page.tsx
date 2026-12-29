@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Lock, Users } from "lucide-react";
 import { getPeople, displayName } from "@/lib/data";
 import { formatDate, formatDateY, timeAgo } from "@/lib/time";
 import { deleteDiary } from "@/app/actions";
 import { CommentForm, MyCommentActions } from "@/components/comment-box";
+import { DiaryHead, DiaryLoading } from "@/components/diary-peek";
 import { DiaryTurn, type Neighbor } from "@/components/diary-turn";
 import { DiaryEditor } from "@/components/diary-editor";
 import { PhotoGrid } from "@/components/photo-grid";
@@ -13,12 +13,15 @@ import { HeartButton } from "@/components/heart-button";
 import { signPhotos } from "@/lib/photos";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { SafeForm } from "@/components/safe-form";
-import { Badge, Card, Loading, cx } from "@/components/ui";
+import { Card, cx } from "@/components/ui";
+
+/** 옆 일기 미리 보기 글자 수. 큰 휴대폰 화면 하나를 채우는 만큼 */
+const PEEK_MAX = 700;
 
 export default function DiaryPage(props: PageProps<"/diary/[id]">) {
   return (
     <>
-      <Suspense fallback={<Loading />}>
+      <Suspense fallback={<DiaryLoading />}>
         <Diary {...props} />
       </Suspense>
     </>
@@ -49,7 +52,7 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
   // 앞뒤로 쓴 일기 (볼 수 있는 것만 와요). 목록에서 "나"처럼 골라 보다 왔으면 그 안에서만 넘어가요.
   const filter = f === "mine" || f === "partner" || f === "private" ? f : null;
   const around = () => {
-    let q = supabase.from("diaries").select("id, created_at").eq("is_draft", false).limit(1);
+    let q = supabase.from("diaries").select("id, title, content, author_id, is_private, created_at").eq("is_draft", false).limit(1);
     if (filter === "partner") q = q.neq("author_id", user.id);
     else if (filter) q = q.eq("author_id", user.id);
     if (filter === "private") q = q.eq("is_private", true);
@@ -60,31 +63,29 @@ async function Diary({ params, searchParams }: PageProps<"/diary/[id]">) {
     around().lt("created_at", diary.created_at).order("created_at", { ascending: false }),
     around().gt("created_at", diary.created_at).order("created_at"),
   ]);
-  const neighbor = (rows: { id: string; created_at: string }[] | null): Neighbor => (rows?.[0] ? { id: rows[0].id, date: formatDate(rows[0].created_at) } : null);
+  // 넘기는 동안 보여 줄 한 화면만큼만 보내요
+  const neighbor = (rows: { id: string; title: string | null; content: string; author_id: string; is_private: boolean; created_at: string }[] | null): Neighbor => {
+    const d = rows?.[0];
+    if (!d) return null;
+    const text = Array.from(d.content.slice(0, PEEK_MAX * 2)).slice(0, PEEK_MAX).join("");
+    return {
+      id: d.id,
+      name: nameOf(d.author_id),
+      mine: d.author_id === user.id,
+      date: formatDateY(d.created_at),
+      day: formatDate(d.created_at),
+      isPrivate: d.is_private,
+      title: d.title,
+      text: text.length < d.content.length ? `${text}…` : text,
+    };
+  };
   const iLiked = !!reactions?.some((r) => r.user_id === user.id);
   const theyLiked = !!reactions?.some((r) => r.user_id !== user.id);
 
   return (
     <DiaryTurn id={id} query={filter ? `?f=${filter}` : ""} prev={neighbor(older)} next={neighbor(newer)}>
       <Card className="p-6">
-        <div className="mb-4 flex items-center gap-2">
-          <span className={cx("flex size-9 items-center justify-center rounded-full text-sm font-bold", mine ? "bg-stone-100 text-stone-500" : "bg-brand-100 text-brand-600")}>
-            {nameOf(diary.author_id).slice(0, 1)}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-stone-700">{nameOf(diary.author_id)}</p>
-            <p className="text-xs text-stone-400">{formatDateY(diary.created_at)}</p>
-          </div>
-          {diary.is_private ? (
-            <Badge tone="stone">
-              <Lock className="size-3" /> 나만 보기
-            </Badge>
-          ) : (
-            <Badge>
-              <Users className="size-3" /> 함께 보기
-            </Badge>
-          )}
-        </div>
+        <DiaryHead name={nameOf(diary.author_id)} mine={mine} date={formatDateY(diary.created_at)} isPrivate={diary.is_private} />
         {diary.title && <h1 className="mb-2 text-xl font-extrabold text-stone-900">{diary.title}</h1>}
         <p className="whitespace-pre-wrap text-[16px] leading-7 text-stone-700">{diary.content}</p>
         <PhotoGrid urls={(diary.photos ?? []).map((p: string) => photoUrls[p]).filter(Boolean)} className="mt-4" />
