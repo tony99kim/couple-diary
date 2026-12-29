@@ -1,21 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useBackClose } from "@/lib/use-back-close";
+import { useSheetDrag } from "@/lib/use-sheet-drag";
 import { cx } from "@/components/ui";
 
-/** 사진 크게 보기: 옆으로 밀거나 화살표로 넘겨요 */
+/** 사진 크게 보기: 옆으로 밀거나 화살표로 넘기고, 아래로 끌어내리면 닫혀요 */
 export function PhotoViewer({ urls, start, onClose }: { urls: string[]; start: number; onClose: () => void }) {
-  const row = useRef<HTMLDivElement>(null);
+  const { panel: row, grip } = useSheetDrag(onClose, false, 0.9);
   const [at, setAt] = useState(start);
   useBackClose(true, onClose);
 
   useEffect(() => {
     const el = row.current;
     if (el) {
-      el.scrollLeft = start * el.clientWidth;
+      el.scrollTo({ left: start * el.clientWidth, behavior: "instant" });
       el.focus();
     }
     const before = document.body.style.overflow;
@@ -23,7 +24,18 @@ export function PhotoViewer({ urls, start, onClose }: { urls: string[]; start: n
     return () => {
       document.body.style.overflow = before;
     };
-  }, [start]);
+  }, [row, start]);
+
+  // 두 손가락으로 키워 보는 중에는 끌어서 사진을 둘러봐야 해서, 끌어내려 닫기를 쉬어요
+  const [zoomed, setZoomed] = useState(false);
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!view) return;
+    const check = () => setZoomed(view.scale > 1.01);
+    check();
+    view.addEventListener("resize", check);
+    return () => view.removeEventListener("resize", check);
+  }, []);
 
   const go = (i: number) => {
     const el = row.current;
@@ -54,9 +66,10 @@ export function PhotoViewer({ urls, start, onClose }: { urls: string[]; start: n
     >
       <div
         ref={row}
+        {...(zoomed ? {} : grip)}
         tabIndex={-1}
         onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
-        className="flex size-full snap-x snap-mandatory overflow-x-auto overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className={cx("flex size-full snap-x snap-mandatory overflow-x-auto overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", !zoomed && "touch-pan-x touch-pinch-zoom")}
       >
         {urls.map((u, i) => (
           <div key={u} className="flex size-full shrink-0 snap-center snap-always items-center justify-center p-4">
