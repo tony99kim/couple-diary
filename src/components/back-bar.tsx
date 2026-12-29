@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { leaveOrAsk } from "@/lib/leave-guard";
+import { takeSiblingMove } from "@/lib/sibling-move";
 
 function parentOf(pathname: string, from: string | null): { href: string; label: string } {
   if (pathname.startsWith("/diary/")) return { href: "/diary", label: "일기 목록" };
@@ -36,7 +37,8 @@ export function BackBar() {
   useEffect(() => {
     if (now.current === url) return;
     // 휴대폰 뒤로가기로 왔으면 바로 앞 기록이 목록이 아닐 수 있어서 기억하지 않아요
-    before.current = popped.current ? null : now.current;
+    // 옆 일기로 넘어간 것이면 바로 앞 기록이 그대로예요
+    if (!takeSiblingMove()) before.current = popped.current ? null : now.current;
     popped.current = false;
     now.current = url;
   }, [url]);

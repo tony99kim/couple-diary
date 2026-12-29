@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useBackClose } from "@/lib/use-back-close";
+import { gripClass, useSheetDrag } from "@/lib/use-sheet-drag";
 import { X } from "lucide-react";
 import { parseNeeds, parseSleep, sleepLabel, weatherOf } from "@/lib/mood";
 import { cx } from "@/components/ui";
@@ -40,6 +41,7 @@ export function MoodCalendarGrid({
 
   const last = (l?: MoodLog[]) => [...(l ?? [])].reverse().find((x) => x.emoji)?.emoji ?? null;
   useBackClose(open !== null, () => setOpen(null));
+  const { panel, grip } = useSheetDrag(() => setOpen(null));
   const day = open ? byDay[open] : undefined;
 
   return (
@@ -86,13 +88,14 @@ export function MoodCalendarGrid({
           onClick={() => setOpen(null)}
         >
           <div
+            ref={panel}
             role="dialog"
             aria-label="그날의 마음"
             className="flex max-h-[80dvh] w-full max-w-sm flex-col overflow-hidden rounded-[28px] bg-white shadow-soft"
             onClick={(e) => e.stopPropagation()}
           >
             {/* 제목과 X는 위에 고정, 목록만 스크롤 */}
-            <div className="flex shrink-0 items-center justify-between px-5 pb-3 pt-5">
+            <div {...grip} className={cx(gripClass, "flex shrink-0 items-center justify-between px-5 pb-3 pt-5")}>
               <h2 className="text-lg font-bold text-stone-900">
                 {Number(open.slice(5, 7))}월 {Number(open.slice(8))}일의 마음
               </h2>

@@ -3,7 +3,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
+import { cx } from "@/components/ui";
 import { useBackClose } from "@/lib/use-back-close";
+import { gripClass, useSheetDrag } from "@/lib/use-sheet-drag";
 
 /** 휴대폰 키보드가 화면 아래를 가린 높이. 아래에 붙은 창이 키보드 위로 올라오게 해요. */
 function useKeyboardHeight() {
@@ -33,10 +35,11 @@ type Props = {
   children: ReactNode;
 };
 
-/** 노트 화면에서 아래에서 올라오는 창 */
+/** 아래에서 올라오는 창. 제목 줄을 잡고 끌어내려도 닫혀요. */
 export function NoteSheet({ title, action, onClose, closeOnBackdrop = true, children }: Props) {
   const keyboard = useKeyboardHeight();
   useBackClose(true, onClose);
+  const { panel, grip } = useSheetDrag(onClose, !closeOnBackdrop);
   // 창 뒤의 화면이 같이 움직이지 않게
   useEffect(() => {
     const before = document.body.style.overflow;
@@ -58,13 +61,14 @@ export function NoteSheet({ title, action, onClose, closeOnBackdrop = true, chil
       }}
     >
       <div
+        ref={panel}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         className="flex max-h-full w-full max-w-md flex-col gap-3 overflow-y-auto overscroll-contain rounded-[28px] bg-white p-5 shadow-soft"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2">
+        <div {...grip} className={cx(gripClass, "-mx-5 -mt-5 flex items-center gap-2 px-5 pt-5")}>
           <h2 className="flex-1 text-[15px] font-bold text-stone-800">{title}</h2>
           {action}
           <button type="button" aria-label="닫기" onClick={onClose} className="flex size-9 items-center justify-center rounded-full bg-stone-100 text-stone-500">

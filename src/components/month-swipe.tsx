@@ -8,24 +8,31 @@ const LOCK = 8;
 const FAR = 56;
 const FLICK = { px: 20, speed: 0.4 };
 
+/** 화면 맨 끝에서 시작한 밀기는 휴대폰의 뒤로가기라서 건드리지 않아요 (px) */
+const EDGE = 20;
+
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * 손가락으로 옆으로 밀어 달 넘기기. 왼쪽으로 밀면 다음 달, 오른쪽으로 밀면 이전 달이에요.
  * 위아래 스크롤은 그대로 되고, 더 넘길 수 없는 쪽은 조금만 따라왔다가 돌아가요. 마우스는 화살표 버튼을 써요.
  */
-export function MonthSwipe({ month, canNext, onMove, className, children }: { month: string; canNext: boolean; onMove: (way: 1 | -1) => void; className?: string; children: ReactNode }) {
+export function MonthSwipe({ month, canPrev = true, canNext, onMove, className, children }: { month: string; canPrev?: boolean; canNext: boolean; onMove: (way: 1 | -1) => void; className?: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; y: number; at: number; on: boolean } | null>(null);
   const swiped = useRef(false);
   const came = useRef<1 | -1 | null>(null);
+  const shown = useRef(month);
 
   // 밀어서 넘어온 달은 민 방향을 따라 들어와요
   useLayoutEffect(() => {
     const el = box.current;
     const way = came.current;
     came.current = null;
-    if (!el || !way) return;
+    // 떠났던 화면이 다시 보일 때는 달이 그대로라서 움직이지 않아요
+    const same = shown.current === month;
+    shown.current = month;
+    if (!el || !way || same) return;
     el.style.transform = "";
     if (!calm()) el.animate([{ transform: `translateX(${way * 40}%)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 220, easing: "ease-out" });
   }, [month]);
@@ -62,7 +69,7 @@ export function MonthSwipe({ month, canNext, onMove, className, children }: { mo
       d.on = true;
       swiped.current = true;
     }
-    box.current.style.transform = `translateX(${dx < 0 && !canNext ? dx / 5 : dx}px)`;
+    box.current.style.transform = `translateX(${(dx < 0 ? canNext : canPrev) ? dx : dx / 5}px)`;
   };
 
   const end = (e: PointerEvent) => {
@@ -74,7 +81,7 @@ export function MonthSwipe({ month, canNext, onMove, className, children }: { mo
     const far = Math.abs(dx);
     const enough = far >= FAR || (far >= FLICK.px && far / Math.max(1, e.timeStamp - d.at) >= FLICK.speed);
     const way = dx < 0 ? 1 : -1;
-    if (!enough || (way === 1 && !canNext)) return back();
+    if (!enough || !(way === 1 ? canNext : canPrev)) return back();
     came.current = way;
     onMove(way);
     // 새 달을 불러오는 데 시간이 걸리면 밀린 채로 두지 않고 제자리에서 기다려요
@@ -91,6 +98,7 @@ export function MonthSwipe({ month, canNext, onMove, className, children }: { mo
         // 글을 쓰는 칸에서는 커서를 옮기는 중일 수 있어요. 위에 뜬 창에서 온 것도 밀기가 아니에요.
         const at = e.target as Element;
         if (at.closest("input, textarea, select") || !e.currentTarget.contains(at)) return;
+        if (e.clientX < EDGE || e.clientX > window.innerWidth - EDGE) return;
         drag.current = e.pointerType === "mouse" ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, on: false };
       }}
       onPointerMove={move}

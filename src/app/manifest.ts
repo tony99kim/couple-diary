@@ -13,6 +13,12 @@ export default function manifest(): MetadataRoute.Manifest {
       method: "GET",
       params: { title: "title", text: "text", url: "url" },
     },
+    // 안드로이드: 앱 아이콘을 길게 누르면 나와요
+    shortcuts: [
+      { name: "일기 쓰기", url: "/diary/new", icons: [{ src: "/icons/shortcut-diary.png", sizes: "192x192", type: "image/png" }] },
+      { name: "마음 남기기", url: "/mood", icons: [{ src: "/icons/shortcut-mood.png", sizes: "192x192", type: "image/png" }] },
+      { name: "오늘의 기도", url: "/#prayer", icons: [{ src: "/icons/shortcut-prayer.png", sizes: "192x192", type: "image/png" }] },
+    ],
     background_color: "#fff6f3",
     theme_color: "#fff6f3",
     icons: [
