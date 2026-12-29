@@ -38,7 +38,7 @@ export function VisitSummaryView({ summary: s, last, today, agreed }: { summary:
   const b = s.before;
   const facts = [
     { label: "많이 힘든 날", value: `${s.hard}일`, sub: b ? `지난번 ${b.hard}일` : `적은 ${s.recorded}일 가운데` },
-    ...(s.sleep !== null ? [{ label: "평균 잠", value: sleepText(s.sleep), sub: b?.sleep != null ? `지난번 ${sleepText(b.sleep)}` : "적은 날만 세었어요" }] : []),
+    ...(s.sleep !== null ? [{ label: "평균 수면 시간", value: sleepText(s.sleep), sub: b?.sleep != null ? `지난번 ${sleepText(b.sleep)}` : "적은 날만 세었어요" }] : []),
     ...(s.overlap !== null ? [{ label: "월경과 겹친 날", value: `${s.overlap}일`, sub: `힘든 ${s.hard}일 가운데` }] : []),
   ];
   return (
@@ -234,7 +234,7 @@ function MonthLook({ days }: { days: Day[] }) {
           })}
           {day.body?.sleep_min != null && (
             <p className="flex gap-2.5">
-              <b className="w-[1.65rem] shrink-0 font-semibold">잠</b> {sleepText(day.body.sleep_min)}
+              <b className="w-[1.65rem] shrink-0 font-semibold">수면</b> {sleepText(day.body.sleep_min)}
             </p>
           )}
         </div>

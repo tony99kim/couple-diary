@@ -87,7 +87,7 @@ export function BodyReviewView({ review: r }: { review: BodyReview }) {
           <h2 className="text-[15px] font-bold text-stone-800">힘든 날에 함께 적은 것</h2>
           <p className="mt-0.5 break-keep text-xs leading-5 text-stone-500">‘많이 힘들어요’가 한 번이라도 있던 날과 다른 날을 나란히 봐요.</p>
           {r.sleep && (
-            <Pair label="평균 잠 시간">
+            <Pair label="평균 수면 시간">
               <Bar label="힘든 날" ratio={r.sleep.bad / 720} text={sleepText(r.sleep.bad)} />
               <Bar label="다른 날" ratio={r.sleep.other / 720} text={sleepText(r.sleep.other)} soft />
             </Pair>

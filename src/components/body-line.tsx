@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
 import { BodyConsent } from "@/components/body-consent";
 import { DidFold } from "@/components/body-did";
-import { Sleep, SleepFold } from "@/components/body-sleep";
+import { Sleep } from "@/components/body-sleep";
 import { SlotForm } from "@/components/body-slot";
 import { NoteSheet } from "@/components/note-sheet";
 import { cx } from "@/components/ui";
@@ -76,10 +76,7 @@ function Line({ now, open, onOpen, onChange }: { now: Now; open: boolean; onOpen
 /** 창 안: 지금 때의 칸이 먼저 보이고, 지나간 때는 위에서 골라요. 아직 안 온 때는 보이지 않아요. */
 function Today({ now, day, error, onChange }: { now: Now; day: BodyDay; error: boolean; onChange: (patch: BodyPatch) => void }) {
   const [slot, setSlot] = useState(now.slot);
-  // 창을 열었을 때 잠이 비어 있었으면, 적은 뒤에도 닫을 때까지는 보여요
-  const [noSleep] = useState(day.sleep_min === null);
   const slots = SLOTS.slice(0, SLOTS.findIndex((s) => s.key === now.slot) + 1);
-  const sleep = { saved: day.sleep_min, usual: now.usualSleep, onSave: (sleep_min: number | null) => onChange({ sleep_min }) };
   return (
     <>
       {slots.length > 1 && (
@@ -98,10 +95,9 @@ function Today({ now, day, error, onChange }: { now: Now; day: BodyDay; error: b
           ))}
         </div>
       )}
-      {now.slot === "am" && <Sleep key={day.sleep_min ?? "none"} ask {...sleep} />}
+      {slot === "am" && <Sleep key={day.sleep_min ?? "none"} saved={day.sleep_min} usual={now.usualSleep} onSave={(sleep_min) => onChange({ sleep_min })} />}
       <SlotForm key={slot} day={day} slot={slot} onChange={(p) => onChange(slotPatch(slot, p))} />
-      {now.slot !== "am" && (noSleep || slot === "am") && <SleepFold {...sleep} />}
-      {now.slot === "pm" && <DidFold day={day} options={now.did} onChange={onChange} />}
+      {slot === "pm" && <DidFold day={day} options={now.did} onChange={onChange} />}
       {error && (
         <p role="alert" className="px-1 text-xs font-semibold text-danger-600">
           저장하지 못해서 되돌렸어요. 다시 눌러 주세요.

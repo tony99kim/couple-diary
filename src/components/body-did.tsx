@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
-import { BodyFold } from "@/components/body-fold";
 import { Pick } from "@/components/body-slot";
 import { Chip } from "@/components/cycle-log";
+import { cx } from "@/components/ui";
 import { BUSY, DID, DID_LENGTH, DID_MAX, cleanDid, type BodyDay, type BodyPatch } from "@/lib/body";
 
 const emoji = (name: string) => DID.find((d) => d.label === name)?.emoji ?? "📌";
@@ -77,14 +77,23 @@ export function DidForm({ day, options, past, onChange }: { day: BodyDay; option
   );
 }
 
-/** 홈의 저녁 창 아래에 접어 두는 "오늘 한 일" */
+/** 홈의 저녁 칸 아래: 한 줄로 접어 두고, 적고 싶을 때만 펼쳐요 */
 export function DidFold(props: { day: BodyDay; options: string[]; onChange: (patch: BodyPatch) => void }) {
   const [open, setOpen] = useState(false);
   const { did, busy } = props.day;
   const text = [...did, busy !== null && BUSY[busy].label].filter(Boolean).join(" · ");
   return (
-    <BodyFold title="📝 오늘 한 일" text={text || "나만 봐요"} open={open} onToggle={() => setOpen(!open)}>
-      <DidForm {...props} />
-    </BodyFold>
+    <div className="rounded-3xl bg-brand-50/50 ring-1 ring-inset ring-brand-100">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2.5 px-4 py-3 text-left">
+        <span className="shrink-0 text-sm font-bold text-stone-800">📝 오늘 한 일</span>
+        <span className="min-w-0 flex-1 break-keep text-[13px] leading-5 text-stone-500">{!open && (text || "나만 봐요")}</span>
+        <ChevronDown className={cx("size-4 shrink-0 text-stone-400 transition", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="px-3 pb-3.5">
+          <DidForm {...props} />
+        </div>
+      )}
+    </div>
   );
 }

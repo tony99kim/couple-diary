@@ -80,7 +80,7 @@ export function CycleStart({ today, partnerName }: { today: string; partnerName:
       </Card>
       <Card>
         <h2 className="text-[15px] font-bold text-stone-800">{partnerName}에게 보여 줄 것</h2>
-        <p className="mb-3 mt-0.5 text-xs leading-5 text-stone-500">언제든 바꿀 수 있어요. 기분, 월경량, 메모와 잠 같은 하루 기록은 늘 나만 봐요.</p>
+        <p className="mb-3 mt-0.5 text-xs leading-5 text-stone-500">언제든 바꿀 수 있어요. 기분, 월경량, 메모와 수면 시간 같은 하루 기록은 늘 나만 봐요.</p>
         <div role="radiogroup" aria-label="보여 줄 것" className="flex flex-col gap-2">
           {SHARES(partnerName).map((o) => (
             <button
