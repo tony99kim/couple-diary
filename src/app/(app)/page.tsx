@@ -19,7 +19,7 @@ import { ASK_AGAIN_HOURS, ASK_SHOW_HOURS, canAsk, findReact, needActive } from "
 import { MoodAnswer } from "@/components/mood-answer";
 import { TalkCard, type Talk } from "@/components/talk-card";
 import { UpdatePopup } from "@/components/update-popup";
-import { specialFor } from "@/lib/special";
+import { specialFor, upcomingSpecialDays } from "@/lib/special";
 import { releasesFor } from "@/lib/updates";
 import { todayPings } from "@/lib/pings";
 import { TALKS_MAX } from "@/lib/limits";
@@ -122,7 +122,8 @@ async function HomeContent() {
   const myPrayer = prayers?.find((p) => p.author_id === user.id);
   const partnerPrayer = prayers?.find((p) => p.author_id !== user.id);
   const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" }).format(new Date()));
-  const special = specialFor(today, { partnerName: partner && partnerName, since, myBirthday: me.birthday, partnerBirthday: partner?.birthday });
+  const couple = { partnerName: partner && partnerName, since, myBirthday: me.birthday, partnerBirthday: partner?.birthday };
+  const special = specialFor(today, couple);
   const greeting = special?.greeting ?? (hour < 6 ? "늦은 밤이에요" : hour < 12 ? "좋은 아침이에요" : hour < 18 ? "좋은 오후예요" : "오늘 하루 수고했어요");
 
   return (
@@ -150,7 +151,12 @@ async function HomeContent() {
 
       <StartCard hasMood={!!me.mood_updated_at} />
 
-      <TogetherCard since={since} today={today} />
+      <TogetherCard
+        since={since}
+        today={today}
+        days={upcomingSpecialDays(today, couple)}
+        noBirthday={{ me: !me.birthday, partnerName: partner && !partner.birthday ? partnerName : null }}
+      />
 
       {/* 지금 우리 마음 */}
       <section>
