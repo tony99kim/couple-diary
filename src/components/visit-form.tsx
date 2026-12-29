@@ -199,7 +199,7 @@ export function VisitForm({ id, meta, today, initial, children }: Props) {
               value={review}
               onChange={(e) => setReview(e.target.value)}
               maxLength={MAX.review}
-              placeholder={meta.area ? "한 줄 후기: 분위기, 맛, 다음에 또 올지…" : "한 줄 후기: 어땠는지, 또 하고 싶은지…"}
+              placeholder={meta.area ? "한 줄 후기: 분위기, 맛, 다음에 또 올지…" : `한 줄 후기: 어땠는지, 또 ${meta.want} 싶은지…`}
               className={`${inputClass} field-sizing-content min-h-24 scroll-mb-44 resize-none`}
             />
             {theirReview && (
