@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { MonthCalendar, monthWeeks } from "@/components/month-calendar";
+import { MonthSwipe } from "@/components/month-swipe";
 import { Card, cx } from "@/components/ui";
 import { monthDay, type Mark } from "@/lib/cycle";
 import { shiftMonth } from "@/lib/time";
@@ -34,40 +35,44 @@ export function CycleCalendar({
   onDay: { open: (day: string) => void; canOpen: (day: string) => boolean };
 }) {
   const cur = today.slice(0, 7);
+  const max = shiftMonth(cur, 3);
   const [month, setMonth] = useState(cur);
   const shown: Mark[] = dates ? (ovulation ? ["period", "expected", "fertile", "ovulation"] : ["period", "expected"]) : [];
 
   return (
     <Card className="px-3">
-      <MonthCalendar today={today} month={month} max={shiftMonth(cur, 3)} onMonth={setMonth}>
-        <div className="grid grid-cols-7 gap-y-1 text-center">
-          {monthWeeks(month).flat().map((d, i) => {
-            if (!d) return <span key={`e${i}`} />;
-            const mark = marks[d];
-            const label = [monthDay(d), d === today && "오늘", mark && LOOK[mark].label, dots.has(d) && dotLabel].filter(Boolean).join(", ");
-            return (
-              <button
-                key={d}
-                type="button"
-                disabled={!onDay.canOpen(d)}
-                onClick={() => onDay.open(d)}
-                aria-label={label}
-                className="flex justify-center py-0.5 transition enabled:active:scale-90"
-              >
-                <span
-                  className={cx(
-                    "relative flex size-10 items-center justify-center rounded-full text-sm font-semibold",
-                    mark ? LOOK[mark].cls : "text-stone-700",
-                    d === today && "outline-2 outline-offset-1 outline-stone-700",
-                  )}
+      <MonthCalendar today={today} month={month} max={max} onMonth={setMonth}>
+        <MonthSwipe month={month} canNext={month < max} onMove={(way) => setMonth(shiftMonth(month, way))}>
+          <div className="grid grid-cols-7 gap-y-1 text-center">
+            {monthWeeks(month).flat().map((d, i) => {
+              if (!d) return <span key={`e${i}`} />;
+              const mark = marks[d];
+              const label = [monthDay(d), d === today && "오늘", mark && LOOK[mark].label, dots.has(d) && dotLabel].filter(Boolean).join(", ");
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  disabled={!onDay.canOpen(d)}
+                  onClick={() => onDay.open(d)}
+                  aria-label={label}
+                  // 못 누르는 날짜 위에서도 밀 수 있게 비켜 있어요
+                  className="flex justify-center py-0.5 transition enabled:active:scale-90 disabled:pointer-events-none"
                 >
-                  {Number(d.slice(8))}
-                  {dots.has(d) && <span className="absolute bottom-1 size-1 rounded-full bg-current" />}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  <span
+                    className={cx(
+                      "relative flex size-10 items-center justify-center rounded-full text-sm font-semibold",
+                      mark ? LOOK[mark].cls : "text-stone-700",
+                      d === today && "outline-2 outline-offset-1 outline-stone-700",
+                    )}
+                  >
+                    {Number(d.slice(8))}
+                    {dots.has(d) && <span className="absolute bottom-1 size-1 rounded-full bg-current" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </MonthSwipe>
       </MonthCalendar>
       <div className="mt-4 flex flex-wrap justify-center gap-x-3.5 gap-y-1.5 text-xs text-stone-500">
         {shown.map((m) => (
