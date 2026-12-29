@@ -12,15 +12,14 @@ export const takeSiblingMove = () => {
   return was;
 };
 
-/** 어느 쪽으로 넘어왔는지. 일기마다 화면이 새로 만들어져서 바깥에 적어 둬요. */
-let came: { id: string; way: 1 | -1 } | null = null;
+/** 옆 일기 미리 보기: 넘기는 동안과 다 불러올 때까지 보여 줄 만큼만 (사진은 넘어간 뒤에 불러와요) */
+export type DiaryPeek = { id: string; name: string; mine: boolean; date: string; isPrivate: boolean; title: string | null; text: string };
 
-export const setArrival = (id: string, way: 1 | -1) => {
-  came = { id, way };
+/** 지금 넘어가는 일기. 화면이 일기마다 새로 만들어져서 바깥에 적어 둬요. */
+let arriving: DiaryPeek | null = null;
+
+export const setArriving = (peek: DiaryPeek | null) => {
+  arriving = peek;
 };
 
-export const takeArrival = (id: string) => {
-  const way = came?.id === id ? came.way : null;
-  came = null;
-  return way;
-};
+export const getArriving = () => arriving;

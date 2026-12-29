@@ -11,6 +11,13 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 21,
+    date: "2026-12-30",
+    title: "일기 넘기기를 더 자연스럽게",
+    quiet: true,
+    items: [{ q: "옆 일기가 보이면서 넘어가요", a: "일기를 옆으로 밀면 이전이나 다음 일기의 글이 따라 나와요. 사진은 넘어간 뒤에 보여요." }],
+  },
+  {
     no: 20,
     date: "2026-12-30",
     title: "오늘 받은 마음",
