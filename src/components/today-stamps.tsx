@@ -1,58 +1,104 @@
+"use client";
+
 import Link from "next/link";
+import { useState, type MouseEvent } from "react";
+import { Check, ChevronRight, Stamp } from "lucide-react";
+import { NoteSheet } from "@/components/note-sheet";
 import { cx } from "@/components/ui";
+import { smoothScroll } from "@/lib/scroll-top";
 
-const ITEMS = [
-  { key: "prayer", emoji: "🙏", label: "기도" },
-  { key: "diary", emoji: "📔", label: "일기" },
-  { key: "mood", emoji: "🌤️", label: "마음" },
-  { key: "answer", emoji: "💭", label: "질문" },
-] as const;
+export type StampKey = "prayer" | "diary" | "mood" | "answer";
 
-export type StampKey = (typeof ITEMS)[number]["key"];
+/** at: 홈 안에 쓰는 칸이 있으면 그 칸의 id. 없으면 href로 가요. */
+const ITEMS: { key: StampKey; emoji: string; label: string; href: string; at?: string }[] = [
+  { key: "prayer", emoji: "🙏", label: "기도 한 줄 남기기", href: "/#prayer", at: "prayer" },
+  { key: "diary", emoji: "📔", label: "일기 쓰기", href: "/diary/new" },
+  { key: "mood", emoji: "🌤️", label: "지금 마음 남기기", href: "/mood" },
+  { key: "answer", emoji: "💭", label: "오늘의 질문 답하기", href: "/#question", at: "question" },
+];
 
-/** 내 도장을 누르면 쓰러 가는 곳 */
-const GO: Record<StampKey, string> = { prayer: "/#prayer", diary: "/diary/new", mood: "/mood", answer: "/#question" };
-
-export function TodayStamps({ rows }: { rows: { name: string; done: Set<StampKey>; mine?: boolean }[] }) {
-  const all = rows.every((r) => r.done.size === ITEMS.length);
+function Mark({ on, mine, who }: { on: boolean; mine?: boolean; who: string }) {
   return (
-    <section className="rounded-[28px] bg-white/90 p-4 shadow-soft ring-1 ring-brand-100/60">
-      <div className="mb-3 flex items-center justify-between px-1">
-        <h2 className="text-[15px] font-bold text-stone-800">오늘의 도장</h2>
-        <span className="text-xs font-semibold text-brand-500">{all ? "오늘도 완벽해요 🎉" : "내 도장을 누르면 쓰러 가요"}</span>
-      </div>
-      <div className="flex flex-col gap-2">
-        {rows.map((r) => (
-          <div key={r.name} className="flex items-center gap-2">
-            <span className="w-12 shrink-0 truncate text-xs font-semibold text-stone-500">{r.name}</span>
-            <div className="grid flex-1 grid-cols-4 gap-1.5">
-              {ITEMS.map((it) => {
-                const on = r.done.has(it.key);
-                const className = cx(
-                  "flex items-center justify-center gap-1 rounded-full py-1.5 text-[11px] font-semibold transition",
-                  on ? "bg-brand-500 text-onbrand" : r.mine ? "bg-white text-stone-600 ring-1 ring-brand-200" : "bg-stone-100 text-stone-400",
-                  r.mine && "active:scale-95",
-                );
-                const inner = (
-                  <>
-                    <span className={cx(!on && !r.mine && "grayscale opacity-60")}>{it.emoji}</span>
-                    {it.label}
-                  </>
-                );
-                return r.mine ? (
-                  <Link key={it.key} href={on && it.key === "diary" ? "/diary?f=mine" : GO[it.key]} aria-label={`${it.label} ${on ? "보기" : "쓰러 가기"}`} className={className}>
-                    {inner}
-                  </Link>
-                ) : (
-                  <span key={it.key} className={className}>
-                    {inner}
-                  </span>
-                );
-              })}
-            </div>
+    <span className="flex w-12 shrink-0 justify-center">
+      <span
+        role="img"
+        aria-label={`${who} ${on ? "했어요" : "아직이에요"}`}
+        className={cx("flex size-8 items-center justify-center rounded-full", on ? "bg-brand-500 text-onbrand" : mine ? "ring-2 ring-inset ring-brand-200" : "bg-stone-100")}
+      >
+        {on && <Check className="size-4" strokeWidth={3} />}
+      </span>
+    </span>
+  );
+}
+
+/** 오늘의 도장: 홈 오른쪽 위, 챙김 달력과 알림 사이 버튼 (빈자리는 top-actions.tsx가 비워 둬요). 누르면 오늘 할 것이 나와요. */
+export function TodayStamps({ mine, partner }: { mine: StampKey[]; partner: { name: string; done: StampKey[] } | null }) {
+  const [open, setOpen] = useState(false);
+  const total = ITEMS.length;
+  const count = mine.length;
+  const full = count === total;
+  const both = full && (!partner || partner.done.length === total);
+
+  const go = (at?: string) => (e: MouseEvent) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    if (!at) return;
+    e.preventDefault();
+    setOpen(false);
+    // 창이 닫혀 뒤 화면이 다시 움직일 수 있게 된 다음에 내려가요
+    setTimeout(() => document.getElementById(at)?.scrollIntoView({ behavior: smoothScroll(), block: "start" }), 50);
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`오늘의 도장 ${total}개 중 ${count}개`}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+        className={cx(
+          "absolute right-[7.25rem] top-[max(1.5rem,env(safe-area-inset-top))] z-10 flex size-10 items-center justify-center rounded-full shadow-soft ring-1 ring-brand-100 backdrop-blur transition active:scale-[0.95] md:right-32 md:top-10",
+          full ? "bg-brand-500 text-onbrand" : "bg-white/80 text-stone-500",
+        )}
+      >
+        {!full && (
+          <svg aria-hidden viewBox="0 0 40 40" className="absolute inset-0 -rotate-90 text-brand-500">
+            {ITEMS.map((it, i) => (
+              <circle key={it.key} cx="20" cy="20" r="18.2" fill="none" stroke="currentColor" strokeWidth="3" pathLength={100} strokeDasharray="21 79" strokeDashoffset={-(i * 25 + 2)} opacity={i < count ? 1 : 0.35} />
+            ))}
+          </svg>
+        )}
+        <Stamp className={full ? "size-5" : "size-[18px]"} strokeWidth={2.2} />
+      </button>
+      {open && (
+        <NoteSheet title="오늘의 도장" onClose={() => setOpen(false)}>
+          <div className="flex items-center px-1 text-xs font-semibold text-stone-500">
+            <p className="min-w-0 flex-1 break-keep text-sm text-brand-600">
+              {both ? "오늘도 완벽해요 🎉" : full ? "오늘 도장을 다 찍었어요!" : count ? `${count}개 찍었어요. ${total - count}개 남았어요!` : "오늘 첫 도장을 찍어 볼까요?"}
+            </p>
+            <span className="w-12 shrink-0 text-center">나</span>
+            {partner && <span className="w-12 shrink-0 truncate text-center">{partner.name}</span>}
+            <span className="w-5 shrink-0" />
           </div>
-        ))}
-      </div>
-    </section>
+          <ul className="divide-y divide-brand-100/60">
+            {ITEMS.map((it) => {
+              const on = mine.includes(it.key);
+              return (
+                <li key={it.key}>
+                  <Link href={on && it.key === "diary" ? "/diary?f=mine" : it.href} onClick={go(it.at)} className="flex items-center rounded-2xl px-1 py-3 active:bg-brand-50/60">
+                    <span aria-hidden className="mr-3 text-2xl leading-none">
+                      {it.emoji}
+                    </span>
+                    <span className={cx("min-w-0 flex-1 break-keep text-[15px] font-semibold", on ? "text-stone-400" : "text-stone-800")}>{it.label}</span>
+                    <Mark on={on} mine who="나" />
+                    {partner && <Mark on={partner.done.includes(it.key)} who={partner.name} />}
+                    <ChevronRight aria-hidden className="size-5 shrink-0 text-stone-300" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </NoteSheet>
+      )}
+    </>
   );
 }
