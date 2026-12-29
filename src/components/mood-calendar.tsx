@@ -66,7 +66,7 @@ export function MoodCalendarGrid({
               className={cx(
                 "flex aspect-[4/5] flex-col items-center justify-center gap-0.5 rounded-xl transition",
                 d === today ? "bg-brand-50 ring-1 ring-brand-200" : has ? "bg-stone-50" : "",
-                has && "active:scale-95",
+                has ? "active:scale-95" : "pointer-events-none", // 빈 날짜 위에서도 밀 수 있게
                 d > today && "opacity-40",
               )}
             >

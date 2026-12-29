@@ -2,8 +2,10 @@
 
 import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
+import { MonthPick } from "@/components/month-pick";
+import { MonthSwipe } from "@/components/month-swipe";
 import { cx } from "@/components/ui";
-import { formatMonth, shiftMonth } from "@/lib/time";
+import { shiftMonth } from "@/lib/time";
 
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -19,7 +21,7 @@ export function monthWeeks(month: string): (string | null)[][] {
   );
 }
 
-/** 달력의 틀: 달 넘기기와 요일. 날짜 칸은 쓰는 곳에서 그려요. */
+/** 달력의 틀: 달 넘기기(화살표, 밀기, 달 고르기)와 요일. 날짜 칸은 쓰는 곳에서 그려요. */
 export function MonthCalendar({ today, month, max, onMonth, children }: { today: string; month: string; /** 여기까지만 넘길 수 있어요 */ max?: string; onMonth: (month: string) => void; children: ReactNode }) {
   const cur = today.slice(0, 7);
   const arrow = "flex size-10 items-center justify-center rounded-full text-stone-500 active:bg-brand-50 disabled:opacity-30";
@@ -30,8 +32,8 @@ export function MonthCalendar({ today, month, max, onMonth, children }: { today:
           <ChevronLeft className="size-5" />
         </button>
         <div className="flex items-center gap-2">
-          <h2 aria-live="polite" className="text-[15px] font-bold text-stone-800">
-            {formatMonth(month)}
+          <h2 aria-live="polite">
+            <MonthPick month={month} cur={cur} max={max} onPick={onMonth} />
           </h2>
           {month !== cur && (
             <button type="button" onClick={() => onMonth(cur)} className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-brand-50 px-2.5 py-1 text-[11px] font-bold text-brand-600">
@@ -50,7 +52,9 @@ export function MonthCalendar({ today, month, max, onMonth, children }: { today:
           </span>
         ))}
       </div>
-      {children}
+      <MonthSwipe month={month} canNext={!max || month < max} onMove={(way) => onMonth(shiftMonth(month, way))}>
+        {children}
+      </MonthSwipe>
     </div>
   );
 }

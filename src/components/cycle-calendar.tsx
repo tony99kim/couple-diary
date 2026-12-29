@@ -52,7 +52,8 @@ export function CycleCalendar({
                 disabled={!onDay.canOpen(d)}
                 onClick={() => onDay.open(d)}
                 aria-label={label}
-                className="flex justify-center py-0.5 transition enabled:active:scale-90"
+                // 못 누르는 날짜 위에서도 밀 수 있게 비켜 있어요
+                className="flex justify-center py-0.5 transition enabled:active:scale-90 disabled:pointer-events-none"
               >
                 <span
                   className={cx(

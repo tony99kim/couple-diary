@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { getPeople, displayName } from "@/lib/data";
 import { formatDay, formatMonth, monthRange, parseMonth, prayerDay } from "@/lib/time";
-import { MonthNav } from "@/components/month-nav";
+import { MonthPages } from "@/components/month-nav";
 import { Card, Empty, Loading, PageHeader, cx } from "@/components/ui";
 import { HeartButton } from "@/components/heart-button";
 
@@ -48,13 +48,12 @@ async function PrayerList({ searchParams }: PageProps<"/prayer">) {
   const days = [...byDay.entries()];
   const total = data?.length ?? 0;
 
-  const nav = <MonthNav month={month} cur={today.slice(0, 7)} href={(mo) => (mo === today.slice(0, 7) ? "/prayer" : `/prayer?m=${mo}`)} />;
+  const nav = { month, cur: today.slice(0, 7), href: (mo: string) => (mo === today.slice(0, 7) ? "/prayer" : `/prayer?m=${mo}`) };
   if (days.length === 0) {
     return (
-      <>
-        {nav}
+      <MonthPages {...nav}>
         <Empty emoji="🕊️" title={`${formatMonth(month)}엔 기도가 없어요`} desc="홈에서 오늘의 기도 한 줄을 보내 보세요." />
-      </>
+      </MonthPages>
     );
   }
 
@@ -62,8 +61,7 @@ async function PrayerList({ searchParams }: PageProps<"/prayer">) {
   const them = displayName(partner);
 
   return (
-    <>
-      {nav}
+    <MonthPages {...nav} className="flex flex-col gap-5">
       <p className="-mt-2 px-1 text-sm text-stone-500">
         이 달 {total}개 · 지금까지 {allCount ?? total}개의 기도를 나눴어요.
       </p>
@@ -87,7 +85,7 @@ async function PrayerList({ searchParams }: PageProps<"/prayer">) {
           </li>
         ))}
       </ol>
-    </>
+    </MonthPages>
   );
 }
 

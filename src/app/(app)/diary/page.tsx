@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ChevronLeft, ChevronRight, Lock, MessageCircle, PenLine, Users } from "lucide-react";
 import { getPeople, displayName } from "@/lib/data";
 import { formatDate, formatMonth, monthRange, parseMonth, timeAgo, todayKST } from "@/lib/time";
-import { MonthNav } from "@/components/month-nav";
+import { MonthPages } from "@/components/month-nav";
 import { signPhotos } from "@/lib/photos";
 import { Badge, Card, Empty, LinkButton, Loading, PageHeader, cx } from "@/components/ui";
 import { Segments } from "@/components/segments";
@@ -87,20 +87,8 @@ async function List({ searchParams }: PageProps<"/diary">) {
   const pages = Math.max(1, Math.ceil((total ?? 0) / PAGE_SIZE));
   const pageHref = (n: number) => listHref(filter, month, n);
 
-  return (
+  const list = (
     <>
-      <Segments
-        items={[
-          seg("all", "전체"),
-          ...(partner ? [seg("partner", partnerName)] : []),
-          seg("mine", "나"),
-          seg("private", "🔒 나만 보기"),
-          ...(draftCount ? [seg("draft", `✏️ 임시저장 ${draftCount}`)] : []),
-        ]}
-      />
-
-      {filter !== "draft" && <MonthNav month={month} href={(mo) => listHref(filter, mo)} />}
-
       {!diaries?.length ? (
         <Empty
           emoji={filter === "draft" ? "✏️" : "📔"}
@@ -180,6 +168,28 @@ async function List({ searchParams }: PageProps<"/diary">) {
         </ul>
       )}
       {pages > 1 && <Pager page={page} pages={pages} href={pageHref} />}
+    </>
+  );
+
+  return (
+    <>
+      <Segments
+        items={[
+          seg("all", "전체"),
+          ...(partner ? [seg("partner", partnerName)] : []),
+          seg("mine", "나"),
+          seg("private", "🔒 나만 보기"),
+          ...(draftCount ? [seg("draft", `✏️ 임시저장 ${draftCount}`)] : []),
+        ]}
+      />
+
+      {filter === "draft" ? (
+        list
+      ) : (
+        <MonthPages month={month} href={(mo) => listHref(filter, mo)} className="flex flex-col gap-5">
+          {list}
+        </MonthPages>
+      )}
     </>
   );
 }
