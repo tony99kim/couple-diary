@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getMe } from "@/lib/data";
-import { CONSENT_VERSION } from "@/lib/consent";
+import { CYCLE_CONSENT_VERSION } from "@/lib/consent";
 import { todayKST } from "@/lib/time";
 import { SLEEP_MAX, cleanPatch, type BodyPatch } from "@/lib/body";
 import { CYCLE_MOODS, MEMO_MAX, MIN_GAP, SYMPTOMS, addDays, daysBetween, isDay, type CycleSettings } from "@/lib/cycle";
@@ -53,7 +53,7 @@ export async function startCycle(input: { starts: string[]; usualCycle: number |
 /** 월경 기록 저장에 동의 */
 export async function agreeCycle(): Promise<CycleResult> {
   const { supabase } = await getMe();
-  const { error } = await supabase.rpc("agree_cycle", { ver: CONSENT_VERSION });
+  const { error } = await supabase.rpc("agree_cycle", { ver: CYCLE_CONSENT_VERSION });
   return error ? FAILED : done();
 }
 
@@ -167,4 +167,55 @@ export async function clearCycle(): Promise<CycleResult> {
   const { supabase } = await getMe();
   const { error } = await supabase.rpc("clear_my_cycle");
   return error ? FAILED : done();
+}
+
+// ── 진료 때 보여 주기 (나만 봐요). day가 null인 줄이 다음 진료에 말할 것이에요 ──
+
+const visitDone = (): CycleResult => {
+  revalidatePath("/cycle/visit");
+  return { ok: true };
+};
+const visitError = (e: { code?: string }): CycleResult => ({ ok: false, reason: e.code === "23505" ? "near" : "failed" });
+
+/** 다음 진료에 말할 것 */
+export async function saveVisitNotes(input: { meds: string; asks: string }): Promise<CycleResult> {
+  const { user, supabase } = await getMe();
+  const text = (v: unknown) => String(v ?? "").trim().slice(0, MEMO_MAX) || null;
+  const { error } = await supabase.from("cycle_visits").upsert({ user_id: user.id, day: null, meds: text(input.meds), asks: text(input.asks) }, { onConflict: "user_id,day" });
+  return error ? FAILED : visitDone();
+}
+
+/** 지난 진료 날 적기 (from이 있으면 그 진료의 날짜를 바꿔요) */
+export async function saveVisitDay(day: string, from?: string): Promise<CycleResult> {
+  const { user, supabase } = await getMe();
+  if (!isPast(day)) return { ok: false, reason: "date" };
+  if (from === undefined) {
+    const { error } = await supabase.from("cycle_visits").insert({ user_id: user.id, day });
+    return error ? visitError(error) : visitDone();
+  }
+  const { data, error } = await supabase.from("cycle_visits").update({ day }).eq("user_id", user.id).eq("day", String(from)).select("day");
+  if (error) return visitError(error);
+  return data.length ? visitDone() : { ok: false, reason: "gone" };
+}
+
+/** 오늘 진료 받았어요: 적어 둔 것은 오늘 진료에 남기고, 오늘부터 새로 모아요 */
+export async function finishVisit(): Promise<CycleResult> {
+  const { user, supabase } = await getMe();
+  const { data, error } = await supabase.from("cycle_visits").update({ day: todayKST() }).eq("user_id", user.id).is("day", null).select("day");
+  if (error) return visitError(error);
+  return data.length ? visitDone() : saveVisitDay(todayKST());
+}
+
+/** 잘못 누른 "오늘 진료 받았어요" 되돌리기. 그 뒤에 새로 적은 것이 있으면 덮어쓰지 않아요. */
+export async function undoVisit(): Promise<CycleResult> {
+  const { user, supabase } = await getMe();
+  const { data, error } = await supabase.from("cycle_visits").update({ day: null }).eq("user_id", user.id).eq("day", todayKST()).select("id");
+  if (error) return visitError(error);
+  return data.length ? visitDone() : { ok: false, reason: "gone" };
+}
+
+export async function deleteVisit(day: string): Promise<CycleResult> {
+  const { user, supabase } = await getMe();
+  const { error } = await supabase.from("cycle_visits").delete().eq("user_id", user.id).eq("day", String(day));
+  return error ? FAILED : visitDone();
 }

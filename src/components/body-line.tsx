@@ -17,7 +17,7 @@ type Now = { slot: SlotKey; day: BodyDay; agreed: boolean; did: string[] };
  * 홈은 이 기기에 저장되는 화면이라, 내용은 홈에 넣지 않고 /api/cycle/body에서 따로 불러와요.
  * stamp: 홈을 새로 그릴 때마다 바뀌어서, 앱을 다시 열거나 때가 바뀌면 다시 물어봐요.
  */
-export function BodyLine({ stamp, partnerName }: { stamp: number; partnerName: string }) {
+export function BodyLine({ stamp }: { stamp: number }) {
   const [now, setNow] = useState<Now | null>();
   const [open, setOpen] = useState(false);
   const busy = useRef(false);
@@ -39,10 +39,10 @@ export function BodyLine({ stamp, partnerName }: { stamp: number; partnerName: s
     busy.current = v;
     setOpen(v);
   };
-  return <Line key={`${now.day.day}:${now.slot}`} now={now} open={open} onOpen={toggle} onChange={setNow} partnerName={partnerName} />;
+  return <Line key={`${now.day.day}:${now.slot}`} now={now} open={open} onOpen={toggle} onChange={setNow} />;
 }
 
-function Line({ now, open, onOpen, onChange, partnerName }: { now: Now; open: boolean; onOpen: (v: boolean) => void; onChange: (fn: (v: Now | null | undefined) => Now | null | undefined) => void; partnerName: string }) {
+function Line({ now, open, onOpen, onChange }: { now: Now; open: boolean; onOpen: (v: boolean) => void; onChange: (fn: (v: Now | null | undefined) => Now | null | undefined) => void }) {
   const { day, change, error } = useBodyDay(now.day, (patch) => onChange((v) => v && { ...v, day: { ...v.day, ...patch } }));
   const s = SLOTS.find((x) => x.key === now.slot)!;
   return (
@@ -66,7 +66,7 @@ function Line({ now, open, onOpen, onChange, partnerName }: { now: Now; open: bo
         <NoteSheet title={`${s.emoji} ${s.label} 컨디션`} onClose={() => onOpen(false)}>
           {now.agreed ? (
             <>
-              <SlotForm day={day} slot={now.slot} partnerName={partnerName} onChange={(p) => change(slotPatch(now.slot, p))} />
+              <SlotForm day={day} slot={now.slot} onChange={(p) => change(slotPatch(now.slot, p))} />
               {now.slot === "pm" && (
                   <DidFold day={day} options={now.did} onChange={change} />
               )}

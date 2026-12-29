@@ -43,6 +43,7 @@ before(async () => {
     insert into talks (author_id, couple_id, title) select id, couple_id, '말해줄 얘기' from profiles where id = '${ME}';
     insert into cycle_settings (user_id) values ('${ME}');
     insert into cycle_periods (user_id, start_on) values ('${ME}', '2026-12-01');
+    insert into cycle_visits (user_id, day, meds) values ('${ME}', '2026-12-01', '비밀약');
     insert into cycle_days (user_id, day, am_body, am_symptoms, sleep_min, water, busy, did) values ('${ME}', current_date, 2, '{어지러움}', 390, 0, 2, '{비밀약속}');
   `);
 });
@@ -83,7 +84,7 @@ test("몰래 찜한 선물은 받을 사람에게 안 보여요", async () => {
 });
 
 test("챙김 달력 기록은 상대가 직접 읽을 수 없어요", async () => {
-  for (const table of ["cycle_settings", "cycle_periods", "cycle_logs", "cycle_days"]) assert.equal((await as(PARTNER, `select * from ${table}`)).length, 0, table);
+  for (const table of ["cycle_settings", "cycle_periods", "cycle_logs", "cycle_days", "cycle_visits"]) assert.equal((await as(PARTNER, `select * from ${table}`)).length, 0, table);
   assert.equal((await as(ME, "select * from cycle_periods")).length, 1);
 });
 
@@ -95,7 +96,7 @@ test("컨디션은 켜야만 상대에게 보이고, 잠과 물 같은 하루 �
   assert.deepEqual([(await seen("share_symptoms = true"))?.body, (await seen("share_symptoms = true"))?.days], [false, []]);
   const on = await seen("share_body = true");
   assert.match(JSON.stringify(on?.days), /어지러움/);
-  assert.doesNotMatch(JSON.stringify(on), /sleep|390|water|caffeine|stress|heat|busy|did|비밀약속/);
+  assert.doesNotMatch(JSON.stringify(on), /sleep|390|water|caffeine|stress|heat|busy|did|비밀약/);
   assert.deepEqual(on?.periods, []);
 });
 
@@ -105,7 +106,14 @@ test("컨디션은 새 내용에 동의한 사람만 적을 수 있고, 모두 �
   await assert.rejects(as(ME, "select agree_cycle('2026-12-28')", add));
   assert.equal((await as(ME, "select agree_cycle('2026-12-30')", add)).length, 1);
   await assert.rejects(as(PARTNER, "select agree_cycle('2026-12-30')", `insert into cycle_days (user_id, day) values ('${ME}', '2026-12-03')`));
-  assert.equal((await as(ME, "select clear_my_cycle()", "select * from cycle_days")).length, 0);
+  assert.equal((await as(ME, "select clear_my_cycle()", "select day from cycle_days union all select day from cycle_visits")).length, 0);
+});
+
+test("진료 때 말할 것은 새 내용에 동의한 사람만 적고, 다음 진료 줄은 하나뿐이에요", async () => {
+  const add = "insert into cycle_visits (day, asks) values (null, '물어볼 것') on conflict (user_id, day) do update set asks = excluded.asks returning day";
+  await assert.rejects(as(ME, "select agree_cycle('2026-12-30')", add));
+  assert.equal((await as(ME, "select agree_cycle('2026-12-30-2')", add, add, "select * from cycle_visits where day is null")).length, 1);
+  await assert.rejects(as(PARTNER, "select agree_cycle('2026-12-30-2')", `insert into cycle_visits (user_id, day) values ('${ME}', '2026-12-05')`));
 });
 
 test("이따 말해줄게: 상대는 궁금해·들었어만 누르고, 제목은 못 바꾸고 못 지워요", async () => {
@@ -121,7 +129,7 @@ test("오늘 어때?는 연결된 상대에게만 물어볼 수 있어요", asyn
   await assert.rejects(as(OTHER, `insert into mood_pings (to_id, kind) values ('${ME}', 'ask')`), /row-level security/);
 });
 
-const TABLES = ["diaries", "comments", "prayers", "answers", "wishes", "plans", "partner_notes", "mood_logs", "mood_pings", "reactions", "notices", "gift_reservations", "cycle_periods", "cycle_days", "talks"];
+const TABLES = ["diaries", "comments", "prayers", "answers", "wishes", "plans", "partner_notes", "mood_logs", "mood_pings", "reactions", "notices", "gift_reservations", "cycle_periods", "cycle_days", "cycle_visits", "talks"];
 
 test("다른 커플에게는 아무것도 안 보여요", async () => {
   assert.equal((await as(PARTNER, "select id from prayers")).length, 1);

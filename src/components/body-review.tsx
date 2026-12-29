@@ -3,12 +3,12 @@ import { SLOTS, sleepText, type BodyReview } from "@/lib/body";
 import { monthDay } from "@/lib/cycle";
 
 /** 힘든 정도의 색: 월경(분홍)과 헷갈리지 않게 보라 한 색으로, 진할수록 힘든 때 (globals.css의 body-*) */
-const LEVELS = [
+export const LEVELS = [
   { cls: "bg-stone-200", label: "괜찮음" },
   { cls: "bg-body-300", label: "조금 힘듦" },
   { cls: "bg-body-700", label: "많이 힘듦" },
 ] as const;
-const NONE = "bg-transparent ring-1 ring-inset ring-stone-200";
+export const NONE = "bg-transparent ring-1 ring-inset ring-stone-200";
 
 const shadeOf = (v: number) => (v === 0 ? "bg-stone-100 text-stone-500" : v > 0.66 ? "bg-body-700 text-onbody" : v > 0.33 ? "bg-body-500 text-onbody" : "bg-body-100 text-stone-800");
 

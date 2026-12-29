@@ -9,6 +9,7 @@ import { bodyNow, buildBodyReview, cleanPatch, didOptions, emptyDay, mergeBody, 
 import { formatDayY, prayerDay, shiftDay, timeAgo } from "../src/lib/time.ts";
 import { PUSH_KINDS } from "../src/lib/push-kinds.ts";
 import { WISH_FORM_KEYS, cleanTabs, kindsWith, mergeTabs, wishMeta, type WishKindRow } from "../src/lib/wish.ts";
+import { buildVisit, visitRanges } from "../src/lib/checkup.ts";
 import { RELEASES, releasesFor } from "../src/lib/updates.ts";
 import { unseenReleases } from "../src/lib/updates-seen.ts";
 import { dropKept, readKept, writeKept } from "../src/lib/kept-text.ts";
@@ -283,4 +284,23 @@ test("한 일은 같은 요일에 자주 누른 것부터 나오고, 그날 누�
   assert.ok(!didOptions(days, "2027-03-14").includes("옛것"));
   assert.deepEqual(cleanPatch({ did: [" 산책  하기 ", "산책 하기", "", "가".repeat(30)] }), { did: ["산책 하기", "가".repeat(12)] });
   assert.equal(cleanPatch({ did: [1] }), null);
+});
+
+test("진료 때 보여 주기: 지난 진료부터 오늘까지를 지난번과 견줘요", () => {
+  const today = "2027-03-18";
+  assert.deepEqual(visitRanges([], today), { now: { from: "2027-02-19", to: today }, before: { from: "2027-01-22", to: "2027-02-18" } });
+  assert.deepEqual(visitRanges([{ day: "2027-03-10" }], today).before, { from: "2027-03-01", to: "2027-03-09" });
+  const ranges = visitRanges([{ day: "2027-03-10" }, { day: "2027-02-10" }], today);
+  assert.deepEqual(ranges, { now: { from: "2027-03-10", to: today }, before: { from: "2027-02-10", to: "2027-03-09" } });
+  assert.equal(visitRanges([{ day: "2026-01-01" }], today).now.from, "2026-09-20");
+  const days = [
+    { ...emptyDay("2027-03-09"), am_body: 2, sleep_min: 300 },
+    { ...emptyDay("2027-03-10"), am_body: 2, pm_body: 2, am_symptoms: ["머리"], pm_symptoms: ["머리"], sleep_min: 420 },
+    { ...emptyDay("2027-03-12"), noon_body: 1, noon_heart: 1 },
+  ];
+  const s = buildVisit({ days, logs: [], periods: [{ start_on: "2027-03-10", end_on: null }], periodLength: 5 }, ranges);
+  assert.deepEqual([s.recorded, s.hard, s.overlap, s.sleep, s.slots, s.days.length], [2, 1, 1, 420, [1, 1, 1], 9]);
+  assert.deepEqual(s.symptoms, [{ name: "두통", days: 1, before: 0 }, { name: "두근거림", days: 1, before: 0 }]);
+  assert.deepEqual([s.before?.hard, s.before?.sleep], [1, 300]);
+  assert.equal(buildVisit({ days: days.slice(1), logs: [], periods: [], periodLength: 5 }, ranges).before, null);
 });
