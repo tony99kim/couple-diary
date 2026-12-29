@@ -3,10 +3,10 @@
 import { useState, useTransition } from "react";
 import { Heart } from "lucide-react";
 import { likeWish, reserveGift } from "@/app/actions";
-import { Card, cx } from "@/components/ui";
+import { cx } from "@/components/ui";
 
 /** 자세히 보기의 "나도 가고 싶어 ♥" (상대가 넣은 것). want는 "가고"·"먹고" 같은 말이에요. */
-export function LikeCard({ id, liked, byText, want }: { id: string; liked: boolean; byText: string; want: string }) {
+export function LikeRow({ id, liked, byText, want }: { id: string; liked: boolean; byText: string; want: string }) {
   return (
     <Toggle
       initial={liked}
@@ -25,7 +25,7 @@ export function LikeCard({ id, liked, byText, want }: { id: string; liked: boole
 }
 
 /** 상대의 받고 싶은 선물을 몰래 찜 (나에게만 보여요) */
-export function ReserveCard({ id, reserved, partnerName }: { id: string; reserved: boolean; partnerName: string }) {
+export function ReserveRow({ id, reserved, partnerName }: { id: string; reserved: boolean; partnerName: string }) {
   return (
     <Toggle
       initial={reserved}
@@ -57,7 +57,7 @@ function Toggle({
   const [pending, start] = useTransition();
   const on = over ?? initial;
   return (
-    <Card className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2 rounded-2xl bg-brand-50/60 px-4 py-3">
       <div className="flex items-center gap-3">
         {render(on)}
         <button
@@ -86,6 +86,6 @@ function Toggle({
         </button>
       </div>
       {error && <p className="px-1 text-sm text-danger-600">{error}</p>}
-    </Card>
+    </div>
   );
 }

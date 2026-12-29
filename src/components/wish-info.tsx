@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { ExternalLink, MapPin, Pencil } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Pencil } from "lucide-react";
 import { updateWish } from "@/app/actions";
 import { SafeForm } from "@/components/safe-form";
 import { SubmitButton } from "@/components/submit-button";
@@ -15,16 +15,19 @@ type Props = {
   label: string;
   title: string;
   url: string | null;
-  urlLabel: string | null;
   memo: string | null;
+  /** 제목 아래 한 줄: 누가 넣었는지, 상대가 ♥를 눌렀는지 */
   by: string | null;
+  liked: string | null;
   area: string | null;
   price: PriceTier | null;
   trip: boolean;
+  /** 수정 화면 맨 아래의 삭제 버튼 */
+  remove: ReactNode;
 };
 
-/** 위시 자세히 보기: 이름·링크·메모를 보고, "수정"로 바로 수정해요 */
-export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by, area, price, trip }: Props) {
+/** 위시 자세히 보기: 제목 줄. "수정"을 누르면 이름·링크·메모를 고치거나 지워요 */
+export function WishInfo({ id, kind, label, title, url, memo, by, liked, area, price, trip, remove }: Props) {
   const located = kind === "place" || kind === "food";
   const tripLabel = kind === "place" ? (trip ? " · ✈️ 여행" : " · 💕 데이트") : "";
   const [editing, setEditing] = useState(false);
@@ -125,47 +128,30 @@ export function WishInfo({ id, kind, label, title, url, urlLabel, memo, by, area
             </SubmitButton>
           </div>
         </SafeForm>
+        <div className="mt-5 border-t border-brand-100/60 pt-4">{remove}</div>
       </Card>
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-brand-500">
-            {label}
-            {tripLabel}
+    <div className="flex items-start gap-3">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium text-brand-500">
+          {label}
+          {tripLabel}
+        </p>
+        <h1 className="break-keep text-[26px] font-extrabold leading-tight tracking-tight text-stone-900">{title}</h1>
+        {(liked || by) && (
+          <p className="mt-1.5 break-keep text-[13px] leading-5 text-stone-500">
+            {liked && <span className="font-semibold text-brand-600">{liked}</span>}
+            {liked && by && " · "}
+            {by}
           </p>
-          <h1 className="break-keep text-[26px] font-extrabold leading-tight tracking-tight text-stone-900">{title}</h1>
-        </div>
-        <Button size="sm" variant="soft" className="mt-1" onClick={startEdit}>
-          <Pencil className="size-3.5" /> 수정
-        </Button>
+        )}
       </div>
-      {(memo || url || by || area || price) && (
-        <Card className="flex flex-col gap-3">
-          {(area || price) && (
-            <div className="flex flex-wrap gap-1.5">
-              {area && <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-500">📍 {area}</span>}
-              {price && <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-600">💸 {PRICES[price]}</span>}
-            </div>
-          )}
-          {memo && <p className="whitespace-pre-wrap text-[15px] leading-6 text-stone-700">{memo}</p>}
-          {url && (
-            <a
-              href={url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex max-w-full items-center gap-1.5 self-start truncate rounded-full bg-brand-50 px-4 py-2 text-sm font-semibold text-brand-600"
-            >
-              {kind === "place" ? <MapPin className="size-4 shrink-0" /> : <ExternalLink className="size-4 shrink-0" />}
-              <span className="truncate">{urlLabel}</span>
-            </a>
-          )}
-          {by && <p className="text-xs text-stone-400">{by}</p>}
-        </Card>
-      )}
+      <Button size="sm" variant="soft" className="mt-1" onClick={startEdit}>
+        <Pencil className="size-3.5" /> 수정
+      </Button>
     </div>
   );
 }
