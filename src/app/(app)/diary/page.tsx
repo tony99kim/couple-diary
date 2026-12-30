@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronLeft, ChevronRight, Lock, MessageCircle, PenLine, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock, MessageCircle } from "lucide-react";
 import { getPeople, displayName } from "@/lib/data";
 import { formatDate, formatMonth, monthRange, parseMonth, timeAgo, todayKST } from "@/lib/time";
+import { AddFab } from "@/components/add-fab";
+import { DiaryFind } from "@/components/diary-find";
 import { MonthPages } from "@/components/month-nav";
 import { signPhotos } from "@/lib/photos";
-import { Badge, Card, Empty, LinkButton, Loading, PageHeader, cx } from "@/components/ui";
+import { Badge, Card, Empty, LinkButton, Loading, cx } from "@/components/ui";
 import { Segments } from "@/components/segments";
 
 // 하단 메뉴를 오갈 때 30초 안에 본 화면은 기다리지 않고 바로 보여 줘요. 저장하거나 상대가 바꾸면 바로 새로 불러와요 (live-refresh.tsx).
@@ -14,18 +16,12 @@ export const unstable_dynamicStaleTime = 30;
 export default function DiaryList(props: PageProps<"/diary">) {
   return (
     <>
-      <PageHeader
-        subtitle="서로의 하루"
-        title="교환일기"
-        action={
-          <LinkButton href="/diary/new">
-            <PenLine className="size-4" /> 쓰기
-          </LinkButton>
-        }
-      />
-      <Suspense fallback={<Loading />}>
-        <List {...props} />
-      </Suspense>
+      <DiaryFind>
+        <Suspense fallback={<Loading />}>
+          <List {...props} />
+        </Suspense>
+      </DiaryFind>
+      <AddFab href="/diary/new" label="일기 쓰기" />
     </>
   );
 }
@@ -135,10 +131,6 @@ async function List({ searchParams }: PageProps<"/diary">) {
                         ) : d.is_private ? (
                           <Badge tone="stone">
                             <Lock className="size-3" /> 나만
-                          </Badge>
-                        ) : mine ? (
-                          <Badge>
-                            <Users className="size-3" /> 함께
                           </Badge>
                         ) : null}
                       </span>

@@ -4,8 +4,9 @@ import { getPeople } from "@/lib/data";
 import { formatDayY, todayKST } from "@/lib/time";
 import { cleanItems, dayDate, daysLabel, planRoute } from "@/lib/plan";
 import { milestoneList } from "@/lib/together";
+import { AddFab } from "@/components/add-fab";
 import { PlanMonth } from "@/components/plan-calendar";
-import { Badge, Card, Empty, LinkButton, Loading, PageHeader } from "@/components/ui";
+import { Badge, Card, Empty, Loading, PageHeader } from "@/components/ui";
 
 // 하단 메뉴를 오갈 때 30초 안에 본 화면은 기다리지 않고 바로 보여 줘요. 저장하거나 상대가 바꾸면 바로 새로 불러와요 (live-refresh.tsx).
 export const unstable_dynamicStaleTime = 30;
@@ -17,6 +18,7 @@ export default function PlanListPage() {
       <Suspense fallback={<Loading />}>
         <Plans />
       </Suspense>
+      <AddFab href="/plan/new" label="일정 만들기" />
     </>
   );
 }
@@ -32,22 +34,14 @@ async function Plans() {
     { title: "", items: plans.filter((p) => !p.past).sort((a, b) => byDate(a.start_on, b.start_on)) },
     { title: "지난 일정", items: plans.filter((p) => p.past).sort((a, b) => byDate(b.start_on, a.start_on)) },
   ].filter((g) => g.items.length > 0);
-  const add = (
-    <LinkButton href="/plan/new" className="self-start">
-      + 일정 만들기
-    </LinkButton>
-  );
   return (
     <>
       {error ? (
         <Empty emoji="🌙" title="일정을 불러오지 못했어요" desc="잠시 뒤 다시 열어 주세요." />
       ) : plans.length === 0 ? (
-        <Empty emoji="🗓" title="아직 일정이 없어요" desc="적어 둔 글을 붙여넣으면 시간별로 나눠지고, 위시에 담은 곳을 골라 넣을 수도 있어요." action={add} />
+        <Empty emoji="🗓" title="아직 일정이 없어요" desc="적어 둔 글을 붙여넣으면 시간별로 나눠지고, 위시에 담은 곳을 골라 넣을 수도 있어요. 오른쪽 아래 +를 눌러 보세요." />
       ) : (
-        <>
-          {add}
           <PlanMonth today={today} plans={plans.flatMap((p) => (p.start_on ? [{ id: p.id, title: p.title, start_on: p.start_on, days: p.days }] : []))} milestones={milestones} />
-        </>
       )}
       {groups.map((g) => (
         <section key={g.title} className="flex flex-col gap-3">

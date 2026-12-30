@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { WishAdd } from "@/components/wish-add";
+import { WishForm } from "@/components/wish-add";
 import type { WishKind, WishKindMeta } from "@/lib/wish";
-import { cx } from "@/components/ui";
+import { Card, cx } from "@/components/ui";
 
 /** 공유받은 링크를 어느 목록에 넣을지 고르고 바로 추가해요 */
 export function ShareAdd({ initial, kinds }: { initial: { title: string; url: string }; kinds: { key: WishKind; meta: WishKindMeta }[] }) {
@@ -31,7 +31,9 @@ export function ShareAdd({ initial, kinds }: { initial: { title: string; url: st
           ))}
         </div>
       </div>
-      <WishAdd kind={kind} meta={meta} initial={initial} defaultOpen onAdded={() => router.replace(`/wish?kind=${kind}`)} />
+      <Card>
+        <WishForm kind={kind} meta={meta} initial={initial} shared onAdded={() => router.replace(`/wish?kind=${kind}`)} />
+      </Card>
     </>
   );
 }

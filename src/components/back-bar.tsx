@@ -18,6 +18,9 @@ function parentOf(pathname: string, from: string | null): { href: string; label:
   return { href: "/", label: "홈" };
 }
 
+/** 앱 안에서 바로 전에 보던 화면이 있는지. 모르는 브라우저에서는 기억해 둔 것으로 봐요. */
+const canGoBack = (seen: boolean) => (window as { navigation?: { canGoBack?: boolean } }).navigation?.canGoBack ?? seen;
+
 export function BackBar() {
   const pathname = usePathname();
   const params = useSearchParams();
@@ -47,8 +50,11 @@ export function BackBar() {
   if (pathname === "/") return null;
   const { href, label } = parentOf(pathname, params.get("from"));
   const goBack = () => {
+    // 위 화면이 홈이면 바로 전에 보던 화면으로 가요 (알림이나 링크로 바로 열었으면 갈 데가 없어서 홈으로)
+    if (href === "/" && canGoBack(!!before.current)) return router.back();
     if (before.current?.split("?")[0] === href.split("?")[0]) router.back();
-    else router.push(href);
+    // 이 화면 자리에 목록을 놓아요. 쌓아 두면 목록에서 ‘뒤로’를 눌렀을 때 이 화면으로 되돌아와요.
+    else router.replace(href);
   };
   return (
     <button
@@ -56,7 +62,7 @@ export function BackBar() {
       onClick={() => leaveOrAsk(goBack)}
       className="-mb-2 flex w-fit items-center gap-1 rounded-full bg-white/80 py-1.5 pl-2 pr-3.5 text-sm font-semibold text-stone-500 shadow-soft ring-1 ring-brand-100 backdrop-blur transition active:scale-[0.97]"
     >
-      <ChevronLeft className="size-5" /> {label}
+      <ChevronLeft className="size-5" /> {href === "/" ? "뒤로" : label}
     </button>
   );
 }

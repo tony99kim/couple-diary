@@ -33,9 +33,11 @@ async function Guide() {
               </summary>
               <div className="px-5 pb-5">
                 <GuideTips tips={s.tips.filter((t) => dot || !t.dot)} />
-                <Link href={s.href} className="mt-4 block rounded-full bg-brand-50 py-3 text-center text-sm font-semibold text-brand-600">
-                  {s.title} 화면으로 가기
-                </Link>
+                {s.href && (
+                  <Link href={s.href} className="mt-4 block rounded-full bg-brand-50 py-3 text-center text-sm font-semibold text-brand-600">
+                    {s.title} 화면으로 가기
+                  </Link>
+                )}
               </div>
             </details>
           </Card>

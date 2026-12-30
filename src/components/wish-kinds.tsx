@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
+import { useEffect, useRef, useState, useTransition, type KeyboardEventHandler, type PointerEventHandler, type TouchEventHandler } from "react";
+import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronDown, Eye, EyeOff, GripVertical, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { saveWishTabs } from "@/app/actions";
 import { NoteSheet } from "@/components/note-sheet";
+import { holdClass } from "@/lib/use-long-press";
 import { Button, cx, inputClass } from "@/components/ui";
 import { CUSTOM_KINDS_MAX, WISH_EMOJIS, WISH_FORMS, WISH_FORM_KEYS, WISH_LABEL_MAX, isCustomWishKind, toPickForm, type WishTab } from "@/lib/wish";
 
@@ -40,7 +41,11 @@ function WishKinds({ tabs, onClose }: { tabs: WishTab[]; onClose: () => void }) 
   const [error, setError] = useState<string | null>(null);
   const [armed, setArmed] = useState(false);
   const [pending, start] = useTransition();
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useSensors(
+    // 손잡이는 바로 끌리고(PointerSensor), 나머지 자리는 꾹 눌러야 끌려요(TouchSensor). 아래 Row에서 나눠 달아요.
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
 
   const changed = JSON.stringify(items) !== JSON.stringify(opened);
   useEffect(() => {
@@ -105,7 +110,10 @@ function WishKinds({ tabs, onClose }: { tabs: WishTab[]; onClose: () => void }) 
         collisionDetection={closestCenter}
         modifiers={[({ transform }) => ({ ...transform, x: 0 })]}
         accessibility={{ screenReaderInstructions: { draggable: "스페이스를 누르면 분류를 집고, 방향키로 옮긴 뒤 스페이스로 내려놓아요." } }}
-        onDragStart={() => setPicking(null)}
+        onDragStart={() => {
+          navigator.vibrate?.(15);
+          setPicking(null);
+        }}
         onDragEnd={({ active, over }) => {
           if (!over || active.id === over.id) return;
           setItems((list) =>
@@ -175,14 +183,17 @@ function Row({ item: k, picking, onPick, onPatch, onRemove }: RowProps) {
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cx("rounded-2xl bg-white", isDragging && "relative z-10 shadow-soft ring-2 ring-brand-300")}
+      onTouchStart={listeners?.onTouchStart as TouchEventHandler | undefined}
+      className={cx("rounded-2xl bg-white", holdClass, isDragging && "relative z-10 shadow-soft ring-2 ring-brand-300")}
     >
       <div className="flex items-center gap-1">
         <button
           ref={setActivatorNodeRef}
           type="button"
           {...attributes}
-          {...listeners}
+          onPointerDown={listeners?.onPointerDown as PointerEventHandler | undefined}
+          onKeyDown={listeners?.onKeyDown as KeyboardEventHandler | undefined}
+          onTouchStart={(e) => e.stopPropagation()}
           aria-label={`${name} 순서 옮기기`}
           className="-ml-2 flex h-11 w-8 shrink-0 touch-none items-center justify-center text-stone-300"
         >
@@ -204,6 +215,8 @@ function Row({ item: k, picking, onPick, onPatch, onRemove }: RowProps) {
               ref={nameBox}
               maxLength={WISH_LABEL_MAX}
               onChange={(e) => onPatch({ label: e.target.value })}
+              // 이름 칸을 꾹 누르면 휴대폰의 붙여넣기 메뉴가 나와야 해요
+              onTouchStart={(e) => e.stopPropagation()}
               aria-label={`${name} 이름`}
               placeholder="예: 보고 싶은 영화"
               className={cx(inputClass, "flex-1 !py-2.5", k.hidden && "opacity-40")}

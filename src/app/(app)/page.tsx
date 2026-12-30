@@ -79,7 +79,7 @@ async function HomeContent() {
       .select("id, title, content, author_id, is_private, created_at, comments(count)")
       .eq("is_draft", false)
       .order("created_at", { ascending: false })
-      .limit(4),
+      .limit(2),
     supabase.from("diaries").select("id", { count: "exact", head: true }).eq("is_draft", true).eq("author_id", user.id),
     supabase.from("diaries").select("author_id").eq("is_draft", false).gte("created_at", dayStart),
     supabase.rpc("answered_users", { d: today }),
@@ -287,7 +287,7 @@ async function HomeContent() {
         <SectionTitle
           icon={<BookHeart className="size-4" />}
           action={
-            <Link href="/diary/new" className="flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-600">
+            <Link href="/diary/new" className="-my-1.5 flex items-center gap-1 rounded-full bg-brand-50 px-4 py-3 text-xs font-bold text-brand-600">
               <PenLine className="size-3.5" /> 쓰기
             </Link>
           }

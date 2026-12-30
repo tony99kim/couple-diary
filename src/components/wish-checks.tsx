@@ -9,7 +9,8 @@ import { deleteWishes, reorderWishes, toggleWish } from "@/app/actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { HoldSort } from "@/components/hold-sort";
 import { Card, cx } from "@/components/ui";
-import { useBottomBar } from "@/lib/bottom-bar";
+import { useBottomBar, usePickingFlag } from "@/lib/bottom-bar";
+import { useBackClose } from "@/lib/use-back-close";
 import { sortByIds } from "@/lib/sort-ids";
 import { holdClass } from "@/lib/use-long-press";
 
@@ -35,7 +36,16 @@ export function WishChecks({ items, partner }: { items: Item[]; partner: boolean
   const [, startCheck] = useTransition();
   const [removing, startRemove] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [picking, setPicking] = useState(false);
+  const [picked, setSelected] = useState<Set<string>>(new Set());
+  // 고른 사이 상대가 지운 것은 빼요
+  const selected = new Set(items.filter((w) => picked.has(w.id)).map((w) => w.id));
+  const stop = () => {
+    setPicking(false);
+    setSelected(new Set());
+  };
+  useBackClose(picking, stop);
+  usePickingFlag(picking);
   const todo = shown.filter((w) => !w.done);
   const done = shown.filter((w) => w.done);
 
@@ -54,14 +64,14 @@ export function WishChecks({ items, partner }: { items: Item[]; partner: boolean
       await deleteWishes(done.map((w) => w.id)).catch(() => setError("삭제하지 못했어요. 잠시 뒤 다시 눌러 주세요."));
     });
 
-  const picking = selected.size > 0;
-  useBottomBar(picking);
-  const pick = (id: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+  useBottomBar(selected.size > 0);
+  const pick = (id: string) => {
+    const next = new Set(selected);
+    if (!next.delete(id)) next.add(id);
+    setSelected(next);
+    // 마지막 하나까지 풀면 고르기도 끝나요
+    setPicking(next.size > 0);
+  };
   const move = (ids: string[]) =>
     startCheck(async () => {
       setError(null);
@@ -74,7 +84,7 @@ export function WishChecks({ items, partner }: { items: Item[]; partner: boolean
       setError(null);
       try {
         await deleteWishes([...selected]);
-        setSelected(new Set());
+        stop();
       } catch {
         setError("삭제하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
       }
@@ -101,6 +111,9 @@ export function WishChecks({ items, partner }: { items: Item[]; partner: boolean
           {error}
         </p>
       )}
+      <button type="button" data-no-turn={picking || undefined} onClick={() => (picking ? stop() : setPicking(true))} className="-my-2.5 self-start px-1 py-2.5 text-xs font-semibold text-brand-600">
+        {picking ? `그만 고르기${selected.size > 0 ? ` (${selected.size}개 골랐어요)` : ""}` : "여러 개 고르기"}
+      </button>
       {todo.length > 0 ? list("checks-todo", todo) : <p className="px-1 text-center text-sm font-semibold text-stone-500">🎉 다 했어요</p>}
       {done.length > 0 && (
         <section className="flex flex-col gap-2.5">
@@ -117,21 +130,16 @@ export function WishChecks({ items, partner }: { items: Item[]; partner: boolean
           {list("checks-done", done)}
         </section>
       )}
-      {picking && (
+      {selected.size > 0 && (
         <div className="fixed inset-x-0 bottom-24 z-30 flex justify-center px-4 pb-[env(safe-area-inset-bottom)]">
-          <div data-no-turn className="flex w-full max-w-md items-center gap-2 rounded-full bg-white/95 p-2 shadow-soft ring-1 ring-brand-100 backdrop-blur">
+          <div className="flex w-full max-w-md items-center gap-2 rounded-full bg-white/95 p-2 shadow-soft ring-1 ring-brand-100 backdrop-blur">
             <button
               type="button"
-              onClick={() => setSelected(allOn ? new Set() : new Set(shown.map((w) => w.id)))}
+              onClick={() => (allOn ? stop() : setSelected(new Set(shown.map((w) => w.id))))}
               className="whitespace-nowrap rounded-full px-2.5 py-2.5 text-sm font-semibold text-stone-500 active:bg-stone-100"
             >
               {allOn ? "해제" : "전체"}
             </button>
-            {!allOn && (
-              <button type="button" onClick={() => setSelected(new Set())} className="whitespace-nowrap rounded-full px-2.5 py-2.5 text-sm font-semibold text-stone-500 active:bg-stone-100">
-                해제
-              </button>
-            )}
             <ConfirmDelete
               label={`삭제 ${selected.size}`}
               title={`고른 ${selected.size}개를 삭제할까요?`}

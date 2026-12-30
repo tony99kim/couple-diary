@@ -15,12 +15,12 @@ import { thumbPath, thumbSrc } from "@/lib/photo-path";
 /** 다른 곳에 둔 버튼으로 사진 고르기 */
 export type PhotoPickerHandle = { open: () => void };
 
-type Props = { ref?: Ref<PhotoPickerHandle>; value: string[]; onChange: (paths: string[]) => void; max?: number; /** 사진을 올리는 중인지 (그동안 저장 버튼을 막아요) */ onBusy?: (busy: boolean) => void };
+type Props = { ref?: Ref<PhotoPickerHandle>; value: string[]; onChange: (paths: string[]) => void; max?: number; /** 사진이 없을 때는 점선 칸을 숨겨요 (다른 버튼으로 열 때) */ quiet?: boolean; /** 사진을 올리는 중인지 (그동안 저장 버튼을 막아요) */ onBusy?: (busy: boolean) => void };
 
 /** 한 줄이라 옆으로만 움직여요 */
 const onlySideways: Modifier = ({ transform }) => ({ ...transform, y: 0 });
 
-export function PhotoPicker({ ref, value, onChange, max = 6, onBusy }: Props) {
+export function PhotoPicker({ ref, value, onChange, max = 6, quiet, onBusy }: Props) {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -49,18 +49,21 @@ export function PhotoPicker({ ref, value, onChange, max = 6, onBusy }: Props) {
   async function onFiles(files: FileList | null) {
     if (!files?.length) return;
     setError(null);
-    // 긴 글 아래에 있어도 올라가는 사진이 보이게
-    box.current?.scrollIntoView({ block: "nearest", behavior: smoothScroll() });
+    const list = [...files].slice(0, max - value.length);
+    setUploading(list.length);
+    // 긴 글 아래에 있어도 올라가는 사진이 보이게 (올리는 칸이 그려진 다음에)
+    requestAnimationFrame(() => box.current?.scrollIntoView({ block: "nearest", behavior: smoothScroll() }));
     onBusy?.(true);
     try {
-      await upload(files);
+      await upload(list);
     } finally {
+      setUploading(0);
       onBusy?.(false);
       if (input.current) input.current.value = "";
     }
   }
 
-  async function upload(files: FileList) {
+  async function upload(list: File[]) {
     // 큰 라이브러리라 사진을 고를 때 받아요
     const lib = await import("@/lib/supabase/client").catch(() => null);
     if (!lib) return setError("사진을 올리지 못했어요. 인터넷을 확인하고 다시 골라 주세요.");
@@ -69,8 +72,6 @@ export function PhotoPicker({ ref, value, onChange, max = 6, onBusy }: Props) {
     const { data: auth } = await supabase.auth.getClaims();
     const uid = auth?.claims?.sub;
     if (!uid) return setError("로그인이 필요해요.");
-    const list = [...files].slice(0, max - value.length);
-    setUploading(list.length);
     const added: string[] = [];
     for (const f of list) {
       try {
@@ -98,9 +99,10 @@ export function PhotoPicker({ ref, value, onChange, max = 6, onBusy }: Props) {
     onChange([...current.current, ...added].slice(0, Math.max(max, current.current.length)));
   }
 
+  const empty = quiet && value.length === 0 && uploading === 0;
   return (
-    <div ref={box} className="scroll-mb-44">
-      <ScrollRow rowClassName="flex gap-2 pb-1">
+    <div ref={box} className={cx("scroll-mb-44", quiet && !empty && "mt-2 border-t border-brand-100 pt-3")}>
+      {!empty && <ScrollRow rowClassName="flex gap-2 pb-1">
         <DndContext
           id="photos"
           sensors={sensors}
@@ -137,7 +139,7 @@ export function PhotoPicker({ ref, value, onChange, max = 6, onBusy }: Props) {
             </span>
           </button>
         )}
-      </ScrollRow>
+      </ScrollRow>}
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
       {value.length > 1 && <p className="mt-1 text-xs text-stone-400">사진을 꾹 눌러 끌면 순서가 바뀌어요.</p>}
       {error && <p className="mt-1 text-xs text-danger-600">{error}</p>}

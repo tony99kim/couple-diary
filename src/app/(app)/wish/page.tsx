@@ -8,7 +8,7 @@ import { PhotoGrid } from "@/components/photo-grid";
 import { WishList } from "@/components/wish-list";
 import { WishChecks } from "@/components/wish-checks";
 import { WishAdd } from "@/components/wish-add";
-import { linkLabel } from "@/lib/link-label";
+import { linkName } from "@/lib/link-label";
 import { PRICES, WISH_KINDS, isBuiltinWishKind, isPrice, kindsWith, wishMeta } from "@/lib/wish";
 import { getWishTabs } from "@/lib/wish-tabs";
 import { WishKindsButton } from "@/components/wish-kinds";
@@ -139,7 +139,7 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
               id: w.id,
               title: w.title,
               url: w.url,
-              urlLabel: w.url ? linkLabel(w.url) : null,
+              urlLabel: w.url ? linkName(w.url) : null,
               memo: w.memo,
               done: w.done,
               by: meta.shared && partner ? `${w.author_id === user.id ? "내가" : josa(partnerName, "이/가")} 추가` : null,
@@ -207,7 +207,9 @@ async function Memories() {
             <ul className="flex flex-col gap-4">
               {m.items.map((w) => (
                 <li key={w.id}>
-                  <Card className="p-4">
+                  <Card className="relative p-4 transition active:scale-[0.99]">
+                    {/* 칸 전체를 누르면 기록으로 가요. 사진은 그 위에 있어서 누르면 크게 보여요. */}
+                    <Link href={`/wish/${w.id}`} aria-label={`${w.title} 기록 보기`} className="absolute inset-0 rounded-[28px]" />
                     <div className="mb-2 flex items-center gap-2">
                       <span className="text-lg">{wishMeta(w.kind, custom)?.emoji}</span>
                       <p className="min-w-0 flex-1 truncate font-bold text-stone-900">{w.title}</p>
@@ -219,13 +221,10 @@ async function Memories() {
                         {w.again && <Badge>🔁 또 {wishMeta(w.kind, custom)?.want} 싶어요</Badge>}
                       </div>
                     )}
-                    <PhotoGrid urls={(w.photos ?? []).map((p: string) => urls[p]).filter(Boolean)} />
-                    {w.review && <p className="mt-3 whitespace-pre-wrap text-[15px] leading-6 text-stone-700">{w.review}</p>}
-                    <div className="mt-3 flex justify-end">
-                      <Link href={`/wish/${w.id}`} className="text-xs font-semibold text-stone-400">
-                        기록 수정
-                      </Link>
+                    <div className="relative">
+                      <PhotoGrid urls={(w.photos ?? []).map((p: string) => urls[p]).filter(Boolean)} />
                     </div>
+                    {w.review && <p className="mt-3 whitespace-pre-wrap text-[15px] leading-6 text-stone-700">{w.review}</p>}
                   </Card>
                 </li>
               ))}

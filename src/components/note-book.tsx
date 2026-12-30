@@ -12,6 +12,7 @@ import { ScrollRow } from "@/components/scroll-row";
 import { NotePick } from "@/components/note-pick";
 import { NoteSides } from "@/components/note-sides";
 import { NoteSheet } from "@/components/note-sheet";
+import { fabClass, fabPlace } from "@/components/add-fab";
 import { Button, Card, Empty, PageHeader, cx, inputClass } from "@/components/ui";
 import { dotText } from "@/lib/dot";
 import { josa } from "@/lib/josa";
@@ -370,8 +371,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
         </button>
       )}
 
-      {/* 하단 메뉴 바로 위, 본문 폭의 오른쪽 끝 */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-20 mx-auto flex max-w-md flex-col items-end gap-2 px-5 md:max-w-2xl md:px-8">
+      <div className={fabPlace}>
         <p role="status" className={cx("self-center rounded-full bg-ink px-4 py-2 text-sm font-semibold text-onink shadow-soft transition-opacity", !toast && "opacity-0")}>
           {toast}
         </p>
@@ -380,7 +380,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
             type="button"
             aria-label={drafting ? "쓰던 노트 이어 쓰기" : "새 노트 적기"}
             onClick={() => write(drafting ? kind : (active?.key ?? kind))}
-            className="pointer-events-auto flex h-14 min-w-14 items-center justify-center gap-1.5 rounded-full bg-brand-500 px-4 font-semibold text-onbrand shadow-[0_8px_20px_-6px_rgb(236_90_126/0.7)] active:scale-95"
+            className={fabClass}
           >
             <Plus className="size-6" strokeWidth={2.5} />
             {drafting && <span className="pr-1 text-sm">이어 쓰기</span>}

@@ -9,7 +9,7 @@ import { sendPush } from "@/lib/push";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isPushKind } from "@/lib/push-kinds";
 import { DOT_LINES_MAX, MAX, TALKS_MAX } from "@/lib/limits";
-import { hoursAgoISO, prayerDay, shiftDay, todayKST } from "@/lib/time";
+import { formatDateY, hoursAgoISO, prayerDay, shiftDay, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { ASK_TAG, askedToday } from "@/lib/note-ask";
 import { removePhotos } from "@/lib/photos";
@@ -183,6 +183,36 @@ export async function discardDraft(id: string) {
   const { data } = await supabase.from("diaries").delete().eq("id", id).eq("author_id", user.id).eq("is_draft", true).select("photos");
   await removePhotos(supabase, (data ?? []).flatMap((d) => d.photos ?? []));
   revalidatePath("/", "layout");
+}
+
+export type FoundDiary = { id: string; by: string; date: string; title: string | null; snippet: string; private: boolean };
+
+/** 일기 찾기: 제목과 글에서 찾아 최근 것부터. 상대의 나만 보기와 임시저장은 RLS가 막아 줘요. */
+export async function findDiaries(query: string): Promise<FoundDiary[]> {
+  const q = String(query).normalize("NFC").trim().slice(0, MAX.find);
+  if (!q) return [];
+  const { user, partner, supabase } = await getPeople();
+  // %와 _는 글자 그대로 찾고, 따옴표와 쉼표가 있어도 조건이 깨지지 않게 감싸요
+  const like = `"%${q.replace(/[\\%_]/g, "\\$&").replace(/[\\"]/g, "\\$&")}%"`;
+  const { data, error } = await supabase
+    .from("diaries")
+    .select("id, title, content, is_private, author_id, created_at")
+    .eq("is_draft", false)
+    .or(`title.ilike.${like},content.ilike.${like}`)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw new Error("찾지 못했어요.");
+  return data.map((d) => {
+    const at = Math.max(0, d.content.toLowerCase().indexOf(q.toLowerCase()) - 20);
+    return {
+      id: d.id,
+      by: d.author_id === user.id ? "나" : displayName(partner),
+      date: formatDateY(d.created_at),
+      title: d.title,
+      snippet: (at ? "…" : "") + d.content.slice(at, at + 160).replace(/\s+/g, " "),
+      private: d.is_private,
+    };
+  });
 }
 
 export async function deleteDiary(formData: FormData) {
