@@ -40,6 +40,8 @@ export default function Home() {
 
 async function HomeContent() {
   const { user, me, partner, since, supabase } = await getPeople();
+  // 읽기 시작한 때. 이 뒤에 저장한 것은 아래 내용에 없을 수 있어요
+  const stamp = new Date().getTime();
   const today = todayKST();
   const prayerDate = prayerDay();
   const partnerName = displayName(partner);
@@ -134,8 +136,6 @@ async function HomeContent() {
   const special = specialFor(today, couple);
   const greeting = special?.greeting ?? (hour < 6 ? "늦은 밤이에요" : hour < 12 ? "좋은 아침이에요" : hour < 18 ? "좋은 오후예요" : "오늘 하루 수고했어요");
 
-  const stamp = new Date().getTime();
-
   return (
     <>
       <SavedHomeDone stamp={stamp} />
@@ -177,8 +177,8 @@ async function HomeContent() {
         <SectionTitle>지금 우리 마음</SectionTitle>
         {askedMe && <MoodAnswer partnerName={partnerName} />}
         <div className="grid grid-cols-2 gap-3">
-          <MoodCard person={me} label="나" mine cared={myNeedCared} dot={dots.mine} outfit={special?.mine} lines={linesOf(dotLines, user.id)} />
-          <MoodCard person={partner} label={partner ? partnerName : "상대방"} cared={iCared} dot={dots.partner} outfit={special?.partner} lines={linesOf(dotLines, partner?.id)} ask={ask} />
+          <MoodCard asOf={stamp} person={me} label="나" mine cared={myNeedCared} dot={dots.mine} outfit={special?.mine} lines={linesOf(dotLines, user.id)} />
+          <MoodCard asOf={stamp} person={partner} label={partner ? partnerName : "상대방"} cared={iCared} dot={dots.partner} outfit={special?.partner} lines={linesOf(dotLines, partner?.id)} ask={ask} />
         </div>
         {partner && talks && <TalkCard talks={talks as Talk[]} me={user.id} partnerName={partnerName} />}
         {partner && (

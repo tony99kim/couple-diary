@@ -5,7 +5,7 @@ import { timeAgo } from "@/lib/time";
 import { isStale, needActive, parseNeeds, pastDayLabel, sleepBadge, sleepState } from "@/lib/mood";
 import type { Dot } from "@/lib/dot";
 import type { Outfit } from "@/lib/special";
-import { DotStage } from "@/components/dot-stage";
+import { DotStage, MyDotStage } from "@/components/dot-stage";
 import { MoodAsk } from "@/components/mood-ask";
 import { cx } from "@/components/ui";
 
@@ -32,6 +32,7 @@ export function MoodCard({
   outfit,
   lines,
   ask,
+  asOf,
 }: {
   person: Profile | null;
   label: string;
@@ -41,11 +42,13 @@ export function MoodCard({
   outfit?: Outfit; // 특별한 날의 모습
   lines?: string[]; // 캐릭터가 말하는 유행어
   ask?: { asked: boolean } | null; // 상대에게 "오늘 어때?"를 물어볼 수 있으면. asked: 이미 물어봤고 답을 기다리는 중
+  asOf: number; // 이 내용을 서버에서 읽기 시작한 때
 }) {
   const pastDay = pastDayLabel(person?.mood_updated_at);
   const stale = !!pastDay || isStale(person?.mood_emoji, person?.mood_updated_at);
   const needs = needActive(person?.mood_updated_at) ? parseNeeds(person?.mood_need) : [];
   const sleep = sleepState(person?.mood_need, person?.mood_updated_at);
+  const Stage = mine ? MyDotStage : DotStage;
   return (
     <div
       className={cx(
@@ -62,7 +65,8 @@ export function MoodCard({
         {mine && <PenLine className="size-3.5 text-stone-300" />}
       </div>
       {dot && (
-        <DotStage
+        <Stage
+          asOf={asOf}
           dot={dot}
           emoji={person?.mood_emoji ?? (mine ? "🙂" : "🫥")}
           bubble

@@ -23,11 +23,15 @@ const OWNER: Partial<Record<(typeof TABLES)[number], string>> = {
 /** 이 화면에서 방금 만졌다고 보는 시간. 저장하면 화면이 이미 새로 그려져서 또 부르지 않아요. */
 const JUST_TOUCHED_MS = 10_000;
 
+/** 옛 화면이 나왔을 때 서버에 다시 닿는지 물어보는 간격 */
+const RETRY_MS = [1_000, 3_000, 6_000, 15_000, 30_000];
+
 /**
  * 화면을 새로 불러오는 일을 모두 여기서 맡아요. 겹쳐서 두세 번 부르지 않게 한 번으로 모아요.
  * - 둘 중 누가 마음·기도·질문 답·일기·댓글·하트·위시 등을 바꿨을 때
  * - 앱을 내렸다가 5초 넘게 지나 다시 열거나, 내려 둔 동안 바뀐 게 있을 때 (실시간에 없는 노트·챙김 달력도 최신이 돼요)
  * - 끊긴 인터넷이 돌아왔을 때
+ * - 연결이 잠깐 안 돼서 저장해 둔 옛 화면이 나왔을 때 (sw.js가 <html data-old>로 알려 줘요)
  * 쓰던 글(입력칸)은 그대로 남아요.
  */
 export function LiveRefresh() {
@@ -72,6 +76,19 @@ export function LiveRefresh() {
     window.addEventListener("pointerdown", onTouch, { passive: true });
     window.addEventListener("keydown", onTouch, { passive: true });
 
+    // 서버에 닿는 것을 확인하고 나서 새로고침해요. 안 닿을 때 하면 옛 화면을 또 열게 돼요
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const catchUp = (n: number) => {
+      if (!("old" in document.documentElement.dataset) || n >= RETRY_MS.length) return;
+      retry = setTimeout(async () => {
+        const ok = await fetch("/manifest.webmanifest", { method: "HEAD", cache: "no-store" }).then((r) => r.ok, () => false);
+        if (!ok) return catchUp(n + 1);
+        delete document.documentElement.dataset.old;
+        refresh(0);
+      }, RETRY_MS[n]);
+    };
+    catchUp(0);
+
     const stop = listen(async (supabase) => {
       const { data } = await supabase.auth.getSession();
       const me = data.session?.user.id;
@@ -100,6 +117,7 @@ export function LiveRefresh() {
     });
     return () => {
       clearTimeout(timer);
+      clearTimeout(retry);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onOnline);
       window.removeEventListener("pointerdown", onTouch);

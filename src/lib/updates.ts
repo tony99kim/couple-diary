@@ -11,6 +11,16 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 40,
+    date: "2026-12-30",
+    title: "꾸민 모습이 홈에 바로",
+    quiet: true,
+    items: [
+      { q: "캐릭터 꾸미기", a: "옷이나 머리 장식을 바꾸고 홈으로 돌아오면 바로 그 모습이에요.", dot: true },
+      { q: "연결이 잠깐 끊겼을 때", a: "저장해 둔 예전 화면이 나왔다가도, 연결되면 저절로 새 내용으로 바뀌어요." },
+    ],
+  },
+  {
     no: 39,
     date: "2026-12-30",
     title: "두 캐릭터 모두 꾸미기",

@@ -449,8 +449,8 @@ export async function deleteTalk(id: string) {
   revalidatePath("/");
 }
 
-/** 도트 친구 꾸미기: 고른 것만 바꿔요 */
-export async function saveDot(change: { skin?: string; prop?: string; bg?: string; glasses?: boolean | null }) {
+/** 도트 친구 꾸미기: 고른 것만 바꿔요. 저장한 시각을 돌려줘요 (my-look.ts) */
+export async function saveDot(change: { skin?: string; prop?: string; bg?: string; glasses?: boolean | null }): Promise<number> {
   const [{ user, supabase }, { mine }] = await Promise.all([getPeople(), getDots()]);
   if (!mine) throw new Error("캐릭터가 없어요.");
   const row: typeof change = {};
@@ -458,10 +458,11 @@ export async function saveDot(change: { skin?: string; prop?: string; bg?: strin
   if (change.prop && isProp(change.prop)) row.prop = change.prop;
   if (change.bg && isBg(change.bg)) row.bg = change.bg;
   if (typeof change.glasses === "boolean") row.glasses = change.glasses;
-  if (!Object.keys(row).length) return;
+  if (!Object.keys(row).length) return Date.now();
   const { error } = await supabase.from("dot_friends").update(row).eq("user_id", user.id);
   if (error) throw new Error("캐릭터를 저장하지 못했어요.");
   revalidatePath("/", "layout");
+  return Date.now();
 }
 
 /** 캐릭터가 홈에서 말할 유행어 더하기. who: 내 캐릭터, 상대 캐릭터, 둘 다. 이미 있는 말은 또 넣지 않고, 자리가 모자라면 하나도 넣지 않아요. */

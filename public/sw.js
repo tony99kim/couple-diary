@@ -76,7 +76,12 @@ async function savedHome() {
   const html = await hit.text();
   // 새로 배포해서 옛 앱 파일이 서버에 없을 수 있어요. 이 기기에 다 있을 때만 보여 줘야 버튼이 눌려요.
   if ((await missingFiles(html)).length) return null;
-  return new Response(html.replace("<html ", '<html data-saved="1" '), { headers: hit.headers });
+  return marked(new Response(html, { headers: hit.headers }), "data-saved");
+}
+
+/** 저장해 둔 화면에 표시를 달아서, 화면이 스스로 새 내용을 불러올 수 있게 해요 (data-old는 live-refresh.tsx) */
+async function marked(res, name) {
+  return new Response((await res.text()).replace("<html ", `<html ${name}="1" `), { headers: res.headers });
 }
 
 // 진짜 파일만 저장해요. 로그인이 풀려서 로그인 화면으로 돌려보내진 응답이 사진 자리에 저장되면 안 되니까요.
@@ -134,7 +139,7 @@ self.addEventListener("fetch", (event) => {
         caches
           .open(PAGES)
           .then((c) => c.match(req.url, { ignoreVary: true }))
-          .then((hit) => hit || caches.match("/offline.html")),
+          .then((hit) => (hit ? marked(hit, "data-old") : caches.match("/offline.html"))),
       );
     const home = url.pathname === "/" && !url.search;
     event.respondWith(home ? savedHome().catch(() => null).then((saved) => saved || network()) : network());
