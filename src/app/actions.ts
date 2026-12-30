@@ -483,7 +483,38 @@ export async function addDotLines(input: string[], who: "me" | "partner" | "both
   return {};
 }
 
-/** 유행어는 누가 더했든 둘 다 지울 수 있어요 */
+/**
+ * 유행어 수정하기. 바꾼 것만 보내요. "둘 다"와 내 캐릭터 것만 돼요 (DB 정책 "dot lines update").
+ * gone: 그 사이 지워졌거나 상대 것이 됐어요. same: 같은 말이 이미 있어요.
+ */
+export async function updateDotLine(id: string, change: { text?: string; who?: "me" | "partner" | "both" }): Promise<{ gone?: boolean; same?: boolean }> {
+  const { user, partner, supabase } = await getPeople();
+  const { data: all, error: unread } = await supabase.from("dot_lines").select("id, text, says");
+  if (unread) throw new Error("수정하지 못했어요.");
+  const old = all.find((l) => l.id === id);
+  if (!old || (partner && old.says === partner.id)) return { gone: true };
+  const row: { text?: string; says?: string | null } = {};
+  if (change.text !== undefined) {
+    const text = dotText(change.text);
+    if (!text) throw new Error("수정하지 못했어요.");
+    row.text = text;
+  }
+  if (change.who === "both") row.says = null;
+  if (change.who === "me") row.says = user.id;
+  if (change.who === "partner") {
+    if (!partner) throw new Error("아직 상대가 없어요.");
+    row.says = partner.id;
+  }
+  if (!Object.keys(row).length) return {};
+  const next = { ...old, ...row };
+  if (all.some((l) => l.id !== id && l.text === next.text && (!l.says || !next.says || l.says === next.says))) return { same: true };
+  const { data: done, error } = await supabase.from("dot_lines").update(row).eq("id", id).select("id");
+  if (error) throw new Error("수정하지 못했어요.");
+  revalidatePath("/", "layout");
+  return done.length ? {} : { gone: true };
+}
+
+/** "둘 다"와 내 캐릭터 것만 지워져요 (DB 정책 "dot lines delete") */
 export async function deleteDotLine(id: string) {
   const { supabase } = await getMe();
   const { error } = await supabase.from("dot_lines").delete().eq("id", id);

@@ -21,7 +21,7 @@ async function Character() {
     <>
       <PageHeader subtitle="고르면 바로 저장돼요" title="캐릭터 꾸미기" />
       <DotDecorate dot={mine} emoji={me.mood_emoji} lines={linesOf(lines, me.id)}>
-        <DotLines lines={lines} me={me.id} partnerName={theirs && displayName(partner)} />
+        <DotLines lines={lines} me={me.id} partnerId={partner?.id} partnerName={theirs && displayName(partner)} />
       </DotDecorate>
     </>
   );

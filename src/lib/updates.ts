@@ -11,6 +11,16 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 41,
+    date: "2026-12-30",
+    title: "유행어 수정하기",
+    quiet: true,
+    items: [
+      { q: "연필을 눌러 수정", a: "‘캐릭터 꾸미기’의 우리 유행어에서 글과 말할 캐릭터를 바꿀 수 있어요. 노트에서 보낸 말을 수정해도 노트는 그대로예요.", dot: true },
+      { q: "내 것과 ‘둘 다’만", a: "상대 캐릭터만 하는 말은 상대만 수정하고 지울 수 있어요.", dot: true },
+    ],
+  },
+  {
     no: 40,
     date: "2026-12-30",
     title: "꾸민 모습이 홈에 바로",

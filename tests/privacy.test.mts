@@ -133,6 +133,15 @@ test("캐릭터 유행어는 우리 둘만 더하고 지우고, 캐릭터가 없
   await assert.rejects(as(OTHER, add("null")), /row-level security/);
   assert.equal((await as(OTHER, "delete from dot_lines returning id")).length, 0);
   assert.equal((await as(PARTNER, "delete from dot_lines returning id")).length, 1);
+  // "둘 다"와 내 캐릭터 것만 수정하고 지워요. 상대만 하는 말은 상대만
+  const seed = `insert into dot_lines (text, says) values ('둘 다', null), ('내 것', '${ME}'), ('상대 것', '${PARTNER}')`;
+  const texts = async (sql: string, uid = ME) => (await as<{ text: string }>(ME, "delete from dot_lines", seed, `select set_config('test.uid', '${uid}', true)`, sql)).map((r) => r.text).sort();
+  assert.deepEqual(await texts("update dot_lines set text = text returning text"), ["내 것", "둘 다"]);
+  assert.deepEqual(await texts("update dot_lines set text = text returning text", PARTNER), ["둘 다", "상대 것"]);
+  assert.deepEqual(await texts("update dot_lines set text = 'x' returning text", OTHER), []);
+  assert.deepEqual(await texts("delete from dot_lines returning text"), ["내 것", "둘 다"]);
+  await assert.rejects(texts(`update dot_lines set says = '${OTHER}' where text = '둘 다'`), /row-level security/);
+  await assert.rejects(texts(`update dot_lines set author_id = '${PARTNER}'`), /permission denied/);
 });
 
 test("오늘 어때?는 연결된 상대에게만 물어볼 수 있어요", async () => {

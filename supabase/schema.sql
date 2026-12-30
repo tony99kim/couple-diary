@@ -1919,11 +1919,17 @@ create policy "dot lines insert" on public.dot_lines for insert to authenticated
   and (says is null or says = (select auth.uid()) or public.is_partner(says))
   and exists (select 1 from public.dot_friends d where d.user_id = (select auth.uid()))
 );
--- 지우는 건 둘 다 돼요
+-- "둘 다" 말하는 것과 내 캐릭터 것만 수정하고 지워요
+drop policy if exists "dot lines update" on public.dot_lines;
+create policy "dot lines update" on public.dot_lines for update to authenticated
+  using (couple_id = (select public.my_couple_id()) and (says is null or not public.is_partner(says)))
+  with check (couple_id = (select public.my_couple_id()) and (says is null or says = (select auth.uid()) or public.is_partner(says)));
 drop policy if exists "dot lines delete" on public.dot_lines;
-create policy "dot lines delete" on public.dot_lines for delete to authenticated using (couple_id = (select public.my_couple_id()));
+create policy "dot lines delete" on public.dot_lines for delete to authenticated
+  using (couple_id = (select public.my_couple_id()) and (says is null or not public.is_partner(says)));
 revoke all on public.dot_lines from anon, authenticated;
 grant select, insert, delete on public.dot_lines to authenticated;
+grant update (text, says) on public.dot_lines to authenticated;
 
 -- 한 사람이 쓴 것을 다른 공간으로 옮겨요 (유행어를 더했어요)
 create or replace function public.move_solo_rows(who uuid, src uuid, dst uuid, only_private boolean)
