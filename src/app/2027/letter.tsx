@@ -225,7 +225,7 @@ export default function Letter({ friends }: { friends: Promise<Friends> }) {
           <Px art={sun} scale={6} className={s.sun} />
           <div className={s.snowfield}>
             <Suspense fallback={<div className={s.stage} />}>
-              <Stage friends={friends} withSheep cheer={luck} />
+              <Stage friends={friends} morning cheer={luck} />
             </Suspense>
           </div>
         </div>

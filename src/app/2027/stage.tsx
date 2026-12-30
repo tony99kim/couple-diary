@@ -11,15 +11,15 @@ type Who = keyof typeof content.says;
 type Actor = { who: Who; label: string; frames: Art[]; scale: number; speed: number; /** 돌아다니는 범위 (0~1) */ from: number; to: number };
 
 /** 도트 친구들이 눈밭 위를 돌아다녀요. 누르면 폴짝 뛰면서 말해요. cheer가 바뀌면 다 같이 뛰어요. */
-export default function Stage({ friends, withSheep = false, cheer = 0 }: { friends: Promise<Friends>; withSheep?: boolean; cheer?: number }) {
-  const { tae, ju } = use(friends);
+export default function Stage({ friends, morning = false, cheer = 0 }: { friends: Promise<Friends>; /** 새해 첫 아침: 한복을 입고 붉은 양도 나와요 */ morning?: boolean; cheer?: number }) {
+  const { tae, ju } = use(friends)[morning ? "hanbok" : "coat"];
   // 뒤에 적을수록 앞에 그려져요. 양이 나오면 가운데를 비켜 줘요.
   const actors: Actor[] = [
-    ...(withSheep ? [{ who: "sheep" as const, label: "붉은 양", frames: [sheep], scale: 4, speed: 12, from: 0.46, to: 0.54 }] : []),
-    { who: "rabbit", label: "파란 목도리 토끼", frames: [rabbits.blue], scale: 3, speed: 34, from: 0, to: withSheep ? 0.05 : 0.12 },
-    { who: "rabbit", label: "분홍 목도리 토끼", frames: [rabbits.pink], scale: 3, speed: 34, from: withSheep ? 0.95 : 0.88, to: 1 },
-    { who: "tae", label: "태엽", frames: tae, scale: 3, speed: 26, from: withSheep ? 0.14 : 0.2, to: withSheep ? 0.2 : 0.44 },
-    { who: "ju", label: "주연", frames: ju, scale: 3, speed: 26, from: withSheep ? 0.76 : 0.56, to: withSheep ? 0.82 : 0.8 },
+    ...(morning ? [{ who: "sheep" as const, label: "붉은 양", frames: [sheep], scale: 4, speed: 12, from: 0.46, to: 0.54 }] : []),
+    { who: "rabbit", label: "파란 목도리 토끼", frames: [rabbits.blue], scale: 3, speed: 34, from: 0, to: morning ? 0.05 : 0.12 },
+    { who: "rabbit", label: "분홍 목도리 토끼", frames: [rabbits.pink], scale: 3, speed: 34, from: morning ? 0.95 : 0.88, to: 1 },
+    { who: "tae", label: "태엽", frames: tae, scale: 3, speed: 26, from: morning ? 0.14 : 0.2, to: morning ? 0.2 : 0.44 },
+    { who: "ju", label: "주연", frames: ju, scale: 3, speed: 26, from: morning ? 0.76 : 0.56, to: morning ? 0.82 : 0.8 },
   ];
   const stageRef = useRef<HTMLDivElement>(null);
   const els = useRef<(HTMLButtonElement | null)[]>([]);
