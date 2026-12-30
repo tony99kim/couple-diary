@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { lookOf, seasonOf, skinOf, type Dot, type Move, type Season } from "@/lib/dot";
 import { STAGE_H, drawDot, drawScene, isDark } from "@/lib/dot-draw";
 import type { Outfit } from "@/lib/special";
@@ -10,6 +10,9 @@ import { cx } from "@/components/ui";
 const SPEED: Record<Move, number> = { walk: 11, slow: 5, run: 22, hop: 13, dizzy: 8, stay: 0 }; // 1초에 몇 칸
 const TAP_MS = 1500;
 const FRAME_MS = 40;
+/** 유행어: 6초마다 두 캐릭터가 번갈아 한마디씩 해요 */
+const TURN_MS = 6000;
+const SAY_MS = 4200;
 
 const seasonNow = (bg: string) => (bg === "auto" ? seasonOf(todayKST()) : (bg as Season));
 
@@ -24,22 +27,39 @@ type Props = {
   faded?: boolean;
   /** 특별한 날의 모습. 있으면 고른 배경과 머리 장식보다 먼저예요 (홈에서만) */
   outfit?: Outfit;
+  /** 유행어. 있으면 가끔 말풍선으로 말하고, 톡 누르면 바로 말해요 */
+  lines?: string[];
+  /** 두 캐릭터가 한꺼번에 말하지 않게 나누는 차례 */
+  turn?: 0 | 1;
   /** 있으면 톡 눌러 인사할 수 있어요 (버튼 이름) */
   tapLabel?: string;
   className?: string;
 };
 
 /** 계절 배경 앞을 도트 친구가 걸어 다니는 칸 */
-export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, tapLabel, className }: Props) {
+export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, lines, turn = 0, tapLabel, className }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const balloon = useRef<HTMLSpanElement>(null);
+  const speech = useRef<HTMLSpanElement>(null);
   const tapped = useRef(0);
+  const [say, setSay] = useState<string | null>(null);
+  const talk = useRef({ until: 0, last: "" });
+  /** 방금 한 말은 빼고 아무거나 하나 */
+  const speak = (t: number) => {
+    const all = now.current.lines ?? [];
+    const fresh = all.filter((l) => l !== talk.current.last);
+    const from = fresh.length ? fresh : all;
+    if (!from.length) return;
+    const line = from[Math.floor(Math.random() * from.length)];
+    talk.current = { until: t + SAY_MS, last: line };
+    setSay(line);
+  };
   // 화면이 새로고침돼도 걷던 자리에서 이어 가게, 바뀐 값만 넘겨줘요
-  const now = useRef({ dot, emoji, outfit });
+  const now = useRef({ dot, emoji, outfit, lines });
   useEffect(() => {
-    now.current = { dot, emoji, outfit };
-  }, [dot, emoji, outfit]);
+    now.current = { dot, emoji, outfit, lines };
+  }, [dot, emoji, outfit, lines]);
 
   useEffect(() => {
     const el = box.current;
@@ -56,6 +76,7 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, tapLabel, 
     let step = 0;
     let raf = 0;
     let last = performance.now();
+    let turnSeen = -1;
 
     const paint = (t: number, dt: number) => {
       const { dot: d, emoji: e, outfit: o } = now.current;
@@ -66,13 +87,25 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, tapLabel, 
         cv.width = cols * px;
         cv.height = STAGE_H * px;
       }
-      const look = lookOf(e);
+      // 유행어. 차례가 한참 지났으면 다음 차례를 기다려서 둘이 겹치지 않아요
+      const round = Math.floor(t / TURN_MS);
+      if (talk.current.until && t > talk.current.until) {
+        talk.current.until = 0;
+        setSay(null);
+      }
+      if (dt && round !== turnSeen && round % 2 === turn && t % TURN_MS < TURN_MS - SAY_MS) {
+        turnSeen = round;
+        if (!talk.current.until) speak(t);
+      }
+      const talking = talk.current.until > 0;
+      const mood = lookOf(e);
+      const look = talking && Math.floor(t / 170) % 2 ? { ...mood, mouth: "open" as const } : mood;
       const speed = SPEED[look.move];
       const max = Math.max(0, cols - skin.w - 3);
       tapped.current = Math.max(0, tapped.current - dt);
       x = Math.min(x, max);
       let walking = false;
-      if (!tapped.current && speed) {
+      if (!tapped.current && !talking && speed) {
         if (wait > 0) {
           wait -= dt;
           if (wait <= 0) target = Math.min(max, 3 + Math.random() * Math.max(0, max - 3));
@@ -104,9 +137,16 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, tapLabel, 
         skin, prop: d.prop, wear: o?.wear, hold: o?.hold, look, x, t: time, frame: walking ? [0, 1, 0, 2][beat] : 0, dir, lift, tilt,
         tap: tapped.current > 0, cols, rows: STAGE_H, px, dark, shadow: true,
       });
+      const top = (o?.wear ? o.wear !== "hanbok" : d.prop === "santa") ? 1 : 4;
+      if (speech.current) {
+        const wide = speech.current.offsetWidth;
+        const left = Math.max(4, Math.min(el.clientWidth - wide - 4, mid * px - wide / 2));
+        speech.current.style.transform = `translate(${left}px, ${top}px)`;
+        speech.current.style.setProperty("--tail", `${Math.max(8, Math.min(wide - 14, mid * px - left - 3))}px`);
+      }
       if (balloon.current) {
         const left = Math.max(2, Math.min(el.clientWidth - 36, mid * px - 17));
-        balloon.current.style.transform = `translate(${left}px, ${(o?.wear ? o.wear !== "hanbok" : d.prop === "santa") ? 1 : 4}px)`;
+        balloon.current.style.transform = `translate(${left}px, ${top}px)`;
       }
     };
     const loop = (t: number) => {
@@ -127,12 +167,25 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, tapLabel, 
       cancelAnimationFrame(raf);
       io.disconnect();
     };
-  }, [px]);
+  }, [px, turn]);
 
   const inside = (
     <>
       <canvas ref={canvas} aria-hidden="true" className="absolute left-0 top-0 max-w-none [image-rendering:pixelated]" />
-      {bubble && emoji && (
+      {say && (
+        <span
+          ref={speech}
+          aria-hidden="true"
+          className={cx(
+            "absolute left-0 top-0 z-10 w-max max-w-[calc(100%-8px)] rounded-xl bg-white px-2 py-1 text-center font-bold text-stone-800 ring-1 ring-brand-100 [overflow-wrap:anywhere]",
+            "after:absolute after:-bottom-[3px] after:left-[var(--tail)] after:size-1.5 after:rotate-45 after:bg-white",
+            px > 2 ? "text-base" : "text-[11px] leading-[15px]",
+          )}
+        >
+          {say}
+        </span>
+      )}
+      {bubble && emoji && !say && (
         <span
           ref={balloon}
           className={cx(
@@ -153,6 +206,7 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, tapLabel, 
           aria-label={tapLabel}
           onClick={() => {
             tapped.current = TAP_MS;
+            speak(performance.now());
           }}
           className="absolute inset-0 touch-manipulation"
         >

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { BookHeart, ChevronRight, HandHeart, MessageCircleHeart, PenLine } from "lucide-react";
-import { getDots, getPeople, displayName, type Profile } from "@/lib/data";
+import { getDotLines, getDots, getPeople, displayName, type Profile } from "@/lib/data";
 import { PRAYER_DAY_START, daysAgoISO, hoursAgoISO, formatDate, formatDay, prayerDay, timeAgo, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { AnswerBox } from "@/components/answer-box";
@@ -22,6 +22,7 @@ import { MoodAnswer } from "@/components/mood-answer";
 import { TalkCard, type Talk } from "@/components/talk-card";
 import { UpdatePopup } from "@/components/update-popup";
 import { specialFor, upcomingSpecialDays } from "@/lib/special";
+import { linesOf } from "@/lib/dot";
 import { releasesFor } from "@/lib/updates";
 import { todayPings } from "@/lib/pings";
 import { TALKS_MAX } from "@/lib/limits";
@@ -58,6 +59,7 @@ async function HomeContent() {
     { data: answers },
     { data: pings },
     dots,
+    dotLines,
     counts,
     { data: talks },
     { data: recorder },
@@ -90,6 +92,7 @@ async function HomeContent() {
       .order("created_at", { ascending: false })
       .limit(1000),
     getDots(),
+    getDotLines(),
     // 횟수는 많이 눌러도 정확하게 DB가 세어 줘요 (줄을 가져와서 세면 상한에 걸려 줄어 보여요)
     todayPings(supabase),
     supabase.from("talks").select("id, author_id, title, wanted_at").is("heard_at", null).order("created_at", { ascending: false }).limit(TALKS_MAX * 2),
@@ -174,8 +177,8 @@ async function HomeContent() {
         <SectionTitle>지금 우리 마음</SectionTitle>
         {askedMe && <MoodAnswer partnerName={partnerName} />}
         <div className="grid grid-cols-2 gap-3">
-          <MoodCard person={me} label="나" mine cared={myNeedCared} dot={dots.mine} outfit={special?.mine} />
-          <MoodCard person={partner} label={partner ? partnerName : "상대방"} cared={iCared} dot={dots.partner} outfit={special?.partner} ask={ask} />
+          <MoodCard person={me} label="나" mine cared={myNeedCared} dot={dots.mine} outfit={special?.mine} lines={linesOf(dotLines, user.id)} />
+          <MoodCard person={partner} label={partner ? partnerName : "상대방"} cared={iCared} dot={dots.partner} outfit={special?.partner} lines={linesOf(dotLines, partner?.id)} ask={ask} />
         </div>
         {partner && talks && <TalkCard talks={talks as Talk[]} me={user.id} partnerName={partnerName} />}
         {partner && (

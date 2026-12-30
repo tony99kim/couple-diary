@@ -8,7 +8,7 @@ import { getDots, getMe, getPeople, displayName, type Gender } from "@/lib/data"
 import { sendPush } from "@/lib/push";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isPushKind } from "@/lib/push-kinds";
-import { MAX, TALKS_MAX } from "@/lib/limits";
+import { DOT_LINES_MAX, MAX, TALKS_MAX } from "@/lib/limits";
 import { hoursAgoISO, prayerDay, shiftDay, todayKST } from "@/lib/time";
 import { josa } from "@/lib/josa";
 import { ASK_TAG, askedToday } from "@/lib/note-ask";
@@ -32,7 +32,7 @@ import {
   type WishKindRow,
 } from "@/lib/wish";
 import { getWishTabs } from "@/lib/wish-tabs";
-import { isBg, isProp } from "@/lib/dot";
+import { dotText, isBg, isProp } from "@/lib/dot";
 import { daysTogether } from "@/lib/together";
 import { VISIT_PHOTOS_MAX, mergePhotos, mergeReview } from "@/lib/visit";
 import { findLinkTitle } from "@/lib/link-title";
@@ -430,6 +430,32 @@ export async function saveDot(change: { skin?: string; prop?: string; bg?: strin
   if (!Object.keys(row).length) return;
   const { error } = await supabase.from("dot_friends").update(row).eq("user_id", user.id);
   if (error) throw new Error("캐릭터를 저장하지 못했어요.");
+  revalidatePath("/", "layout");
+}
+
+/** 캐릭터가 홈에서 말할 유행어 더하기. who: 내 캐릭터, 상대 캐릭터, 둘 다. 이미 있는 말은 또 넣지 않고, 자리가 모자라면 하나도 넣지 않아요. */
+export async function addDotLines(input: string[], who: "me" | "partner" | "both"): Promise<{ full?: boolean }> {
+  const [{ user, partner, supabase }, { mine }] = await Promise.all([getPeople(), getDots()]);
+  if (!mine) throw new Error("캐릭터가 없어요.");
+  if (!Array.isArray(input)) return {};
+  const texts = [...new Set(input.slice(0, 1000).flatMap((t) => dotText(t) ?? []))];
+  const says = who === "me" ? user.id : who === "partner" ? (partner?.id ?? null) : null;
+  const { data: now, error: unread } = await supabase.from("dot_lines").select("text, says");
+  if (unread) throw new Error("더하지 못했어요.");
+  const fresh = texts.filter((t) => !now.some((l) => l.text === t && (!l.says || l.says === says)));
+  if (!fresh.length) return {};
+  if (now.length + fresh.length > DOT_LINES_MAX) return { full: true };
+  const { error } = await supabase.from("dot_lines").insert(fresh.map((text) => ({ text, says })));
+  if (error) throw new Error("더하지 못했어요.");
+  revalidatePath("/", "layout");
+  return {};
+}
+
+/** 유행어는 누가 더했든 둘 다 지울 수 있어요 */
+export async function deleteDotLine(id: string) {
+  const { supabase } = await getMe();
+  const { error } = await supabase.from("dot_lines").delete().eq("id", id);
+  if (error) throw new Error("삭제하지 못했어요.");
   revalidatePath("/", "layout");
 }
 

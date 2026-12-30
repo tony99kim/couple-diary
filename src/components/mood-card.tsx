@@ -30,6 +30,7 @@ export function MoodCard({
   cared,
   dot,
   outfit,
+  lines,
   ask,
 }: {
   person: Profile | null;
@@ -38,6 +39,7 @@ export function MoodCard({
   cared?: boolean; // 이 마음의 "필요해"를 상대가 챙겨줬는지
   dot?: Dot | null; // 도트 친구 (있는 사람만)
   outfit?: Outfit; // 특별한 날의 모습
+  lines?: string[]; // 캐릭터가 말하는 유행어
   ask?: { asked: boolean } | null; // 상대에게 "오늘 어때?"를 물어볼 수 있으면. asked: 이미 물어봤고 답을 기다리는 중
 }) {
   const pastDay = pastDayLabel(person?.mood_updated_at);
@@ -61,6 +63,8 @@ export function MoodCard({
           emoji={person?.mood_emoji ?? (mine ? "🙂" : "🫥")}
           bubble
           outfit={outfit}
+          lines={lines}
+          turn={mine ? 0 : 1}
           faded={stale}
           tapLabel={mine ? undefined : `${label}의 마음 ${person?.mood_emoji ?? "아직 없음"}, 캐릭터 톡 누르기`}
           className="-mx-1.5"

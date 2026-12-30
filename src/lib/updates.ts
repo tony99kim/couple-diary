@@ -11,6 +11,16 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 32,
+    date: "2026-12-30",
+    title: "캐릭터가 우리 유행어를 말해요",
+    items: [
+      { q: "홈에서 한마디씩", a: "우리끼리 쓰는 유행어를 넣어 두면 홈의 두 캐릭터가 번갈아 말해요. 상대 캐릭터를 톡 누르면 바로 한마디 해요.", dot: true },
+      { q: "유행어 넣기", a: "홈에서 내 마음 카드를 누르고 ‘캐릭터 꾸미기’로 가면 ‘우리 유행어’ 칸이 있어요. 누가 말할지도 고를 수 있어요.", dot: true },
+      { q: "노트에서 보내기", a: "노트에서 이름에 ‘유행어’가 들어간 분류에 적을 때 ‘캐릭터 유행어로 보내기’를 켜거나, 이미 적어 둔 노트를 골라 보낼 수 있어요.", dot: true },
+    ],
+  },
+  {
     no: 31,
     date: "2026-12-30",
     title: "놓친 컨디션도 홈에서",

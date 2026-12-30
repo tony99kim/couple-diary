@@ -26,10 +26,10 @@ export function KindChips({ kinds, value, onChange }: { kinds: KindItem[]; value
 }
 
 /** 상대에게 보여줄지 켜고 끄는 스위치. 꺼져 있으면 나만 봐요. */
-export function ShowSwitch({ on, partnerName, onChange }: { on: boolean; partnerName: string; onChange: (on: boolean) => void }) {
+export function ShowSwitch({ on, partnerName, label = `${partnerName}에게 보여주기`, onChange }: { on: boolean; partnerName: string; label?: string; onChange: (on: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full shrink-0 items-center justify-between gap-3 px-1 py-1 text-left">
-      <span className="min-w-0 truncate text-[15px] font-semibold text-stone-800">{partnerName}에게 보여주기</span>
+      <span className="min-w-0 truncate text-[15px] font-semibold text-stone-800">{label}</span>
       <span aria-hidden className={cx("flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition", on ? "bg-brand-500" : "bg-stone-200")}>
         <span className={cx("size-6 rounded-full bg-[#fff] shadow transition", on && "translate-x-5")} />
       </span>

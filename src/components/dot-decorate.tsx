@@ -26,7 +26,7 @@ function Tile({ on, label, onClick, children }: { on: boolean; label: string; on
 }
 
 /** 캐릭터 꾸미기: 고르면 바로 저장돼요. 옷이 한 벌뿐이면 배경만 골라요. */
-export function DotDecorate({ dot, emoji }: { dot: Dot; emoji: string | null }) {
+export function DotDecorate({ dot, emoji, lines, children }: { dot: Dot; emoji: string | null; lines: string[]; children?: ReactNode }) {
   const [picked, setPicked] = useState<Choice>({ skin: dot.skin, prop: dot.prop, bg: dot.bg });
   const [failed, setFailed] = useState(false);
   const [, start] = useTransition();
@@ -48,12 +48,13 @@ export function DotDecorate({ dot, emoji }: { dot: Dot; emoji: string | null }) 
 
   return (
     <>
-      <DotStage dot={mine} emoji={emoji} px={4} tapLabel="내 캐릭터 톡 누르기" className="!rounded-[28px] shadow-soft" />
+      <DotStage dot={mine} emoji={emoji} px={4} lines={lines} tapLabel="내 캐릭터 톡 누르기" className="!rounded-[28px] shadow-soft" />
       {failed && (
         <p role="alert" className="-mt-2 px-1 text-xs font-semibold text-danger-600">
           저장하지 못했어요. 잠시 뒤 다시 골라 주세요.
         </p>
       )}
+      {children}
       {dot.sheet.length > 1 && (
         <>
           <Card>
