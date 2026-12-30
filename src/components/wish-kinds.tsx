@@ -15,6 +15,17 @@ type Picking = "emoji" | "form";
 const newKey = () => `c_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
 
 /** 위시 화면 오른쪽 위의 "분류" 버튼 */
+const kindsButton = "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/90 px-4 py-2.5 text-sm font-semibold text-stone-500 ring-1 ring-brand-100 active:scale-[0.97]";
+
+/** 불러오는 동안의 같은 모양 */
+export function WishKindsStill() {
+  return (
+    <span aria-hidden className={kindsButton}>
+      <SlidersHorizontal className="size-4" /> 분류
+    </span>
+  );
+}
+
 export function WishKindsButton({ tabs }: { tabs: WishTab[] }) {
   const [open, setOpen] = useState(false);
   return (
@@ -22,7 +33,7 @@ export function WishKindsButton({ tabs }: { tabs: WishTab[] }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/90 px-4 py-2.5 text-sm font-semibold text-stone-500 ring-1 ring-brand-100 active:scale-[0.97]"
+        className={kindsButton}
       >
         <SlidersHorizontal className="size-4" /> 분류
       </button>

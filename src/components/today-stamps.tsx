@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { Check, ChevronRight, Stamp } from "lucide-react";
 import { NoteSheet } from "@/components/note-sheet";
 import { cx } from "@/components/ui";
 import { smoothScroll } from "@/lib/scroll-top";
+import { keepStamps } from "@/lib/top-kept";
 
 export type StampKey = "prayer" | "diary" | "mood" | "answer";
 
@@ -31,12 +32,44 @@ function Mark({ on, mine, who }: { on: boolean; mine?: boolean; who: string }) {
   );
 }
 
+const round =
+  "absolute right-[7.25rem] top-[max(1.5rem,env(safe-area-inset-top))] z-10 flex size-10 items-center justify-center rounded-full shadow-soft ring-1 ring-brand-100 backdrop-blur transition active:scale-[0.95] md:right-32 md:top-10";
+const part = "bg-white/80 text-stone-500";
+const all = "bg-brand-500 text-onbrand";
+
+/** 찍은 만큼 채워지는 테두리. count가 없으면 globals.css의 .kept-stamps가 지난번 수만큼 채워요. */
+function Ring({ count }: { count?: number }) {
+  return (
+    <svg aria-hidden viewBox="0 0 40 40" className="absolute inset-0 -rotate-90 text-brand-500">
+      {ITEMS.map((it, i) => (
+        <circle key={it.key} cx="20" cy="20" r="18.2" fill="none" stroke="currentColor" strokeWidth="3" pathLength={100} strokeDasharray="21 79" strokeDashoffset={-(i * 25 + 2)} opacity={count === undefined ? undefined : i < count ? 1 : 0.35} />
+      ))}
+    </svg>
+  );
+}
+
+/** 홈을 불러오는 동안 같은 자리에 보이는 같은 모양 */
+export function StampsStill() {
+  return (
+    <div aria-hidden>
+      <span className={cx("kept-stamps", round, part)}>
+        <Ring />
+        <Stamp className="size-[18px]" strokeWidth={2.2} />
+      </span>
+      <span className={cx("kept-stamps-full", round.replace(" flex ", " "), all)}>
+        <Stamp className="size-5" strokeWidth={2.2} />
+      </span>
+    </div>
+  );
+}
+
 /** 오늘의 도장: 홈 오른쪽 위, 챙김 달력과 알림 사이 버튼 (빈자리는 top-actions.tsx가 비워 둬요). 누르면 오늘 할 것이 나와요. */
 export function TodayStamps({ mine, partner }: { mine: StampKey[]; partner: { name: string; done: StampKey[] } | null }) {
   const [open, setOpen] = useState(false);
   const total = ITEMS.length;
   const count = mine.length;
   const full = count === total;
+  useEffect(() => keepStamps(count), [count]);
   const both = full && (!partner || partner.done.length === total);
 
   const go = (at?: string) => (e: MouseEvent) => {
@@ -55,18 +88,9 @@ export function TodayStamps({ mine, partner }: { mine: StampKey[]; partner: { na
         aria-label={`오늘의 도장 ${total}개 중 ${count}개`}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className={cx(
-          "absolute right-[7.25rem] top-[max(1.5rem,env(safe-area-inset-top))] z-10 flex size-10 items-center justify-center rounded-full shadow-soft ring-1 ring-brand-100 backdrop-blur transition active:scale-[0.95] md:right-32 md:top-10",
-          full ? "bg-brand-500 text-onbrand" : "bg-white/80 text-stone-500",
-        )}
+        className={cx(round, full ? all : part)}
       >
-        {!full && (
-          <svg aria-hidden viewBox="0 0 40 40" className="absolute inset-0 -rotate-90 text-brand-500">
-            {ITEMS.map((it, i) => (
-              <circle key={it.key} cx="20" cy="20" r="18.2" fill="none" stroke="currentColor" strokeWidth="3" pathLength={100} strokeDasharray="21 79" strokeDashoffset={-(i * 25 + 2)} opacity={i < count ? 1 : 0.35} />
-            ))}
-          </svg>
-        )}
+        {!full && <Ring count={count} />}
         <Stamp className={full ? "size-5" : "size-[18px]"} strokeWidth={2.2} />
       </button>
       {open && (

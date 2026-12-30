@@ -11,7 +11,7 @@ import { WishAdd } from "@/components/wish-add";
 import { linkName } from "@/lib/link-label";
 import { PRICES, WISH_KINDS, isBuiltinWishKind, isPrice, kindsWith, wishMeta } from "@/lib/wish";
 import { getWishTabs } from "@/lib/wish-tabs";
-import { WishKindsButton } from "@/components/wish-kinds";
+import { WishKindsButton, WishKindsStill } from "@/components/wish-kinds";
 import { Badge, Card, Empty, Loading, PageHeader } from "@/components/ui";
 import { Segments } from "@/components/segments";
 import { Tip } from "@/components/tip";
@@ -27,7 +27,7 @@ export default function WishPage(props: PageProps<"/wish">) {
         subtitle="까먹지 말자"
         title="우리 위시리스트"
         action={
-          <Suspense fallback={null}>
+          <Suspense fallback={<WishKindsStill />}>
             <KindsButton />
           </Suspense>
         }

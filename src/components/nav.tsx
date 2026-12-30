@@ -17,7 +17,7 @@ const subscribe = (cb: () => void) => {
   return () => window.removeEventListener("popstate", cb);
 };
 
-/** 화면 주소를 아직 못 받았을 때(배포 직후·느린 연결) 보이는 하단바. 주소창 경로로 현재 탭을 표시해요. */
+/** 화면 주소를 아직 못 받았을 때(배포 직후·느린 연결) 보이는 하단바. 주소창 경로로 현재 탭을 표시하고, 그것도 아직이면(첫 그림) globals.css의 .nav-still이 표시해요. */
 export function NavFallback() {
   const pathname = useSyncExternalStore(subscribe, () => window.location.pathname, () => "");
   return <NavBar pathname={pathname} />;
@@ -26,7 +26,7 @@ export function NavFallback() {
 export function NavBar({ pathname }: { pathname: string }) {
   const router = useRouter();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-20 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <nav className={cx(!pathname && "nav-still", "fixed inset-x-0 bottom-0 z-20 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]")}>
       <ul className="mx-auto flex max-w-md items-center md:max-w-lg justify-between rounded-full bg-white/90 p-1.5 shadow-soft ring-1 ring-brand-100 backdrop-blur-xl">
         {TABS.map(({ href, label, Icon }) => {
           const home = href === "/";
