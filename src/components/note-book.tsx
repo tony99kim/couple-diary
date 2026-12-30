@@ -15,6 +15,7 @@ import { NoteSheet } from "@/components/note-sheet";
 import { Button, Card, Empty, PageHeader, cx, inputClass } from "@/components/ui";
 import { dotText } from "@/lib/dot";
 import { josa } from "@/lib/josa";
+import { useBackClose } from "@/lib/use-back-close";
 import { useBottomBar } from "@/lib/bottom-bar";
 import { NOTE_BATCH_MAX, NOTE_MAX, isNoteKind, isSayingKind, placeholderFor, defaultForm, splitNote, type KindItem, type NoteForm, type NoteKind, type PartnerNote } from "@/lib/notes";
 
@@ -70,6 +71,18 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
   // 여러 개를 골라 한꺼번에 보여주는 중인지
   const [wantPick, setPicking] = useState(false);
   const picking = linked && wantPick;
+  // 꾹 눌러서 켰으면 그 노트를 골라 둔 채로 시작해요
+  const [firstPick, setFirstPick] = useState<string | null>(null);
+  useBackClose(picking, () => setPicking(false));
+  const pickFrom = (n: PartnerNote) => {
+    setQuery(null);
+    if (tab !== n.kind) setTab(null);
+    setFirstPick(n.id);
+    setPicking(true);
+    setToast(null);
+  };
+  // 숨긴 분류는 고르는 화면에 안 나와서 찾기 결과에서도 켜지 않아요
+  const canPick = (k: KindItem) => (linked && !k.hidden ? pickFrom : undefined);
   const [editing, setEditing] = useState<PartnerNote | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   useBottomBar(true);
@@ -252,6 +265,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
                 type="button"
                 onClick={() => {
                   setQuery(null);
+                  setFirstPick(null);
                   setPicking(!picking);
                   setToast(null);
                 }}
@@ -292,6 +306,8 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
           kinds={kinds}
           partnerName={partnerName}
           spoken={spoken}
+          first={firstPick}
+          onStop={() => setPicking(false)}
           onDone={(message) => {
             setPicking(false);
             setToast(message);
@@ -300,7 +316,8 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
       ) : groups.length > 0 ? (
         <Card className="!py-1.5">
           <div className="flex flex-col divide-y divide-brand-100/60">
-            {groups.map(({ key: k, label: name, emoji, form: shape, list }) => {
+            {groups.map((group) => {
+              const { key: k, label: name, emoji, form: shape, list } = group;
               // 전체에서는 분류별로 묶어 앞의 몇 개만. 하나만 넘칠 때는 "더 보기" 대신 그냥 보여 줘요
               const grouped = !active && !q;
               const pills = grouped && shape === "pill";
@@ -318,7 +335,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
                     </button>
                   )}
                   {pills ? (
-                    <NotePills notes={seen} more={more} onOpen={setEditing} onMore={() => setTab(k)} partnerName={partnerName} />
+                    <NotePills notes={seen} more={more} onOpen={setEditing} onPick={canPick(group)} onMore={() => setTab(k)} partnerName={partnerName} />
                   ) : (
                     <NoteList
                       kind={k}
@@ -326,8 +343,9 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
                       emoji={q ? emoji : undefined}
                       short={grouped}
                       notes={seen}
-                      sortable={!q}
+                      sortable={!q && !grouped}
                       onOpen={setEditing}
+                      onPick={canPick(group)}
                       onMove={(moved) => move(k, moved, list)}
                       partnerName={partnerName}
                     />

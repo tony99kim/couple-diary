@@ -11,6 +11,13 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 34,
+    date: "2026-12-30",
+    title: "노트를 꾹 눌러 고르기",
+    quiet: true,
+    items: [{ q: "꾹 누르면 여러 개 고르기", a: "노트를 꾹 누르면 그 노트가 골라진 채로 여러 개 고르기가 켜져요. 이어서 다른 노트를 누르면 같이 골라져요. 순서를 바꿀 때는 분류를 고른 뒤 꾹 눌러 끌어요." }],
+  },
+  {
     no: 33,
     date: "2026-12-30",
     title: "캐릭터를 톡 누르면 폴짝",

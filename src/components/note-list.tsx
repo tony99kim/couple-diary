@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ComponentProps } from "react";
 import { DndContext, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type Modifier } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -8,6 +8,7 @@ import { Check, ExternalLink, Pin } from "lucide-react";
 import { markNote } from "@/app/actions";
 import { cx } from "@/components/ui";
 import { linkLabel } from "@/lib/link-label";
+import { holdClass, swallowClick, useLongPress } from "@/lib/use-long-press";
 import { shortDate } from "@/lib/time";
 import { NOTE_ANSWERS, pullLinks, type NoteForm, type NoteKind, type PartnerNote } from "@/lib/notes";
 
@@ -21,9 +22,11 @@ type Props = {
   kind: NoteKind;
   form: NoteForm;
   notes: PartnerNote[];
-  /** 검색 중에는 일부만 보여서 순서를 못 바꿔요 */
+  /** 분류 하나를 볼 때만. 전체와 검색에서는 꾹 누르면 바로 고르기가 켜져요 */
   sortable: boolean;
   onOpen: (n: PartnerNote) => void;
+  /** 꾹 눌렀을 때: 그 노트를 골라 둔 채로 여러 개 고르기를 켜요 */
+  onPick?: (n: PartnerNote) => void;
   /** 여러 분류를 같이 볼 때 줄 앞에 붙일 분류 그림. 없으면 분류 하나만 보는 중이라 글을 더 길게 보여 줘요 */
   emoji?: string;
   /** 전체에서처럼 한 줄로 짧게 */
@@ -32,8 +35,8 @@ type Props = {
   partnerName: string;
 };
 
-/** 분류 하나의 노트 목록. 꾹 누르면(PC는 바로 끌면) 집어서 옮길 수 있어요. */
-export function NoteList({ kind, form, notes, sortable, emoji, short, onOpen, onMove, partnerName }: Props) {
+/** 분류 하나의 노트 목록. 꾹 눌러 끌면(PC는 바로 끌면) 자리를 옮기고, 끌지 않고 손을 떼면 여러 개 고르기가 켜져요. */
+export function NoteList({ kind, form, notes, sortable, emoji, short, onOpen, onPick, onMove, partnerName }: Props) {
   const sensors = useSensors(
     // 꾹 눌러야 집혀요. 그 전에 손가락이 움직이면 평소처럼 화면이 내려가요.
     useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
@@ -53,7 +56,14 @@ export function NoteList({ kind, form, notes, sortable, emoji, short, onOpen, on
       modifiers={[onlyVertical]}
       accessibility={{ screenReaderInstructions: { draggable: "스페이스를 누르면 노트를 집고, 방향키로 옮긴 뒤 스페이스로 내려놓아요." } }}
       onDragStart={() => void navigator.vibrate?.(15)}
-      onDragEnd={({ active, over }) => {
+      onDragEnd={({ active, over, delta, activatorEvent }) => {
+        // 손가락으로 꾹 눌렀다가 끌지 않고 뗐으면 옮기려던 게 아니에요
+        const held = notes.find((n) => n.id === active.id);
+        if (onPick && held && "touches" in activatorEvent && Math.abs(delta.y) < 8) {
+          swallowClick();
+          setTimeout(() => window.dispatchEvent(new PointerEvent("pointerup")));
+          return onPick(held);
+        }
         const from = notes.findIndex((n) => n.id === active.id);
         const to = notes.findIndex((n) => n.id === over?.id);
         if (from < 0 || to < 0) return;
@@ -68,7 +78,7 @@ export function NoteList({ kind, form, notes, sortable, emoji, short, onOpen, on
       <SortableContext items={notes.map((n) => n.id)} strategy={verticalListSortingStrategy}>
         <ul className="flex flex-col divide-y divide-brand-100/60">
           {notes.map((n) => (
-            <NoteItem key={n.id} note={n} form={form} emoji={emoji} short={short} sortable={sortable} partnerName={partnerName} onOpen={() => onOpen(n)} />
+            <NoteItem key={n.id} note={n} form={form} emoji={emoji} short={short} sortable={sortable} partnerName={partnerName} onOpen={() => onOpen(n)} onHold={onPick && !sortable ? () => onPick(n) : undefined} />
           ))}
         </ul>
       </SortableContext>
@@ -80,19 +90,19 @@ export function NoteList({ kind, form, notes, sortable, emoji, short, onOpen, on
 export const shownTint = (shown: boolean) => (shown ? "bg-brand-100" : "bg-white ring-1 ring-inset ring-stone-200");
 
 /** 전체에서 짧은 단어 분류는 옆으로 이어서 보여 줘요 */
-export function NotePills({ notes, more, onOpen, onMore, partnerName }: { notes: PartnerNote[]; more: number; onOpen: (n: PartnerNote) => void; onMore: () => void; partnerName: string }) {
+export function NotePills({ notes, more, onOpen, onPick, onMore, partnerName }: { notes: PartnerNote[]; more: number; onOpen: (n: PartnerNote) => void; onPick?: (n: PartnerNote) => void; onMore: () => void; partnerName: string }) {
   return (
     <ul className="flex flex-wrap gap-1.5">
       {notes.map((n) => (
         <li key={n.id} className="max-w-full">
-          <button type="button" onClick={() => onOpen(n)} className={cx("flex max-w-full items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[15px] leading-6 text-stone-800", shownTint(n.shown))}>
+          <HoldButton onClick={() => onOpen(n)} onHold={onPick && (() => onPick(n))} className={cx("flex max-w-full items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[15px] leading-6 text-stone-800", shownTint(n.shown))}>
             {n.pinned && <Pin aria-label="고정함" className="size-3.5 shrink-0 text-brand-500" />}
             <span className="truncate">
               {n.label && <span className="font-semibold text-stone-500">{n.label} </span>}
               {pullLinks(n.content).text || "링크"}
             </span>
             <ShownMark note={n} partnerName={partnerName} />
-          </button>
+          </HoldButton>
         </li>
       ))}
       {more > 0 && (
@@ -104,6 +114,11 @@ export function NotePills({ notes, more, onOpen, onMore, partnerName }: { notes:
       )}
     </ul>
   );
+}
+
+function HoldButton({ onHold, className, ...props }: ComponentProps<"button"> & { onHold?: () => void }) {
+  const hold = useLongPress(onHold);
+  return <button type="button" {...hold} {...props} className={cx(onHold && holdClass, className)} />;
 }
 
 export function Links({ links }: { links: string[] }) {
@@ -131,10 +146,11 @@ export function ShownMark({ note: n, partnerName }: { note: PartnerNote; partner
   );
 }
 
-type ItemProps = { note: PartnerNote; form: NoteForm; emoji?: string; short?: boolean; sortable: boolean; partnerName: string; onOpen: () => void };
+type ItemProps = { note: PartnerNote; form: NoteForm; emoji?: string; short?: boolean; sortable: boolean; partnerName: string; onOpen: () => void; onHold?: () => void };
 
-function NoteItem({ note: n, form, emoji, short, sortable, partnerName, onOpen }: ItemProps) {
+function NoteItem({ note: n, form, emoji, short, sortable, partnerName, onOpen, onHold }: ItemProps) {
   const { listeners, attributes, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: n.id, disabled: !sortable });
+  const hold = useLongPress(onHold);
   const [pending, start] = useTransition();
   const [failed, setFailed] = useState(false);
   const { text, links } = pullLinks(n.content);
@@ -144,10 +160,11 @@ function NoteItem({ note: n, form, emoji, short, sortable, partnerName, onOpen }
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       {...listeners}
+      {...hold}
       className={cx(
         "flex items-start gap-3",
         // 꾹 누르는 동안 글자 선택이나 링크 메뉴가 뜨지 않게
-        sortable && "touch-manipulation select-none [-webkit-touch-callout:none]",
+        (sortable || onHold) && holdClass,
         isDragging && "relative z-10 -mx-3 rounded-2xl bg-white px-3 shadow-soft ring-2 ring-brand-300",
       )}
     >
