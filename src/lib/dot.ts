@@ -1,3 +1,4 @@
+import { MAX } from "@/lib/limits";
 import { MOODS } from "@/lib/mood";
 import type { SpecialScene } from "@/lib/special";
 
@@ -30,6 +31,11 @@ export type Dot = { user_id: string; sheet: DotSkin[]; skin: string; prop: strin
 
 /** 캐릭터가 홈에서 말하는 유행어. says가 없으면 두 캐릭터 모두 말해요. */
 export type DotLine = { id: string; text: string; says: string | null };
+/** 캐릭터가 말할 수 있는 모양으로 다듬은 글. 너무 길거나 링크가 있으면 null */
+export function dotText(raw: unknown): string | null {
+  const t = String(raw ?? "").replace(/\s+/g, " ").trim();
+  return t && t.length <= MAX.dotLine && !/https?:\/\//i.test(t) ? t : null;
+}
 export const linesOf = (lines: DotLine[], userId: string | undefined) => lines.filter((l) => !l.says || l.says === userId).map((l) => l.text);
 
 export const DOT_PROPS = [

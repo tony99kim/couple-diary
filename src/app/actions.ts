@@ -32,7 +32,7 @@ import {
   type WishKindRow,
 } from "@/lib/wish";
 import { getWishTabs } from "@/lib/wish-tabs";
-import { isBg, isProp } from "@/lib/dot";
+import { dotText, isBg, isProp } from "@/lib/dot";
 import { daysTogether } from "@/lib/together";
 import { VISIT_PHOTOS_MAX, mergePhotos, mergeReview } from "@/lib/visit";
 import { findLinkTitle } from "@/lib/link-title";
@@ -433,16 +433,19 @@ export async function saveDot(change: { skin?: string; prop?: string; bg?: strin
   revalidatePath("/", "layout");
 }
 
-/** 캐릭터가 홈에서 말할 유행어 더하기. who: 내 캐릭터, 상대 캐릭터, 둘 다 */
-export async function addDotLine(line: string, who: "me" | "partner" | "both"): Promise<{ full?: boolean }> {
+/** 캐릭터가 홈에서 말할 유행어 더하기. who: 내 캐릭터, 상대 캐릭터, 둘 다. 이미 있는 말은 또 넣지 않고, 자리가 모자라면 하나도 넣지 않아요. */
+export async function addDotLines(input: string[], who: "me" | "partner" | "both"): Promise<{ full?: boolean }> {
   const [{ user, partner, supabase }, { mine }] = await Promise.all([getPeople(), getDots()]);
   if (!mine) throw new Error("캐릭터가 없어요.");
-  const t = String(line ?? "").replace(/\s+/g, " ").trim().slice(0, MAX.dotLine);
-  if (!t) return {};
-  const { count } = await supabase.from("dot_lines").select("id", { count: "exact", head: true });
-  if ((count ?? 0) >= DOT_LINES_MAX) return { full: true };
+  if (!Array.isArray(input)) return {};
+  const texts = [...new Set(input.slice(0, 1000).flatMap((t) => dotText(t) ?? []))];
   const says = who === "me" ? user.id : who === "partner" ? (partner?.id ?? null) : null;
-  const { error } = await supabase.from("dot_lines").insert({ text: t, says });
+  const { data: now, error: unread } = await supabase.from("dot_lines").select("text, says");
+  if (unread) throw new Error("더하지 못했어요.");
+  const fresh = texts.filter((t) => !now.some((l) => l.text === t && (!l.says || l.says === says)));
+  if (!fresh.length) return {};
+  if (now.length + fresh.length > DOT_LINES_MAX) return { full: true };
+  const { error } = await supabase.from("dot_lines").insert(fresh.map((text) => ({ text, says })));
   if (error) throw new Error("더하지 못했어요.");
   revalidatePath("/", "layout");
   return {};

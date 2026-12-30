@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getPeople, displayName } from "@/lib/data";
+import { getDotLines, getDots, getPeople, displayName } from "@/lib/data";
 import { mergeKinds, waitingCount, type NoteAnswer, type PartnerNote, type ReceivedNote } from "@/lib/notes";
 import { NoteBook } from "@/components/note-book";
 import { Empty, Loading, PageHeader } from "@/components/ui";
@@ -18,7 +18,7 @@ export default function NotePage() {
 async function Content() {
   const { user, partner, supabase } = await getPeople();
   const name = displayName(partner);
-  const [{ data, error }, settings, received] = await Promise.all([
+  const [{ data, error }, settings, received, dots, dotLines] = await Promise.all([
     supabase
       .from("partner_notes")
       .select("id, kind, label, content, pinned, done_at, shown_to, created_at, updated_at, note_answers(answerer_id, answer, memo)")
@@ -30,6 +30,8 @@ async function Content() {
     supabase.from("note_settings").select("kinds, updated_at").eq("author_id", user.id).maybeSingle(),
     // 상대의 노트는 표를 직접 읽지 못하고, 나에게 보여준 것만 이 함수가 돌려줘요
     supabase.rpc("received_notes"),
+    getDots(),
+    getDotLines(),
   ]);
   const notes: PartnerNote[] = (data ?? []).map(({ shown_to, note_answers, ...n }) => ({
     ...n,
@@ -57,6 +59,7 @@ async function Content() {
       userId={user.id}
       partnerName={name}
       linked={!!partner}
+      spoken={dots.mine && dotLines.map((l) => l.text)}
       waiting={waitingCount(told)}
     />
   );

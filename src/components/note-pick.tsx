@@ -2,10 +2,11 @@
 
 import { useState, useTransition } from "react";
 import { Check, Pin } from "lucide-react";
-import { showNotes } from "@/app/actions";
+import { addDotLines, showNotes } from "@/app/actions";
 import { shownTint } from "@/components/note-list";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, Card, cx } from "@/components/ui";
+import { dotText } from "@/lib/dot";
 import { pullLinks, type KindItem, type PartnerNote } from "@/lib/notes";
 
 type Props = {
@@ -15,11 +16,13 @@ type Props = {
   notes: PartnerNote[];
   kinds: KindItem[];
   partnerName: string;
+  /** 캐릭터가 이미 말하는 유행어. 캐릭터가 없으면 null */
+  spoken: string[] | null;
   onDone: (message: string) => void;
 };
 
 /** 여러 개를 골라 한꺼번에 보여주거나 나만 보기로 돌려요 */
-export function NotePick({ groups, notes, kinds, partnerName, onDone }: Props) {
+export function NotePick({ groups, notes, kinds, partnerName, spoken, onDone }: Props) {
   const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState(false);
   const [pending, start] = useTransition();
@@ -44,6 +47,17 @@ export function NotePick({ groups, notes, kinds, partnerName, onDone }: Props) {
       const res = await showNotes(list.map((n) => n.id), show).catch(() => ({ ok: false }));
       if (res.ok) onDone(show ? `${list.length}개를 ${partnerName}에게 보여줬어요` : `${list.length}개를 나만 보기로 돌렸어요`);
       else setError("바꾸지 못했어요. 고른 건 그대로 있으니 다시 눌러 주세요.");
+    });
+  };
+  // 캐릭터에게 보낼 수 있는 짧은 글. 이미 말하는 건 빼요
+  const toSay = spoken ? picked.flatMap((n) => dotText(n.content) ?? []).filter((t) => !spoken.includes(t)) : [];
+  const say = () => {
+    setError(null);
+    start(async () => {
+      const res = await addDotLines(toSay, "both").catch(() => null);
+      if (!res) setError("보내지 못했어요. 고른 건 그대로 있으니 다시 눌러 주세요.");
+      else if (res.full) setError("캐릭터 유행어 자리가 모자라요. ‘캐릭터 꾸미기’에서 안 쓰는 유행어를 먼저 지워 주세요.");
+      else onDone(`${toSay.length}개를 캐릭터에게 보냈어요`);
     });
   };
   const alert = error && (
@@ -114,6 +128,14 @@ export function NotePick({ groups, notes, kinds, partnerName, onDone }: Props) {
       <div className="fixed inset-x-0 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.25rem)] z-20 mx-auto max-w-md px-5 md:max-w-2xl md:px-8">
         <div className="flex flex-col gap-2 rounded-3xl bg-white p-2 shadow-soft ring-1 ring-brand-100">
           {!asking && alert}
+          {toSay.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <Button variant="soft" size="sm" disabled={pending} onClick={say}>
+                💬 캐릭터 유행어로 보내기 {toSay.length}
+              </Button>
+              <p className="text-center text-xs text-stone-500">홈에서 캐릭터가 말해서 둘 다 보여요</p>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <Button variant="soft" size="sm" disabled={pending || toHide.length === 0} onClick={() => apply(toHide, false)}>
               🔒 나만 보기 {toHide.length > 0 && toHide.length}

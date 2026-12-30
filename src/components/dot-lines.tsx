@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { addDotLine, deleteDotLine } from "@/app/actions";
-import type { DotLine } from "@/lib/dot";
+import { addDotLines, deleteDotLine } from "@/app/actions";
+import { dotText, type DotLine } from "@/lib/dot";
 import { DOT_LINES_MAX, MAX } from "@/lib/limits";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { Button, Card, cx, inputClass } from "@/components/ui";
@@ -35,8 +35,9 @@ export function DotLines({ lines, me, partnerName }: { lines: DotLine[]; me: str
           e.preventDefault();
           const t = text.trim();
           if (!t || pending) return;
+          if (!dotText(t)) return setError("링크는 넣을 수 없어요.");
           run(async () => {
-            if ((await addDotLine(t, partnerName ? who : "me")).full) return setError(`${DOT_LINES_MAX}개까지 넣을 수 있어요. 안 쓰는 유행어를 먼저 지워 주세요.`);
+            if ((await addDotLines([t], partnerName ? who : "me")).full) return setError(`${DOT_LINES_MAX}개까지 넣을 수 있어요. 안 쓰는 유행어를 먼저 지워 주세요.`);
             setText("");
           }, "더하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
         }}

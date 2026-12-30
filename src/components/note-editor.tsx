@@ -2,13 +2,14 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BookHeart, MapPinned, Pin } from "lucide-react";
-import { deleteNote, markNote, moveNoteToDiary, updateNote } from "@/app/actions";
+import { BookHeart, MapPinned, MessageCircle, Pin } from "lucide-react";
+import { addDotLines, deleteNote, markNote, moveNoteToDiary, updateNote } from "@/app/actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { KindChips, LabelPicker, ShowSwitch } from "@/components/note-fields";
 import { MoveToWish } from "@/components/note-move";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, cx, inputClass } from "@/components/ui";
+import { dotText } from "@/lib/dot";
 import { josa } from "@/lib/josa";
 import { NOTE_ANSWERS, NOTE_MAX, asksYesNo, canMoveToDiary, canMoveToWish, isNoteKind, type KindItem, type NoteKind, type PartnerNote } from "@/lib/notes";
 
@@ -19,11 +20,13 @@ type Props = {
   partnerName: string;
   /** 연결한 상대가 있는지 */
   linked: boolean;
+  /** 캐릭터가 이미 말하는 유행어. 캐릭터가 없으면 null */
+  spoken: string[] | null;
   onClose: (done?: string) => void;
 };
 
 /** 노트 하나를 크게 보고 고치거나, 위시·일기로 옮기는 창. 다 한 일을 알려 줄 말이 있으면 onClose로 넘겨요. */
-export function NoteEditor({ note, kinds, userId, partnerName, linked, onClose }: Props) {
+export function NoteEditor({ note, kinds, userId, partnerName, linked, spoken, onClose }: Props) {
   const router = useRouter();
   const draftKey = `note-draft:${userId}:${note.id}`;
   // 고치다 만 글이 이 기기에 있고, 그 사이 다른 기기에서 고치지 않았으면 이어서 써요
@@ -81,6 +84,7 @@ export function NoteEditor({ note, kinds, userId, partnerName, linked, onClose }
       const res = await work().catch(() => ({ ok: false, reason: "failed" }));
       if (res.ok) finish(done);
       else if (res.reason === "gone") setError("이미 지웠거나 옮긴 노트예요. 필요하면 글을 복사해 두세요.");
+      else if (res.reason === "full") setError("캐릭터 유행어가 꽉 찼어요. ‘캐릭터 꾸미기’에서 안 쓰는 유행어를 먼저 지워 주세요.");
       else if (res.reason === "stale") setError("다른 기기에서 먼저 수정했어요. 글을 복사해 두고 창을 닫았다 다시 열어 주세요.");
       else setError("저장하지 못했어요. 적은 건 그대로 있어요.");
     });
@@ -119,6 +123,9 @@ export function NoteEditor({ note, kinds, userId, partnerName, linked, onClose }
       show === note.shown ? undefined : show ? `${partnerName}에게 보여줬어요` : "나만 보기로 돌렸어요",
     );
   const moves = !changed && (canMoveToWish(note.kind) || canMoveToDiary(note.kind));
+  const line = dotText(note.content);
+  const said = !!line && !!spoken?.includes(line);
+  const say = () => run(async () => ((await addDotLines([note.content], "both")).full ? { ok: false, reason: "full" } : { ok: true }), "캐릭터에게 보냈어요");
   const moveClass =
     "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl bg-brand-50/70 py-2.5 text-[13px] font-semibold text-stone-600 disabled:opacity-50";
 
@@ -164,6 +171,14 @@ export function NoteEditor({ note, kinds, userId, partnerName, linked, onClose }
         <p role="alert" className="text-sm font-semibold text-danger-600">
           {error}
         </p>
+      )}
+      {spoken && line && !changed && (
+        <div className="flex flex-col gap-1.5">
+          <button type="button" disabled={pending || said} onClick={say} className={cx(moveClass, "flex-none")}>
+            <MessageCircle className="size-4" /> {said ? "캐릭터가 말하는 유행어예요" : "캐릭터 유행어로 보내기"}
+          </button>
+          {!said && <p className="px-1 text-xs text-stone-500">홈에서 캐릭터가 말해서 둘 다 보여요. 노트는 그대로 남아요.</p>}
+        </div>
       )}
       {moves && (
         <div className="flex flex-col gap-2">

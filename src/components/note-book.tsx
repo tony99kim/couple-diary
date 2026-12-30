@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { ChevronRight, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { flushSync } from "react-dom";
-import { addNotes, reorderNotes } from "@/app/actions";
+import { addDotLines, addNotes, reorderNotes } from "@/app/actions";
 import { NoteEditor } from "@/components/note-editor";
 import { KindChips, LabelPicker, ShowSwitch } from "@/components/note-fields";
 import { NoteKinds } from "@/components/note-kinds";
@@ -13,6 +13,7 @@ import { NotePick } from "@/components/note-pick";
 import { NoteSides } from "@/components/note-sides";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, Card, Empty, PageHeader, cx, inputClass } from "@/components/ui";
+import { dotText } from "@/lib/dot";
 import { josa } from "@/lib/josa";
 import { useBottomBar } from "@/lib/bottom-bar";
 import { NOTE_BATCH_MAX, NOTE_MAX, isNoteKind, placeholderFor, defaultForm, splitNote, type KindItem, type NoteForm, type NoteKind, type PartnerNote } from "@/lib/notes";
@@ -28,6 +29,8 @@ type Props = {
   linked: boolean;
   /** 상대가 나에게 보여준 노트 가운데 아직 답하지 않은 수 */
   waiting: number;
+  /** 캐릭터가 이미 말하는 유행어. 캐릭터가 없으면 null */
+  spoken: string[] | null;
 };
 
 /** "전체"에서 한 분류를 몇 개까지 보일지. 나머지는 그 분류를 눌러서 봐요 */
@@ -48,11 +51,12 @@ const allSaved = (notes: PartnerNote[], kind: NoteKind, form: NoteForm, content:
   return pieces.length > 0 && pieces.every((p) => notes.some((n) => n.kind === kind && n.content === p));
 };
 
-export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked, waiting }: Props) {
+export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked, waiting, spoken }: Props) {
   const [kind, setKind] = useState<NoteKind>(() => kinds.find((k) => !k.hidden)?.key ?? "like");
   const [label, setLabel] = useState("");
   const [content, setContent] = useState("");
   const [wantShow, setWantShow] = useState(false);
+  const [wantSay, setWantSay] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
   const [arranging, setArranging] = useState(false);
@@ -116,7 +120,12 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
     setContent((c) => (c === u.content ? "" : c));
   }, [notes]);
 
-  const pieces = splitNote(form, content).length;
+  const split = splitNote(form, content);
+  const pieces = split.length;
+  // 캐릭터 유행어로 같이 보낼 수 있는 글 (짧은 글만)
+  const sayable = split.filter((p) => dotText(p));
+  const canSay = !!spoken && (!pieces || sayable.length > 0);
+  const saying = canSay && wantSay;
   const tooMany = pieces > NOTE_BATCH_MAX;
 
   /** 적는 창을 열어요. 쓰던 글이 있으면 분류만 바꾸고 글은 그대로 둬요. */
@@ -157,13 +166,17 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
         try {
           localStorage.removeItem(draftKey);
         } catch {}
+        // 노트는 이미 담겼으니, 캐릭터에게 못 보내도 글을 되돌리지 않아요
+        const sent = saying && sayable.length > 0 ? await addDotLines(sayable, "both").catch(() => ({ failed: true })) : null;
         setContent("");
         setLabel("");
         setWantShow(false);
+        setWantSay(false);
         setWriting(false);
         // 다른 분류를 보던 중이면 방금 담은 게 보이게 옮겨 가요
         setTab((t) => t && kind);
-        setToast(show ? `${partnerName}에게 보여줬어요` : pieces > 1 ? `${pieces}개를 담았어요` : "담았어요");
+        if (sent) setToast("failed" in sent ? "담았지만 캐릭터에게는 못 보냈어요" : "full" in sent && sent.full ? "담았어요. 캐릭터 유행어는 자리가 없어요" : "담고 캐릭터에게도 보냈어요");
+        else setToast(show ? `${partnerName}에게 보여줬어요` : pieces > 1 ? `${pieces}개를 담았어요` : "담았어요");
       } catch {
         keep(false);
         setError("담지 못했어요. 적은 건 그대로 있으니 잠시 뒤 다시 눌러 주세요.");
@@ -278,6 +291,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
           notes={notes}
           kinds={kinds}
           partnerName={partnerName}
+          spoken={spoken}
           onDone={(message) => {
             setPicking(false);
             setToast(message);
@@ -388,9 +402,10 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
           />
           {form === "label" && <LabelPicker value={label} onChange={setLabel} />}
           {linked && <ShowSwitch on={show} partnerName={partnerName} onChange={setWantShow} />}
+          {canSay && <ShowSwitch on={saying} partnerName={partnerName} label="캐릭터 유행어로 보내기" onChange={setWantSay} />}
           <div className="flex items-center justify-between gap-3">
             <p role={error ? "alert" : undefined} className={cx("min-w-0 text-xs", error ? "font-semibold text-danger-600" : "text-stone-400")}>
-              {tooMany ? `한 번에 ${NOTE_BATCH_MAX}개까지 담을 수 있어요` : (error ?? (show ? "알림에는 내용이 나오지 않아요" : "나만 볼 수 있고 알림도 가지 않아요"))}
+              {tooMany ? `한 번에 ${NOTE_BATCH_MAX}개까지 담을 수 있어요` : (error ?? (saying ? (sayable.length < pieces ? `20자가 넘거나 링크가 있는 ${pieces - sayable.length}개는 빼고 보내요` : "홈에서 캐릭터가 말해서 둘 다 보여요") : show ? "알림에는 내용이 나오지 않아요" : "나만 볼 수 있고 알림도 가지 않아요"))}
             </p>
             <Button size="sm" disabled={pending || pieces === 0 || tooMany} onClick={add}>
               <Plus className="size-4" /> {pending ? "담는 중…" : pieces > 1 ? `${pieces}개 담기` : "담기"}
@@ -399,7 +414,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
         </NoteSheet>
       )}
       {arranging && <NoteKinds kinds={kinds} base={kindsBase} counts={counts} onClose={() => setArranging(false)} />}
-      {editing && <NoteEditor linked={linked} key={editing.id} note={editing} kinds={kinds} userId={userId} partnerName={partnerName} onClose={closeEditor} />}
+      {editing && <NoteEditor spoken={spoken} linked={linked} key={editing.id} note={editing} kinds={kinds} userId={userId} partnerName={partnerName} onClose={closeEditor} />}
     </>
   );
 }
