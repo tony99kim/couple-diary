@@ -3,6 +3,7 @@ import { Nav, NavFallback } from "@/components/nav";
 import { OfflineBanner } from "@/components/offline-banner";
 import { BackBar } from "@/components/back-bar";
 import { TopActions } from "@/components/top-actions";
+import { TabSwipe } from "@/components/tab-swipe";
 import { ScrollTop } from "@/components/scroll-top";
 import { PageHelp } from "@/components/page-help";
 import { LimitNotice } from "@/components/limit-notice";
@@ -34,6 +35,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       <ScrollTop />
       <Suspense fallback={<NavFallback />}>
         <Nav />
+      </Suspense>
+      <Suspense fallback={null}>
+        <TabSwipe />
       </Suspense>
       <OfflineBanner />
       <LimitNotice />
