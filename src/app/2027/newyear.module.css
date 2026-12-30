@@ -1,0 +1,219 @@
+/* 2027 새해 편지: 아래로 내려갈수록 12월 31일 밤에서 1월 1일 아침이 돼요. 앱의 다크 모드와 상관없이 늘 같은 색이에요. */
+.page {
+  --ink: #3d2b30;
+  --night: #151a40;
+  position: relative;
+  overflow-x: clip;
+  color: #fff7ea;
+  color-scheme: light;
+  font-family: var(--font-letter), "Pretendard Variable", serif;
+  word-break: keep-all;
+  -webkit-tap-highlight-color: transparent;
+  background: var(--night);
+}
+/* 도트 그림처럼 층이 보이는 하늘. 밤은 집 앞 눈밭까지, 아침은 그 아래부터예요. */
+.night {
+  background: linear-gradient(
+    #151a40 0 14%, #1c2150 0 26%, #262a60 0 38%, #35336f 0 48%, #483d7c 0 58%,
+    #5e4885 0 67%, #77538b 0 76%, #925f8d 0 88%, #ad6b8b 0
+  );
+}
+.page p, .page h1, .page h2, .page blockquote { margin: 0; }
+.heartMark { color: #ef6d86; }
+
+/* ---------- 1. 마지막 밤 ---------- */
+.intro {
+  position: relative;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sky { position: absolute; inset: 0; pointer-events: none; }
+.star {
+  position: absolute;
+  width: var(--s);
+  height: var(--s);
+  background: #ffeebc;
+  animation: twinkle 3.2s steps(3) var(--d) infinite;
+}
+.moon { position: absolute; top: max(36px, 5svh); right: max(24px, calc(50% - 190px)); }
+.flake {
+  position: absolute;
+  top: -8px;
+  width: var(--s);
+  height: var(--s);
+  background: #fff;
+  opacity: 0.85;
+  animation: snow var(--t) linear var(--d) infinite;
+}
+.introText {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 150px 16px 40px;
+  text-align: center;
+}
+.eyebrow { font-size: 17px; color: #ffe3a1; }
+.year { position: relative; display: flex; gap: 11px; padding: 22px 0 26px; color: #fff7ea; }
+.reel { display: block; height: 77px; overflow: hidden; color: #ffd269; }
+.reel > span { display: block; transition: transform 0.9s steps(14); }
+.reel[data-open="true"] > span { transform: translateY(-50%); }
+.introMsg { font-size: 18px; line-height: 1.7; }
+.openBtn {
+  margin-top: 26px;
+  min-height: 52px;
+  padding: 0 32px;
+  border: 0;
+  background: #e4574f;
+  color: #fff;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  /* 모서리가 한 칸씩 깎인 도트 버튼 */
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px), 0 4px, 4px 4px);
+  box-shadow: inset 0 -5px 0 #bf3b3d;
+}
+.openBtn:active { box-shadow: inset 0 4px 0 #bf3b3d; }
+.page button:focus-visible { outline: 3px solid #ffd269; outline-offset: 3px; }
+
+/* ---------- 눈밭과 도트 친구들 ---------- */
+.snowfield {
+  position: relative;
+  z-index: 1;
+  padding-bottom: calc(26px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent 0 84px, #fff 0 92px, #e6eefa 0 108px, #d5e1f3 0);
+}
+.stage { position: relative; max-width: 480px; height: 98px; margin: 0 auto; }
+.friend {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.friend[data-talk="1"] { z-index: 2; }
+.body { display: block; }
+.friend[data-dir="l"] .body svg { transform: scaleX(-1); }
+.friend[data-jump="1"] .body { animation: hop 0.5s cubic-bezier(0.3, 0.7, 0.4, 1) 2; }
+.body .f1, .body .f2 { display: none !important; }
+.friend[data-frame="1"] .f0, .friend[data-frame="2"] .f0 { display: none !important; }
+.friend[data-frame="1"] .f1, .friend[data-frame="2"] .f2 { display: block !important; }
+.bubble {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  padding: 5px 10px;
+  border: 3px solid #2b2124;
+  background: #fffdf9;
+  color: #2b2124;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(calc(-50% + var(--shift, 0px)), 4px);
+  transition: opacity 0.2s, transform 0.2s;
+  pointer-events: none;
+}
+.friend[data-talk="1"] .bubble { opacity: 1; transform: translate(calc(-50% + var(--shift, 0px)), 0); }
+
+/* 눈밭이 다시 밤하늘로 스며들게 */
+.nightSnow { padding-bottom: 66px; background: linear-gradient(transparent 0 84px, #fff 0 92px, #e6eefa 0 108px, #d5e1f3 0 124px, #a3afd6 0 136px, #6a74ab 0 148px, #3f4680 0 158px, transparent 0); }
+
+/* ---------- 나타나는 글 ---------- */
+.page [data-reveal] { opacity: 0; transform: translateY(20px); transition: opacity 0.9s, transform 0.9s; }
+.page [data-reveal].shown { opacity: 1; transform: none; }
+.line { opacity: 0; transition: opacity 1s calc(0.4s + var(--i) * 0.5s); }
+.shown .line { opacity: 1; }
+
+/* ---------- 2. 편지 ---------- */
+.section { max-width: 480px; margin: 0 auto; padding: 72px 22px; text-align: center; }
+.paperWrap { position: relative; padding-top: 48px; }
+.peek { position: absolute; top: -8px; left: 28px; }
+.paper {
+  position: relative;
+  padding: 34px 24px 30px;
+  background: #fffaf0;
+  color: var(--ink);
+  text-align: left;
+  box-shadow: 0 0 0 4px #2b2124, 0 10px 0 4px rgba(13, 14, 40, 0.35);
+}
+.to { font-size: 21px; margin-bottom: 14px !important; }
+.paper .line { font-size: 17px; line-height: 1.85; }
+.paper .line + .line { margin-top: 10px; }
+.paper .from { margin-top: 22px; text-align: right; color: #a8433f; }
+.paws { display: flex; flex-direction: column; align-items: center; gap: 20px; color: rgba(255, 247, 234, 0.55); }
+.paws svg { transform: translateX(-14px); }
+.paws svg:nth-child(2) { transform: translateX(14px); }
+
+/* ---------- 3. 말씀 ---------- */
+.book { margin: 0 auto 22px; }
+.heading { font-size: 26px; font-weight: 700; color: #ffe3a1; }
+.words { margin-top: 18px; }
+.words .line { font-size: 18px; line-height: 1.95; }
+.verse {
+  margin: 26px 0 0 !important;
+  padding: 28px 20px;
+  background: #fffaf0;
+  color: var(--ink);
+  box-shadow: 0 0 0 4px #d99b34, 0 0 0 8px #ffd269;
+}
+.verse p { font-size: 19px; line-height: 1.8; }
+.verse cite { display: block; margin-top: 14px; font-size: 15px; font-style: normal; color: #a8433f; }
+.verse + .words { margin-top: 34px; }
+
+/* ---------- 4. 집 ---------- */
+.homeSection { padding-bottom: 34px; }
+.yard { position: relative; width: 168px; margin: 56px auto 0; }
+.yard::after { content: ""; position: absolute; left: -50vw; right: -50vw; bottom: -34px; height: 48px; background: linear-gradient(#fff 0 10px, #f7e9f0 0 28px, #ecd8e4 0); }
+.yard > svg, .family { position: relative; z-index: 1; }
+.family { position: absolute; z-index: 2; left: -84px; right: -84px; bottom: -14px; display: flex; align-items: flex-end; justify-content: space-between; }
+.family svg:nth-child(2) { position: absolute; left: 40px; bottom: -8px; }
+.smoke { position: absolute; top: -12px; left: 108px; width: 12px; height: 12px; background: #fff; opacity: 0; animation: smoke 4.5s steps(18) infinite; }
+.smoke:nth-child(2) { animation-delay: 1.5s; }
+.smoke:nth-child(3) { animation-delay: 3s; }
+
+/* ---------- 5. 첫 아침 ---------- */
+.morning { padding-top: 96px; background: linear-gradient(#f3a184 0 9%, #f9b78c 0 26%, #fdcb99 0 46%, #ffdcab 0 68%, #ffe9c2 0); text-align: center; color: var(--ink); }
+.wish { font-size: 32px; line-height: 1.4; font-weight: 700; }
+.wish span { display: block; }
+.wishMsg { margin-top: 16px !important; font-size: 19px; }
+.pouchWrap { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; margin-top: 44px; }
+.pouch { padding: 8px; border: 0; background: none; cursor: pointer; animation: sway 2.4s steps(6) infinite; }
+.pouch[data-pressed="true"] { animation: pop 0.4s, sway 2.4s steps(6) 0.4s infinite; }
+.hint { margin-top: 10px !important; font-size: 15px; }
+.dawn { position: relative; margin-top: 70px; padding-top: 150px; overflow: hidden; }
+.sun { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); }
+
+/* ---------- 터지는 조각 ---------- */
+.burst { position: absolute; top: 48px; left: 50%; width: 0; height: 0; pointer-events: none; }
+.bit { position: absolute; margin: -9px; opacity: 0; animation: fly 1.4s cubic-bezier(0.15, 0.7, 0.3, 1) var(--d) forwards; }
+
+@keyframes twinkle { 50% { opacity: 0.2; } }
+@keyframes snow { to { transform: translate(18px, 102svh); } }
+@keyframes hop { 40% { transform: translateY(-18px); } }
+@keyframes smoke { 10% { opacity: 0.8; } to { opacity: 0; transform: translate(26px, -54px); } }
+@keyframes sway { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+@keyframes pop { 40% { transform: scale(1.25); } }
+@keyframes fly {
+  0% { transform: scale(0.3); }
+  15% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .star, .flake, .smoke, .pouch { animation: none !important; }
+  .flake { display: none; }
+  .page [data-reveal], .line { opacity: 1; transform: none; transition: none; }
+}
