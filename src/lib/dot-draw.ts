@@ -99,6 +99,43 @@ const RUDOLPH = {
 /** 옷을 갈아입어도 어깨로 내려온 머리카락은 보이게 */
 const HAIR = ["#2e272b", "#2a2224"];
 
+type Suit = { top: string[]; more: string; end: string[]; pal: Pal };
+/** 옷이 시작하는 줄 (얼굴 바로 아래) */
+const neckOf = (s: DotSkin) => s.mouth[1] + 2;
+/** 캐릭터 키에 맞춘 특별한 날 옷 */
+function suitRows(suit: Suit, s: DotSkin, frame: number) {
+  const space = s.frames[frame].length - neckOf(s) - suit.top.length - suit.end.length;
+  // 키가 작은 그림이면 종아리 줄을 빼서 맞춰요
+  const end = space < 0 ? [suit.end[0], ...suit.end.slice(1 - space)] : suit.end;
+  const rows = [...suit.top, ...Array<string>(Math.max(0, space)).fill(suit.more), ...end];
+  // 걸을 때는 한쪽 발(치마는 끝자락)이 들려요
+  if (frame) {
+    const last = rows.length - 1;
+    rows[last] = [...rows[last]].map((ch, i) => (frame === 1 ? i < 7 : i > 8) ? "." : ch).join("");
+  }
+  return rows;
+}
+
+/** 얼굴과 머리는 그대로 두고 한복으로 갈아입힌 그림. canvas가 아닌 곳(새해 편지)에서 써요. */
+export function hanbokArt(s: DotSkin, frame: number): Art {
+  const suit = s.key.startsWith("tae") ? BAJI : CHIMA;
+  const neck = neckOf(s);
+  const left = s.w / 2 - 8;
+  // 옷과 캐릭터가 같은 글자를 다른 색으로 쓰니까, 옷 글자는 겹치지 않는 글자로 바꿔요
+  const own = (ch: string) => String.fromCharCode(0xe000 + ch.charCodeAt(0));
+  const cloth = suitRows(suit, s, frame);
+  const rows = s.frames[frame].map((r, y) =>
+    y < neck
+      ? r
+      : [...r].map((ch, x) => {
+          if (HAIR.includes(s.pal[ch])) return ch;
+          const c = cloth[y - neck]?.[x - left] ?? ".";
+          return c === "." ? "." : own(c);
+        }).join(""),
+  );
+  return { rows, pal: { ...s.pal, ...Object.fromEntries(Object.entries(suit.pal).map(([ch, color]) => [own(ch), color])) } };
+}
+
 /** 어느 칸이든 같은 자리에 같은 값이 나오는 난수 (0~1) */
 const rnd = (n: number) => {
   const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -641,16 +678,8 @@ export function drawDot(c: Ctx, o: DotPose) {
   const boy = s.key.startsWith("tae");
   const suit = o.wear === "hanbok" ? (boy ? BAJI : CHIMA) : o.wear === "xmas" ? (boy ? RUDOLPH : SANTA) : null;
   if (suit) {
-    const neck = s.mouth[1] + 2;
-    const space = body.length - neck - suit.top.length - suit.end.length;
-    // 키가 작은 그림이면 종아리 줄을 빼서 맞춰요
-    const end = space < 0 ? [suit.end[0], ...suit.end.slice(1 - space)] : suit.end;
-    const rows = [...suit.top, ...Array<string>(Math.max(0, space)).fill(suit.more), ...end];
-    // 걸을 때는 한쪽 발(치마는 끝자락)이 들려요
-    if (o.frame) {
-      const last = rows.length - 1;
-      rows[last] = [...rows[last]].map((ch, i) => (o.frame === 1 ? i < 7 : i > 8) ? "." : ch).join("");
-    }
+    const neck = neckOf(s);
+    const rows = suitRows(suit, s, o.frame);
     art({ rows: body.slice(0, neck), pal }, 0, 0, P);
     art({ rows, pal: suit.pal }, s.w / 2 - 8, neck, P);
     if (suit !== SANTA)
