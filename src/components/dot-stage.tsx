@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { lookOf, seasonOf, skinOf, type Dot, type Move, type Season } from "@/lib/dot";
+import { lookOf, seasonOf, hasGlasses, skinOf, type Dot, type Move, type Season } from "@/lib/dot";
 import { STAGE_H, drawDot, drawScene, isDark } from "@/lib/dot-draw";
 import type { Outfit } from "@/lib/special";
 import { todayKST } from "@/lib/time";
@@ -160,10 +160,10 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, lines, tur
       const time = t + seed;
       drawScene(c, o?.scene ?? seasonNow(d.bg), cols, px, time, dark);
       const mid = drawDot(c, {
-        skin, prop: d.prop, wear: o?.wear, hold: o?.hold, look, x, t: time, frame: walking ? [0, 1, 0, 2][beat] : 0, dir, lift, tilt,
+        skin, prop: d.prop, glasses: hasGlasses(skin, d.glasses), wear: o?.wear, hold: o?.hold, look, x, t: time, frame: walking ? [0, 1, 0, 2][beat] : 0, dir, lift, tilt,
         tap: tapped.current > 0, cols, rows: STAGE_H, px, dark, shadow: true,
       });
-      const top = (o?.wear ? o.wear !== "hanbok" : d.prop === "santa") ? 1 : 4;
+      const top = (o?.wear ? o.wear !== "hanbok" : ["santa", "beanie"].includes(d.prop)) ? 1 : 4;
       if (speech.current) {
         const wide = speech.current.offsetWidth;
         const left = Math.max(4, Math.min(el.clientWidth - wide - 4, mid * px - wide / 2));
@@ -262,7 +262,7 @@ export function DotThumb({ dot, season, className }: { dot: Dot; season?: string
       if (season) drawScene(c, seasonNow(season), cols, 2, 4000, dark);
       else
         drawDot(c, {
-          skin, prop: dot.prop, look: lookOf("😊"), x: (cols - skin.w) / 2, t: 1000, frame: 0, dir: 1, lift: 0, tilt: 0,
+          skin, prop: dot.prop, glasses: hasGlasses(skin, dot.glasses), look: lookOf("😊"), x: (cols - skin.w) / 2, t: 1000, frame: 0, dir: 1, lift: 0, tilt: 0,
           tap: false, cols, rows, px: 2, dark, shadow: false,
         });
     };

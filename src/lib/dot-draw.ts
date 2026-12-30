@@ -10,6 +10,8 @@ type Put = (x: number, y: number, color: string) => void;
 
 export const STAGE_H = 52;
 const INK = "#2b2124";
+/** 안경테 */
+const FRAME = "#5f5358";
 const TEAR = "#6db7f2";
 const STAR = "#ffc94a";
 
@@ -43,6 +45,8 @@ const HEAD: Record<string, Art & { x: number; y: number }> = {
   antlers: { x: -8, y: -6, rows: ["b..b........b..b", "b..b........b..b", "bbbb........bbbb", "..bb........bb..", "...bb......bb...", "....b......b....", "kk............kk", "kkk..........kkk"], pal: { b: "#8a5a3a", k: "#b07a50" } },
   pumpkin: { x: -5, y: -6, rows: [".....gg....", ".....g.....", "..oOooOoo..", ".oOoooOooo.", "ooOkoOokooo", "ooOooOooooo", ".oOkkkkkoo."], pal: { o: "#f58a2c", O: "#d96f1c", g: "#6a9a4a", k: "#5a2c14" } },
   ghost: { x: -4, y: -7, rows: ["...www...", "..wwwww..", ".wwwwwww.", ".wkwwwkw.", ".wwwwwww.", "wwwwkwwww", "wwwwwwwww", "w.ww.ww.w"], pal: { w: "#fbf7ff", k: "#3b2f4a" } },
+  cap: { x: -7, y: -2, rows: ["...bbbbbbbb...", "..bbbbwwbbbb..", ".bbbbbwwbbbbb.", ".bbbbbbbbbbbb.", ".BBBBBBBBBBBBB"], pal: { b: "#4a6db0", B: "#34518a", w: "#ffffff" } },
+  beanie: { x: -7, y: -4, rows: ["......ww......", ".....wwww.....", "...gggggggg...", "..gGggGGggGg..", ".gGggGggGggGg.", ".GGGGGGGGGGGG."], pal: { g: "#e5785c", G: "#c25a41", w: "#fff6ea" } },
   flower: { x: 3, y: -1, rows: [".p.p.", "pp.pp", ".pyp.", "pp.pp", ".p.p."], pal: { p: "#ff9fc0", y: STAR } },
 };
 const FX = {
@@ -591,6 +595,7 @@ export function drawScene(c: Ctx, season: Scene, cols: number, px: number, t: nu
 export type DotPose = {
   skin: DotSkin;
   prop: string;
+  glasses: boolean;
   wear?: Wear;
   hold?: Hold;
   look: DotLook;
@@ -629,8 +634,11 @@ export function drawDot(c: Ctx, o: DotPose) {
     art(a, x, y, to);
   };
 
+  // 안경을 벗었으면 그림의 안경테를 살색으로 그려요
+  const pal = s.glass && !o.glasses ? { ...s.pal, [s.glass]: s.skin } : s.pal;
   const body = s.frames[o.frame];
-  const boy = s.key === "tae";
+  // 엽이의 옷은 모두 tae로 시작해요
+  const boy = s.key.startsWith("tae");
   const suit = o.wear === "hanbok" ? (boy ? BAJI : CHIMA) : o.wear === "xmas" ? (boy ? RUDOLPH : SANTA) : null;
   if (suit) {
     const neck = s.mouth[1] + 2;
@@ -643,11 +651,21 @@ export function drawDot(c: Ctx, o: DotPose) {
       const last = rows.length - 1;
       rows[last] = [...rows[last]].map((ch, i) => (o.frame === 1 ? i < 7 : i > 8) ? "." : ch).join("");
     }
-    art({ rows: body.slice(0, neck), pal: s.pal }, 0, 0, P);
+    art({ rows: body.slice(0, neck), pal }, 0, 0, P);
     art({ rows, pal: suit.pal }, s.w / 2 - 8, neck, P);
     if (suit !== SANTA)
       body.slice(neck).forEach((r, j) => [...r].forEach((ch, i) => HAIR.includes(s.pal[ch]) && P(i, neck + j, s.pal[ch])));
-  } else art({ rows: body, pal: s.pal }, 0, 0, P);
+  } else art({ rows: body, pal }, 0, 0, P);
+
+  // 그림에 없던 안경. 눈과 입은 이 위에 그려요.
+  if (o.glasses && !s.glass) {
+    const [l, r] = s.eyes;
+    for (const x of s.eyes) {
+      for (const i of [-1, 0, 1]) for (const y of [-1, 2]) P(x + i, s.ey + y, FRAME);
+      for (const i of [-2, 2]) for (const y of [0, 1]) P(x + i, s.ey + y, FRAME);
+    }
+    for (let x = l + 3; x < r - 2; x++) P(x, s.ey, FRAME);
+  }
 
   // 표정
   const eyeName = o.tap ? "happy" : look.eye;
