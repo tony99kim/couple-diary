@@ -11,6 +11,13 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 36,
+    date: "2026-12-30",
+    title: "옆 화면을 보면서 넘기기",
+    quiet: true,
+    items: [{ q: "밀 때 옆 화면이 보여요", a: "하단 메뉴 화면을 옆으로 밀면 넘어갈 화면이 손가락을 따라 나와요. 조금만 밀었다가 놓으면 제자리로 돌아가요." }],
+  },
+  {
     no: 35,
     date: "2026-12-30",
     title: "밀어서 옆 메뉴로",
