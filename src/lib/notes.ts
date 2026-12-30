@@ -46,7 +46,7 @@ export function defaultForm(kind: NoteKind): NoteForm {
 }
 
 /** 화면에 보이는 분류 하나 */
-export type KindItem = { key: NoteKind; label: string; emoji: string; hidden: boolean; form: NoteForm };
+export type KindItem = { key: NoteKind; label: string; emoji: string; hidden: boolean; form: NoteForm; /** 캐릭터 유행어로 보내는 버튼을 쓸지 (짧은 단어 분류에서만) */ say: boolean };
 
 /**
  * 맞고 틀림이 있어서 상대가 맞아/아니야로 답하는 분류. 나머지는 한 줄만 남겨요.
@@ -55,8 +55,8 @@ export type KindItem = { key: NoteKind; label: string; emoji: string; hidden: bo
 const YES_NO_KINDS: NoteKind[] = ["like", "dislike", "info"] satisfies BuiltinKind[];
 export const asksYesNo = (kind: NoteKind | null) => kind !== null && YES_NO_KINDS.includes(kind);
 
-/** 캐릭터에게 보내는 버튼은 유행어를 모으는 분류에서만 보여요. 직접 만드는 분류라 이름으로 알아봐요. */
-export const isSayingKind = (kind: KindItem | undefined) => !!kind?.label.includes("유행어");
+/** 캐릭터 유행어로 보내는 버튼이 나오는 분류. "분류 바꾸기"에서 켜고 꺼요. */
+export const isSayingKind = (kind: KindItem | undefined) => !!kind?.say && kind.form === "pill";
 
 export const KIND_LABEL_MAX = 12;
 export const KINDS_MAX = 30;
@@ -69,7 +69,7 @@ export function cleanKinds(raw: unknown): KindItem[] {
   const out: KindItem[] = [];
   for (const r of raw.slice(0, KINDS_MAX)) {
     if (!r || typeof r !== "object") continue;
-    const { key, label, emoji, hidden, form } = r as Record<string, unknown>;
+    const { key, label, emoji, hidden, form, say } = r as Record<string, unknown>;
     if (!isNoteKind(key) || seen.has(key)) continue;
     const name = typeof label === "string" ? label.trim().slice(0, KIND_LABEL_MAX) : "";
     const base = isBuiltinKind(key) ? NOTE_KINDS[key] : null;
@@ -81,6 +81,8 @@ export function cleanKinds(raw: unknown): KindItem[] {
       emoji: KIND_EMOJIS.find((e) => e === emoji) ?? base?.emoji ?? "⭐",
       hidden: hidden === true,
       form: isNoteForm(form) ? form : defaultForm(key),
+      // 켜고 끄는 칸이 생기기 전에 만든 분류는 이름을 보고 처음 값을 정해요
+      say: typeof say === "boolean" ? say : name.includes("유행어"),
     });
   }
   return out;
@@ -93,8 +95,8 @@ export function cleanKinds(raw: unknown): KindItem[] {
 export function mergeKinds(saved: unknown, used: NoteKind[]): KindItem[] {
   const kinds = cleanKinds(saved);
   const has = new Set(kinds.map((k) => k.key));
-  for (const key of BUILTIN_KEYS) if (!has.has(key)) kinds.push({ key, label: NOTE_KINDS[key].label, emoji: NOTE_KINDS[key].emoji, hidden: false, form: defaultForm(key) });
-  for (const key of new Set(used)) if (!has.has(key) && !isBuiltinKind(key)) kinds.push({ key, label: "이름 없는 분류", emoji: "⭐", hidden: false, form: defaultForm(key) });
+  for (const key of BUILTIN_KEYS) if (!has.has(key)) kinds.push({ key, label: NOTE_KINDS[key].label, emoji: NOTE_KINDS[key].emoji, hidden: false, form: defaultForm(key), say: false });
+  for (const key of new Set(used)) if (!has.has(key) && !isBuiltinKind(key)) kinds.push({ key, label: "이름 없는 분류", emoji: "⭐", hidden: false, form: defaultForm(key), say: false });
   return kinds;
 }
 

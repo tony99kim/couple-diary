@@ -19,11 +19,13 @@ type Props = {
   base: string | null;
   /** 분류마다 담긴 노트 수 */
   counts: Map<NoteKind, number>;
+  /** 우리 캐릭터가 있어서 유행어를 보낼 수 있는지 */
+  canSay: boolean;
   onClose: () => void;
 };
 
 /** 분류의 이름·그림·형식·순서를 바꾸고, 숨기고, 새로 만드는 창 */
-export function NoteKinds({ kinds, base, counts, onClose }: Props) {
+export function NoteKinds({ kinds, base, counts, canSay, onClose }: Props) {
   // 연 뒤에 화면이 새로 그려져도, 열 때 본 목록을 기준으로 저장해요
   const [opened] = useState({ kinds, base });
   const [items, setItems] = useState(kinds);
@@ -55,7 +57,7 @@ export function NoteKinds({ kinds, base, counts, onClose }: Props) {
     setError(null);
     // 새 분류는 형식부터 고르게 펼쳐 둬요
     setPicking({ key, what: "form" });
-    setItems((list) => [...list, { key, label: "", emoji: "⭐", hidden: false, form: "text" }]);
+    setItems((list) => [...list, { key, label: "", emoji: "⭐", hidden: false, form: "text", say: false }]);
   };
   const remove = (k: KindItem) => {
     const n = counts.get(k.key) ?? 0;
@@ -105,6 +107,7 @@ export function NoteKinds({ kinds, base, counts, onClose }: Props) {
               <KindRow
                 key={k.key}
                 item={k}
+                canSay={canSay}
                 picking={picking?.key === k.key ? picking.what : null}
                 onPick={(what) => setPicking((p) => (p?.key === k.key && p.what === what ? null : { key: k.key, what }))}
                 onPatch={(p) => patch(k.key, p)}
@@ -133,13 +136,14 @@ export function NoteKinds({ kinds, base, counts, onClose }: Props) {
 
 type RowProps = {
   item: KindItem;
+  canSay: boolean;
   picking: Picking | null;
   onPick: (what: Picking) => void;
   onPatch: (p: Partial<KindItem>) => void;
   onRemove: () => void;
 };
 
-function KindRow({ item: k, picking, onPick, onPatch, onRemove }: RowProps) {
+function KindRow({ item: k, canSay, picking, onPick, onPatch, onRemove }: RowProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: k.key });
   const custom = !isBuiltinKind(k.key);
   const name = k.label || "새 분류";
@@ -210,6 +214,21 @@ function KindRow({ item: k, picking, onPick, onPatch, onRemove }: RowProps) {
           형식: {NOTE_FORMS[k.form].label}
           <ChevronDown className={cx("size-3.5 transition-transform", picking === "form" && "rotate-180")} />
         </button>
+        {canSay && k.form === "pill" && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={k.say}
+            aria-label={`${name} 캐릭터 유행어로 보내기`}
+            onClick={() => onPatch({ say: !k.say })}
+            className={cx("flex h-9 items-center gap-1.5 px-1 text-xs font-semibold", k.say ? "text-brand-600" : "text-stone-500", k.hidden && "opacity-40")}
+          >
+            💬 캐릭터 유행어
+            <span aria-hidden className={cx("flex h-4 w-7 items-center rounded-full p-0.5 transition", k.say ? "bg-brand-500" : "bg-stone-200")}>
+              <span className={cx("size-3 rounded-full bg-[#fff] shadow transition", k.say && "translate-x-3")} />
+            </span>
+          </button>
+        )}
       </div>
       {picking === "form" && (
         <div ref={panel} role="group" aria-label={`${name} 형식`} className="flex scroll-mb-20 flex-col gap-1.5 pb-3">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Check, Pin } from "lucide-react";
 import { addDotLines, showNotes } from "@/app/actions";
 import { shownTint } from "@/components/note-list";
@@ -18,12 +18,20 @@ type Props = {
   partnerName: string;
   /** 캐릭터가 이미 말하는 유행어. 캐릭터가 없으면 null */
   spoken: string[] | null;
+  /** 꾹 눌러서 켰을 때 그 노트. 골라 둔 채로 시작해요 */
+  first: string | null;
+  onStop: () => void;
   onDone: (message: string) => void;
 };
 
 /** 여러 개를 골라 한꺼번에 보여주거나 나만 보기로 돌려요 */
-export function NotePick({ groups, notes, kinds, partnerName, spoken, onDone }: Props) {
-  const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
+export function NotePick({ groups, notes, kinds, partnerName, spoken, first, onStop, onDone }: Props) {
+  const [ids, setIds] = useState<ReadonlySet<string>>(() => new Set(first ? [first] : []));
+  // 고르는 화면은 접힌 노트까지 다 펼쳐서 길이가 달라져요. 꾹 누른 노트를 화면 가운데로 다시 데려와요
+  const firstItem = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    void firstItem.current?.scrollIntoView({ block: "center" });
+  }, []);
   const [asking, setAsking] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +99,7 @@ export function NotePick({ groups, notes, kinds, partnerName, spoken, onDone }: 
                   {list.map((n) => {
                     const on = ids.has(n.id);
                     return (
-                      <li key={n.id} className="min-w-0 max-w-full">
+                      <li key={n.id} ref={n.id === first ? firstItem : undefined} className="min-w-0 max-w-full">
                         <button
                           type="button"
                           role="checkbox"
@@ -127,6 +135,12 @@ export function NotePick({ groups, notes, kinds, partnerName, spoken, onDone }: 
       {/* 하단 메뉴 바로 위 */}
       <div className="fixed inset-x-0 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+5.25rem)] z-20 mx-auto max-w-md px-5 md:max-w-2xl md:px-8">
         <div className="flex flex-col gap-2 rounded-3xl bg-white p-2 shadow-soft ring-1 ring-brand-100">
+          <div className="flex items-center justify-between pl-3 pr-1 text-sm">
+            <span role="status" className="font-semibold text-stone-600">{picked.length > 0 ? `${picked.length}개 골랐어요` : "노트를 눌러 골라 주세요"}</span>
+            <button type="button" onClick={onStop} className="px-2 py-1 text-xs font-semibold text-brand-600">
+              그만 고르기
+            </button>
+          </div>
           {!asking && alert}
           {toSay.length > 0 && (
             <div className="flex flex-col gap-1">
