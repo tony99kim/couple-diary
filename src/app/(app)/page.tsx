@@ -8,7 +8,7 @@ import { AnswerBox } from "@/components/answer-box";
 import { PrayerBox } from "@/components/prayer-box";
 import { questionFor } from "@/lib/questions";
 import { HeartButton } from "@/components/heart-button";
-import { TodayStamps, type StampKey } from "@/components/today-stamps";
+import { StampsStill, TodayStamps, type StampKey } from "@/components/today-stamps";
 import { Badge, Card, Loading, SectionTitle, cx } from "@/components/ui";
 import { BodyLine } from "@/components/body-line";
 import { InviteCard } from "@/components/invite-card";
@@ -32,9 +32,20 @@ export const unstable_dynamicStaleTime = 30;
 
 export default function Home() {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<HomeLoading />}>
       <HomeContent />
     </Suspense>
+  );
+}
+
+/** 다 불러온 홈과 같은 자리에: 도장 버튼, 날짜와 인사 줄, 그 아래 칸들 */
+function HomeLoading() {
+  return (
+    <>
+      <StampsStill />
+      <div aria-hidden className="h-[109px]" />
+      <Loading />
+    </>
   );
 }
 

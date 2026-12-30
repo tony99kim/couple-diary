@@ -11,6 +11,13 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 43,
+    date: "2026-12-30",
+    title: "위쪽 버튼이 제자리에",
+    quiet: true,
+    items: [{ q: "불러오는 동안에도 같은 모양", a: "새로고침하거나 다른 화면으로 갈 때 위쪽 버튼과 알림 숫자가 늦게 나타나거나 자리가 비지 않아요." }],
+  },
+  {
     no: 42,
     date: "2026-12-30",
     title: "유행어 나눠 보기",

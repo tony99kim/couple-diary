@@ -234,6 +234,48 @@ html[data-picking] .add-fab {
   }
 }
 
+/* 불러오는 동안의 오른쪽 위 버튼: 지난번에 본 알림 수와 도장 수 (lib/top-kept.ts) */
+.kept-bell {
+  display: none;
+}
+html[data-bell] .kept-bell {
+  display: flex;
+}
+.kept-bell::before {
+  content: var(--bell);
+}
+.still-home-only {
+  display: none;
+}
+main:has(.kept-stamps) .still-home-only {
+  display: flex;
+}
+/* 하단 메뉴도 준비되기 전부터 지금 메뉴에 색을 켜요 (nav.tsx의 순서: 일기, 노트, 홈, 일정, 위시) */
+html[data-tab="diary"] .nav-still li:nth-child(1) a,
+html[data-tab="note"] .nav-still li:nth-child(2) a,
+html[data-tab="home"] .nav-still li:nth-child(3) a,
+html[data-tab="plan"] .nav-still li:nth-child(4) a,
+html[data-tab="wish"] .nav-still li:nth-child(5) a {
+  --tw-shadow: 0 6px 16px -6px rgb(236 90 126 / 0.6);
+  background: var(--color-brand-500);
+  color: var(--color-onbrand);
+}
+.kept-stamps circle {
+  opacity: 0.35;
+}
+html[data-stamps="1"] .kept-stamps circle:nth-child(-n + 1),
+html[data-stamps="2"] .kept-stamps circle:nth-child(-n + 2),
+html[data-stamps="3"] .kept-stamps circle:nth-child(-n + 3) {
+  opacity: 1;
+}
+.kept-stamps-full,
+html[data-stamps="4"] .kept-stamps {
+  display: none;
+}
+html[data-stamps="4"] .kept-stamps-full {
+  display: flex;
+}
+
 /* 앱을 켜고 저장해 둔 홈이 보이는 잠깐 동안, 예전 내용을 누르지 않게 (saved-home.tsx) */
 html[data-saved] main {
   pointer-events: none;

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
+import { cx } from "@/components/ui";
 import { leaveOrAsk } from "@/lib/leave-guard";
 import { takeSiblingMove } from "@/lib/sibling-move";
 
@@ -21,7 +22,31 @@ function parentOf(pathname: string, from: string | null): { href: string; label:
 /** 앱 안에서 바로 전에 보던 화면이 있는지. 모르는 브라우저에서는 기억해 둔 것으로 봐요. */
 const canGoBack = (seen: boolean) => (window as { navigation?: { canGoBack?: boolean } }).navigation?.canGoBack ?? seen;
 
+const pill =
+  "-mb-2 flex w-fit items-center gap-1 rounded-full bg-white/80 py-1.5 pl-2 pr-3.5 text-sm font-semibold text-stone-500 shadow-soft ring-1 ring-brand-100 backdrop-blur transition active:scale-[0.97]";
+
+/** 새로고침하고 버튼이 준비되기 전의 같은 모양. 글자를 아직 모르면(label 없음) 자리만 비워 둬서 아래 내용이 밀리지 않아요. */
+export function BackStill({ label }: { label?: string }) {
+  return (
+    <span aria-hidden className={cx(pill, !label && "invisible")}>
+      <ChevronLeft className="size-5" /> {label ?? "뒤로"}
+    </span>
+  );
+}
+
 export function BackBar() {
+  const pathname = usePathname();
+  const { href, label } = parentOf(pathname, null);
+  // 사용설명서는 어디서 왔는지(from)를 알아야 글자가 정해져요
+  const still = pathname === "/" ? null : <BackStill label={pathname === "/guide" ? undefined : href === "/" ? "뒤로" : label} />;
+  return (
+    <Suspense fallback={still}>
+      <BackButton />
+    </Suspense>
+  );
+}
+
+function BackButton() {
   const pathname = usePathname();
   const params = useSearchParams();
   const query = params.toString();
@@ -60,7 +85,7 @@ export function BackBar() {
     <button
       type="button"
       onClick={() => leaveOrAsk(goBack)}
-      className="-mb-2 flex w-fit items-center gap-1 rounded-full bg-white/80 py-1.5 pl-2 pr-3.5 text-sm font-semibold text-stone-500 shadow-soft ring-1 ring-brand-100 backdrop-blur transition active:scale-[0.97]"
+      className={pill}
     >
       <ChevronLeft className="size-5" /> {href === "/" ? "뒤로" : label}
     </button>
