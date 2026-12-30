@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { copyScreen, fetchScreen } from "@/lib/tab-preview";
+import { blankScreen, copyScreen, fetchScreen, savedScreen } from "@/lib/tab-preview";
 import { TABS } from "@/lib/tabs";
 import { leaveOrAsk } from "@/lib/leave-guard";
 
@@ -16,7 +16,7 @@ const FAR = 80;
 const HOLD_MS = 250;
 const SLIDE_MS = 200;
 /** 화면을 연 뒤 이만큼 쉬었다가 옆 화면을 받아요 */
-const REST_MS = 1_200;
+const REST_MS = 250;
 /** 새 화면이 이보다 늦으면 그림을 걷고 기다려요 */
 const WAIT_MS = 5_000;
 
@@ -44,13 +44,21 @@ export function TabSwipe() {
   const [, start] = useTransition();
   const side = useRef<HTMLDivElement>(null);
   const screens = useRef(new Map<string, HTMLElement>());
+  /** 이번에 켠 뒤로 본 적이 있거나 새로 받은 화면 (나머지는 지난번 것) */
+  const fresh = useRef(new Set<string>());
+  /** 밀고 있는 중에 그 화면이 도착하면 바로 바꿔 끼워요 */
+  const swap = useRef<((href: string) => void) | null>(null);
   /** 새 화면이 준비되면 불러요 */
   const arrive = useRef<(() => void) | null>(null);
 
   // 로그아웃하면 이 부품이 사라지니 그림도 같이 버려요
   useEffect(() => {
     const kept = screens.current;
-    return () => kept.clear();
+    const seen = fresh.current;
+    return () => {
+      kept.clear();
+      seen.clear();
+    };
   }, []);
 
   useEffect(() => {
@@ -79,12 +87,11 @@ export function TabSwipe() {
       if (shown === way) return;
       shown = way;
       const next = TABS[at + way];
-      const screen = next && screens.current.get(next.href);
-      if (screen) return panel.replaceChildren(screen);
-      const name = document.createElement("p");
-      name.className = "pt-[40dvh] text-center text-lg font-bold text-stone-400";
-      name.textContent = next?.label ?? "";
-      panel.replaceChildren(name);
+      if (next) panel.replaceChildren(screens.current.get(next.href) ?? blankScreen(main.className, next.title, next.sub));
+    };
+    swap.current = (href) => {
+      const screen = screens.current.get(href);
+      if (shown && screen && TABS[at + shown]?.href === href) panel.replaceChildren(screen);
     };
     const clear = () => {
       shown = 0;
@@ -104,7 +111,10 @@ export function TabSwipe() {
     };
     const keep = () => {
       // 다른 달이나 다른 분류를 보던 중이면, 메뉴로 올 때 나오는 화면과 달라요
-      if (!window.location.search && !visible(main, "[data-loading]").length) screens.current.set(pathname, copyScreen(main));
+      if (!window.location.search && !visible(main, "[data-loading]").length) {
+        screens.current.set(pathname, copyScreen(main));
+        fresh.current.add(pathname);
+      }
     };
 
     const down = (e: TouchEvent) => {
@@ -216,17 +226,21 @@ export function TabSwipe() {
     return () => cancelAnimationFrame(frame);
   }, [pathname]);
 
-  // 아직 안 본 옆 화면을 미리 받아 둬요. 손가락으로 미는 기기에서만, 화면마다 한 번이에요.
+  // 옆 화면을 미리 준비해요. 지난번 것을 바로 꺼내 두고, 새것을 받으면 바꿔요. 손가락으로 미는 기기에서만, 켤 때마다 화면당 한 번이에요.
   useEffect(() => {
     const at = TABS.findIndex((t) => t.href === pathname);
     if (at < 0 || !window.matchMedia("(pointer: coarse)").matches) return;
     const stop = new AbortController();
-    const timer = setTimeout(async () => {
-      for (const t of [TABS[at + 1], TABS[at - 1]]) {
-        if (!t || screens.current.has(t.href) || stop.signal.aborted) continue;
-        const screen = await fetchScreen(t.href, stop.signal).catch(() => null);
-        if (screen && !stop.signal.aborted && !screens.current.has(t.href)) screens.current.set(t.href, screen);
-      }
+    const near = [TABS[at + 1], TABS[at - 1]].flatMap((t) => (t && !fresh.current.has(t.href) ? [t.href] : []));
+    const put = (href: string, screen: HTMLElement | null, isNew: boolean) => {
+      if (!screen || stop.signal.aborted || fresh.current.has(href)) return;
+      screens.current.set(href, screen);
+      if (isNew) fresh.current.add(href);
+      swap.current?.(href);
+    };
+    for (const href of near) if (!screens.current.has(href)) savedScreen(href).then((s) => put(href, s, false), () => {});
+    const timer = setTimeout(() => {
+      for (const href of near) fetchScreen(href, stop.signal).then((s) => put(href, s, true), () => {});
     }, REST_MS);
     return () => {
       clearTimeout(timer);
