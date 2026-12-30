@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { lookOf, seasonOf, hasGlasses, skinOf, type Dot, type Move, type Season } from "@/lib/dot";
 import { STAGE_H, drawDot, drawScene, isDark } from "@/lib/dot-draw";
+import { useMyLook } from "@/lib/my-look";
 import type { Outfit } from "@/lib/special";
 import { todayKST } from "@/lib/time";
 import { cx } from "@/components/ui";
@@ -46,6 +47,11 @@ type Props = {
   tapLabel?: string;
   className?: string;
 };
+
+/** 홈의 내 캐릭터. 방금 꾸민 모습이 화면을 새로 불러오기 전에도 보여요. asOf: 홈이 그려진 때 */
+export function MyDotStage({ asOf, ...props }: Props & { asOf: number }) {
+  return <DotStage {...props} dot={useMyLook(props.dot, asOf)} />;
+}
 
 /** 계절 배경 앞을 도트 친구가 걸어 다니는 칸 */
 export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, lines, turn = 0, tapLabel, className }: Props) {

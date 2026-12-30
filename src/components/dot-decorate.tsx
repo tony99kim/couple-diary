@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { saveDot } from "@/app/actions";
+import { keepLook, type Look } from "@/lib/my-look";
 import { DOT_BGS, DOT_PROPS, hasGlasses, skinOf, type Dot } from "@/lib/dot";
 import { DotStage, DotThumb } from "@/components/dot-stage";
 import { Card, cx } from "@/components/ui";
-
-type Choice = Pick<Dot, "skin" | "prop" | "bg" | "glasses">;
 
 function Tile({ on, label, onClick, children }: { on: boolean; label: string; onClick: () => void; children: ReactNode }) {
   return (
@@ -27,20 +26,29 @@ function Tile({ on, label, onClick, children }: { on: boolean; label: string; on
 
 /** 캐릭터 꾸미기: 고르면 바로 저장돼요. 옷이 한 벌뿐이면 옷 칸은 안 나와요. */
 export function DotDecorate({ dot, emoji, lines, children }: { dot: Dot; emoji: string | null; lines: string[]; children?: ReactNode }) {
-  const [picked, setPicked] = useState<Choice>({ skin: dot.skin, prop: dot.prop, bg: dot.bg, glasses: dot.glasses });
+  const [picked, setPicked] = useState<Look>({ skin: dot.skin, prop: dot.prop, bg: dot.bg, glasses: dot.glasses });
   const [failed, setFailed] = useState(false);
   const [, start] = useTransition();
+  const last = useRef(0);
+  const saved = useRef<Parameters<typeof keepLook>[0]>(null);
   const mine: Dot = { ...dot, ...picked };
   const glasses = hasGlasses(skinOf(dot.sheet, picked.skin), picked.glasses);
 
-  const pick = (change: Partial<Choice>) => {
+  const pick = (change: Partial<Look>) => {
     const before = picked;
-    setPicked({ ...picked, ...change });
+    const look = { ...picked, ...change };
+    const turn = ++last.current;
+    setPicked(look);
+    // 홈으로 돌아갔을 때 새로 불러오기를 기다리지 않고 바로 이 모습이에요
+    keepLook({ look, at: null });
     setFailed(false);
     start(async () => {
       try {
-        await saveDot(change);
+        const at = await saveDot(change);
+        saved.current = { look, at };
+        if (turn === last.current) keepLook(saved.current);
       } catch {
+        if (turn === last.current) keepLook(saved.current);
         setPicked(before);
         setFailed(true);
       }
