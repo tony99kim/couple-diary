@@ -23,11 +23,13 @@ export type DotSkin = {
   cheek: [number, number];
   top: number;
   brow: number;
+  /** 그림에 안경이 그려져 있으면 그 안경테 글자 (안경을 벗으면 이 글자를 살색으로 그려요) */
+  glass?: string;
   /** 톡 눌렀을 때 드는 것 */
   tap?: { x: number; y: number; rows: string[]; pal: Record<string, string> };
 };
 
-export type Dot = { user_id: string; sheet: DotSkin[]; skin: string; prop: string; bg: string };
+export type Dot = { user_id: string; sheet: DotSkin[]; skin: string; prop: string; bg: string; /** null이면 옷 그림 그대로 */ glasses: boolean | null };
 
 /** 캐릭터가 홈에서 말하는 유행어. says가 없으면 두 캐릭터 모두 말해요. */
 export type DotLine = { id: string; text: string; says: string | null };
@@ -43,6 +45,8 @@ export const DOT_PROPS = [
   { key: "ribbon", label: "리본" },
   { key: "santa", label: "산타 모자" },
   { key: "flower", label: "꽃" },
+  { key: "cap", label: "야구 모자" },
+  { key: "beanie", label: "비니" },
 ] as const;
 
 export const SEASONS = [
@@ -61,6 +65,9 @@ export const DOT_BGS = [{ key: "auto", label: "지금 계절" }, ...SEASONS] as 
 export const isProp = (v: string) => DOT_PROPS.some((p) => p.key === v);
 export const isBg = (v: string) => DOT_BGS.some((b) => b.key === v);
 export const skinOf = (sheet: DotSkin[], key: string) => sheet.find((s) => s.key === key) ?? sheet[0];
+
+/** 지금 안경을 쓰고 있는지. 고른 적이 없으면 옷 그림에 그려진 대로예요. */
+export const hasGlasses = (skin: DotSkin | undefined, picked: boolean | null) => picked ?? !!skin?.glass;
 
 /** "2026-12-24" → 겨울 */
 export function seasonOf(day: string): Season {

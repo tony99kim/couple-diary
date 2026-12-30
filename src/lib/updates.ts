@@ -11,6 +11,15 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 39,
+    date: "2026-12-30",
+    title: "두 캐릭터 모두 꾸미기",
+    items: [
+      { q: "안경 쓰기와 벗기", a: "‘캐릭터 꾸미기’에서 안경을 쓴 모습과 벗은 모습을 골라요. 옷을 갈아입어도 그대로예요.", dot: true },
+      { q: "머리 장식은 두 캐릭터 모두", a: "옷이 한 벌이던 캐릭터도 머리 장식을 고를 수 있어요. 야구 모자와 비니도 새로 생겼어요.", dot: true },
+    ],
+  },
+  {
     no: 38,
     date: "2026-12-30",
     title: "더 가볍게, 같은 자리에서",

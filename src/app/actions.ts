@@ -450,13 +450,14 @@ export async function deleteTalk(id: string) {
 }
 
 /** 도트 친구 꾸미기: 고른 것만 바꿔요 */
-export async function saveDot(change: { skin?: string; prop?: string; bg?: string }) {
+export async function saveDot(change: { skin?: string; prop?: string; bg?: string; glasses?: boolean | null }) {
   const [{ user, supabase }, { mine }] = await Promise.all([getPeople(), getDots()]);
   if (!mine) throw new Error("캐릭터가 없어요.");
   const row: typeof change = {};
   if (mine.sheet.some((s) => s.key === change.skin)) row.skin = change.skin;
   if (change.prop && isProp(change.prop)) row.prop = change.prop;
   if (change.bg && isBg(change.bg)) row.bg = change.bg;
+  if (typeof change.glasses === "boolean") row.glasses = change.glasses;
   if (!Object.keys(row).length) return;
   const { error } = await supabase.from("dot_friends").update(row).eq("user_id", user.id);
   if (error) throw new Error("캐릭터를 저장하지 못했어요.");

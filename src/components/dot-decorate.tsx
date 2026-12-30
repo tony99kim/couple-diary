@@ -2,11 +2,11 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import { saveDot } from "@/app/actions";
-import { DOT_BGS, DOT_PROPS, type Dot } from "@/lib/dot";
+import { DOT_BGS, DOT_PROPS, hasGlasses, skinOf, type Dot } from "@/lib/dot";
 import { DotStage, DotThumb } from "@/components/dot-stage";
 import { Card, cx } from "@/components/ui";
 
-type Choice = Pick<Dot, "skin" | "prop" | "bg">;
+type Choice = Pick<Dot, "skin" | "prop" | "bg" | "glasses">;
 
 function Tile({ on, label, onClick, children }: { on: boolean; label: string; onClick: () => void; children: ReactNode }) {
   return (
@@ -25,12 +25,13 @@ function Tile({ on, label, onClick, children }: { on: boolean; label: string; on
   );
 }
 
-/** 캐릭터 꾸미기: 고르면 바로 저장돼요. 옷이 한 벌뿐이면 배경만 골라요. */
+/** 캐릭터 꾸미기: 고르면 바로 저장돼요. 옷이 한 벌뿐이면 옷 칸은 안 나와요. */
 export function DotDecorate({ dot, emoji, lines, children }: { dot: Dot; emoji: string | null; lines: string[]; children?: ReactNode }) {
-  const [picked, setPicked] = useState<Choice>({ skin: dot.skin, prop: dot.prop, bg: dot.bg });
+  const [picked, setPicked] = useState<Choice>({ skin: dot.skin, prop: dot.prop, bg: dot.bg, glasses: dot.glasses });
   const [failed, setFailed] = useState(false);
   const [, start] = useTransition();
   const mine: Dot = { ...dot, ...picked };
+  const glasses = hasGlasses(skinOf(dot.sheet, picked.skin), picked.glasses);
 
   const pick = (change: Partial<Choice>) => {
     const before = picked;
@@ -56,29 +57,37 @@ export function DotDecorate({ dot, emoji, lines, children }: { dot: Dot; emoji: 
       )}
       {children}
       {dot.sheet.length > 1 && (
-        <>
-          <Card>
-            <p className="mb-3 text-sm font-semibold text-stone-600">옷</p>
-            <div className="grid grid-cols-3 gap-2">
-              {dot.sheet.map((s) => (
-                <Tile key={s.key} on={picked.skin === s.key} label={s.name} onClick={() => pick({ skin: s.key })}>
-                  <DotThumb dot={{ ...mine, skin: s.key }} />
-                </Tile>
-              ))}
-            </div>
-          </Card>
-          <Card>
-            <p className="mb-3 text-sm font-semibold text-stone-600">머리 장식</p>
-            <div className="grid grid-cols-4 gap-2">
-              {DOT_PROPS.map((p) => (
-                <Tile key={p.key} on={picked.prop === p.key} label={p.label} onClick={() => pick({ prop: p.key })}>
-                  <DotThumb dot={{ ...mine, prop: p.key }} className="max-w-full" />
-                </Tile>
-              ))}
-            </div>
-          </Card>
-        </>
+        <Card>
+          <p className="mb-3 text-sm font-semibold text-stone-600">옷</p>
+          <div className="grid grid-cols-3 gap-2">
+            {dot.sheet.map((s) => (
+              <Tile key={s.key} on={picked.skin === s.key} label={s.name} onClick={() => pick({ skin: s.key })}>
+                <DotThumb dot={{ ...mine, skin: s.key }} />
+              </Tile>
+            ))}
+          </div>
+        </Card>
       )}
+      <Card>
+        <p className="mb-3 text-sm font-semibold text-stone-600">안경</p>
+        <div className="grid grid-cols-2 gap-2">
+          {[false, true].map((on) => (
+            <Tile key={String(on)} on={glasses === on} label={on ? "안경 쓰기" : "안경 벗기"} onClick={() => pick({ glasses: on })}>
+              <DotThumb dot={{ ...mine, glasses: on }} />
+            </Tile>
+          ))}
+        </div>
+      </Card>
+      <Card>
+        <p className="mb-3 text-sm font-semibold text-stone-600">머리 장식</p>
+        <div className="grid grid-cols-3 gap-2">
+          {DOT_PROPS.map((p) => (
+            <Tile key={p.key} on={picked.prop === p.key} label={p.label} onClick={() => pick({ prop: p.key })}>
+              <DotThumb dot={{ ...mine, prop: p.key }} />
+            </Tile>
+          ))}
+        </div>
+      </Card>
       <Card>
         <p className="mb-1 text-sm font-semibold text-stone-600">배경</p>
         <p className="mb-3 text-xs text-stone-400">‘지금 계절’은 계절이 바뀌면 저절로 바뀌어요. 생일이나 명절 같은 날에는 홈에서 그날 모습이 나왔다가 다음 날 돌아와요.</p>
