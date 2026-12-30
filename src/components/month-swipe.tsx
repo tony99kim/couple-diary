@@ -157,6 +157,8 @@ export function MonthSwipe({ ref, month, canPrev = true, canNext, onMove, sides,
   return (
     // 카드 양 끝까지 밀려 보이게 넓히고, 넘친 부분은 가려요
     <div
+      // 이쪽으로는 여기가 넘어가니 하단 메뉴는 넘어가지 않아요 (tab-swipe.tsx)
+      data-swipe={cx(canPrev && "prev", canNext && "next")}
       className={cx("touch-pan-y overflow-x-clip", sides ? "-mx-5 px-5 md:-mx-8 md:px-8" : "-mx-3 px-3")}
       onPointerDown={(e) => {
         if (!e.isPrimary) return;

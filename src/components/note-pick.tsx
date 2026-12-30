@@ -78,7 +78,8 @@ export function NotePick({ groups, notes, kinds, partnerName, spoken, first, onS
     <>
       <Card className="!py-1.5">
         {groups.length === 0 && <p className="py-6 text-center text-sm text-stone-400">이 분류에는 아직 노트가 없어요</p>}
-        <div className="flex flex-col divide-y divide-brand-100/60">
+        {/* 밀다가 고른 것이 사라지지 않게 */}
+        <div data-no-turn className="flex flex-col divide-y divide-brand-100/60">
           {groups.map(({ key, label, emoji, form, list }) => {
             // 아직 안 보여준 게 있으면 그것만 골라요. 다 보여준 분류에서는 한꺼번에 감출 수 있게 모두 골라요
             const hidden = list.filter((n) => !n.shown);

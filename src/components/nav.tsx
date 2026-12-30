@@ -6,15 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { leaveOrAsk } from "@/lib/leave-guard";
 import { scrollToTop } from "@/lib/scroll-top";
 import { cx } from "@/components/ui";
-import { BookHeart, CalendarHeart, House, MapPinned, NotebookPen } from "lucide-react";
-
-const tabs = [
-  { href: "/diary", label: "일기", Icon: BookHeart },
-  { href: "/note", label: "노트", Icon: NotebookPen },
-  { href: "/", label: "홈", Icon: House },
-  { href: "/plan", label: "일정", Icon: CalendarHeart },
-  { href: "/wish", label: "위시", Icon: MapPinned },
-];
+import { TABS } from "@/lib/tabs";
 
 export function Nav() {
   return <NavBar pathname={usePathname()} />;
@@ -36,7 +28,7 @@ export function NavBar({ pathname }: { pathname: string }) {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <ul className="mx-auto flex max-w-md items-center md:max-w-lg justify-between rounded-full bg-white/90 p-1.5 shadow-soft ring-1 ring-brand-100 backdrop-blur-xl">
-        {tabs.map(({ href, label, Icon }) => {
+        {TABS.map(({ href, label, Icon }) => {
           const home = href === "/";
           const active = home ? pathname === "/" || pathname.startsWith("/prayer") || pathname.startsWith("/mood") || pathname.startsWith("/cycle") : pathname === href || pathname.startsWith(`${href}/`); // "/note"가 "/notices"에 켜지지 않게
           return (

@@ -376,6 +376,7 @@ export function WishList({ groups, meta, partnerName }: { groups: Group[]; meta:
           )}
           {selected.size > 0 && (
             <div
+              data-no-turn
               className={cx(
                 "flex w-full max-w-md flex-col gap-2 bg-white/95 p-2 shadow-soft ring-1 ring-brand-100 backdrop-blur",
                 canLike ? "rounded-[28px]" : "rounded-full",

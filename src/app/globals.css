@@ -188,6 +188,7 @@ html {
 }
 
 body {
+  overflow-x: clip; /* 메뉴를 옆으로 미는 동안(tab-swipe.tsx) 화면 폭이 늘어나지 않게 */
   background:
     radial-gradient(1200px 500px at 100% -10%, var(--glow-1) 0%, transparent 60%),
     radial-gradient(900px 400px at -20% 0%, var(--glow-2) 0%, transparent 55%),

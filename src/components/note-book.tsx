@@ -335,7 +335,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
                     </button>
                   )}
                   {pills ? (
-                    <NotePills notes={seen} more={more} onOpen={setEditing} onPick={canPick(group)} onMore={() => setTab(k)} partnerName={partnerName} />
+                    <NotePills kind={k} form={shape} notes={seen} onMove={(moved) => move(k, moved, list)} more={more} onOpen={setEditing} onPick={canPick(group)} onMore={() => setTab(k)} partnerName={partnerName} />
                   ) : (
                     <NoteList
                       kind={k}
@@ -343,7 +343,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
                       emoji={q ? emoji : undefined}
                       short={grouped}
                       notes={seen}
-                      sortable={!q && !grouped}
+                      sortable={!q}
                       onOpen={setEditing}
                       onPick={canPick(group)}
                       onMove={(moved) => move(k, moved, list)}
