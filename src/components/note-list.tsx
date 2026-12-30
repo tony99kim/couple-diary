@@ -1,19 +1,16 @@
 "use client";
 
 import { useState, useTransition, type ReactNode } from "react";
-import { DndContext, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type Modifier } from "@dnd-kit/core";
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, rectSortingStrategy, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Check, ExternalLink, Pin } from "lucide-react";
 import { markNote } from "@/app/actions";
+import { HoldSort } from "@/components/hold-sort";
 import { cx } from "@/components/ui";
 import { linkLabel } from "@/lib/link-label";
-import { holdClass, swallowClick, useLongPress } from "@/lib/use-long-press";
+import { holdClass, useLongPress } from "@/lib/use-long-press";
 import { shortDate } from "@/lib/time";
 import { NOTE_ANSWERS, pullLinks, type NoteForm, type NoteKind, type PartnerNote } from "@/lib/notes";
-
-/** 세로 목록에서는 위아래로만 움직여요 */
-const onlyVertical: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
 /** 고정한 노트는 늘 위, 체크한 건 늘 아래라서 같은 묶음 안에서만 자리를 바꿔요 */
 const groupOf = (n: PartnerNote, form: NoteForm) => `${n.pinned}-${form === "check" && !!n.done_at}`;
@@ -37,49 +34,20 @@ type Props = {
 
 type SortProps = Pick<Props, "kind" | "form" | "notes" | "onPick" | "onMove"> & { /** 옆으로도 이어지는 줄인지 */ wrap?: boolean; children: ReactNode };
 
-/** 꾹 눌러 끌면(PC는 바로 끌면) 자리를 옮기고, 끌지 않고 손을 떼면 여러 개 고르기가 켜져요. */
 function SortNotes({ kind, form, notes, wrap, onPick, onMove, children }: SortProps) {
-  const sensors = useSensors(
-    // 꾹 눌러야 집혀요. 그 전에 손가락이 움직이면 평소처럼 화면이 내려가요.
-    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    // 엔터는 노트 열기라서, 키보드로 집을 때는 스페이스만 써요
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-      keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] },
-    }),
-  );
+  const byId = new Map(notes.map((n) => [n.id, n]));
   return (
-    <DndContext
+    <HoldSort
       id={`notes-${kind}`}
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      modifiers={wrap ? undefined : [onlyVertical]}
-      accessibility={{ screenReaderInstructions: { draggable: "스페이스를 누르면 노트를 집고, 방향키로 옮긴 뒤 스페이스로 내려놓아요." } }}
-      onDragStart={() => void navigator.vibrate?.(15)}
-      onDragEnd={({ active, over, delta, activatorEvent }) => {
-        // 손가락으로 꾹 눌렀다가 끌지 않고 뗐으면 옮기려던 게 아니에요
-        const held = notes.find((n) => n.id === active.id);
-        if (onPick && held && "touches" in activatorEvent && Math.hypot(delta.x, delta.y) < 8) {
-          swallowClick();
-          setTimeout(() => window.dispatchEvent(new PointerEvent("pointerup")));
-          return onPick(held);
-        }
-        const from = notes.findIndex((n) => n.id === active.id);
-        const to = notes.findIndex((n) => n.id === over?.id);
-        if (from < 0 || to < 0) return;
-        // 다른 묶음 위에 놓으면 내 묶음의 가장 가까운 자리로
-        const group = groupOf(notes[from], form);
-        const first = notes.findIndex((n) => groupOf(n, form) === group);
-        const last = notes.findLastIndex((n) => groupOf(n, form) === group);
-        const target = Math.min(Math.max(to, first), last);
-        if (target !== from) onMove(arrayMove(notes, from, target).map((n) => n.id));
-      }}
+      ids={notes.map((n) => n.id)}
+      what="노트를"
+      groupOf={(id) => groupOf(byId.get(id)!, form)}
+      wrap={wrap}
+      onPick={onPick && ((id) => onPick(byId.get(id)!))}
+      onMove={onMove}
     >
-      <SortableContext items={notes.map((n) => n.id)} strategy={wrap ? rectSortingStrategy : verticalListSortingStrategy}>
-        {children}
-      </SortableContext>
-    </DndContext>
+      {children}
+    </HoldSort>
   );
 }
 

@@ -79,17 +79,16 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
       .select("id, author_id, title, url, memo, done, visited_on, area, liked_at, price, rating, again, trip, photos, review")
       .eq("kind", kind)
       .order("done")
+      .order("sort", { ascending: false })
       .order("created_at", { ascending: false }),
     kind === "gift" ? supabase.from("gift_reservations").select("wish_id") : Promise.resolve({ data: [] as { wish_id: string }[] }),
   ]);
   const wishes = (data ?? []) as Wish[];
   const mineReserved = new Set((reserved ?? []).map((r) => r.wish_id));
-  // 둘 다 원하는 것(♥)을 위로
-  const liked = (a: Wish, b: Wish) => Number(!!b.liked_at) - Number(!!a.liked_at);
 
   const groups: { title: string; items: Wish[]; hideEmpty?: boolean }[] = meta.shared
     ? [
-        { title: "", items: wishes.filter((w) => !w.done).sort(liked) },
+        { title: "", items: wishes.filter((w) => !w.done) },
         { title: `🔁 또 ${meta.want} 싶어요`, items: wishes.filter((w) => w.done && w.again), hideEmpty: true },
         { title: `✅ ${meta.done}`, items: wishes.filter((w) => w.done && !w.again), hideEmpty: true },
       ]
@@ -123,6 +122,7 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
 
       {wishes.length > 0 && meta.form === "check" && (
         <WishChecks
+          key={kind}
           partner={!!partner}
           items={wishes.map((w) => ({ id: w.id, title: w.title, memo: w.memo, url: w.url, done: w.done, kept: !!w.photos?.length || !!w.review }))}
         />
@@ -130,6 +130,7 @@ async function Wishes({ searchParams }: PageProps<"/wish">) {
 
       {wishes.length > 0 && meta.form !== "check" && (
         <WishList
+          key={kind}
           meta={meta}
           partnerName={partner ? partnerName : null}
           groups={groups.map((g) => ({

@@ -1,13 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { Check, ChevronRight, ExternalLink, Heart, MapPin, Search, Undo2 } from "lucide-react";
-import { deleteWishes, likeWish, likeWishes, markWishesDone, unmarkWishesDone } from "@/app/actions";
+import { deleteWishes, likeWish, likeWishes, markWishesDone, reorderWishes, unmarkWishesDone } from "@/app/actions";
 import { ConfirmDelete } from "@/components/confirm-delete";
+import { HoldSort } from "@/components/hold-sort";
 import { Stars } from "@/components/stars";
 import { josa } from "@/lib/josa";
 import { useBottomBar } from "@/lib/bottom-bar";
+import { sortByIds } from "@/lib/sort-ids";
+import { holdClass, useLongPress } from "@/lib/use-long-press";
 import type { WishKindMeta } from "@/lib/wish";
 import { ScrollRow } from "@/components/scroll-row";
 import { cx, inputClass } from "@/components/ui";
@@ -37,9 +42,13 @@ type Group = { title: string; items: WishItem[]; hideEmpty?: boolean };
 
 /**
  * 위시 목록: 왼쪽 네모로 골라서 한꺼번에 ♥를 누르거나 다녀왔어요로 바꾸거나 지우고, 칸을 누르면 자세히 보기로 가요.
+ * 꾹 눌러 끌면 순서가 바뀌고, 끌지 않고 떼면 골라져요. 고르는 동안에는 칸을 눌러도 골라져요.
  */
-export function WishList({ groups, meta, partnerName }: { groups: Group[]; meta: WishKindMeta; partnerName: string | null }) {
+export function WishList({ groups: saved, meta, partnerName }: { groups: Group[]; meta: WishKindMeta; partnerName: string | null }) {
   const router = useRouter();
+  // 옮기자마자 보이고, 저장에 실패하면 저절로 돌아와요
+  const [groups, setOrder] = useOptimistic(saved, (gs, ids: string[]) => gs.map((g) => ({ ...g, items: sortByIds(g.items, ids) })));
+  const [, startMove] = useTransition();
   const [query, setQuery] = useState("");
   const [area, setArea] = useState<string | null>(null);
   const [scope, setScope] = useState<"all" | "date" | "trip">("all");
@@ -107,6 +116,18 @@ export function WishList({ groups, meta, partnerName }: { groups: Group[]; meta:
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
+    });
+  };
+
+  const picking = selected.size > 0;
+  // 찾거나 거르는 중에는 일부만 보여서, 고르는 중에는 헷갈려서 순서를 못 바꿔요
+  const sortable = !filtering && !picking;
+  const move = (ids: string[]) => {
+    setError(null);
+    startMove(async () => {
+      setOrder(ids);
+      const res = await reorderWishes(ids).catch(() => ({ ok: false }));
+      if (!res.ok) setError("순서를 저장하지 못했어요. 다시 옮겨 주세요.");
     });
   };
 
@@ -272,92 +293,92 @@ export function WishList({ groups, meta, partnerName }: { groups: Group[]; meta:
           <section key={i} className="flex flex-col gap-2.5">
             {g.title && <h2 className="px-1 text-sm font-bold text-stone-500">{g.title}</h2>}
             {g.items.length === 0 && <p className="px-1 text-sm text-stone-400">아직 없어요</p>}
-            {g.items.map((w) => {
-              const on = selected.has(w.id);
-              return (
-                <div
-                  key={w.id}
-                  role="link"
-                  tabIndex={0}
-                  onClick={() => router.push(`/wish/${w.id}`)}
-                  onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && router.push(`/wish/${w.id}`)}
-                  className={cx(
-                    "flex cursor-pointer items-start gap-3 rounded-[28px] bg-white/90 p-4 shadow-soft ring-1 ring-brand-100/60 backdrop-blur transition active:scale-[0.99]",
-                    on && "ring-2 ring-brand-300",
-                  )}
-                >
-                  <button
-                    type="button"
-                    role="checkbox"
-                    aria-checked={on}
-                    aria-label={`${w.title} 선택`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggle(w.id);
-                    }}
-                    className="-m-2 p-2"
+            <HoldSort id={`wishes-${i}`} ids={g.items.map((w) => w.id)} what="위시를" onPick={toggle} onMove={move}>
+              {g.items.map((w) => {
+                const on = selected.has(w.id);
+                return (
+                  <WishCard
+                    key={w.id}
+                    id={w.id}
+                    on={on}
+                    sortable={sortable}
+                    onHold={filtering && !picking ? () => toggle(w.id) : undefined}
+                    onOpen={() => (picking ? toggle(w.id) : router.push(`/wish/${w.id}`))}
                   >
-                    <span
-                      className={cx(
-                        "flex size-6 items-center justify-center rounded-lg ring-2 transition",
-                        on ? "bg-brand-500 text-onbrand ring-brand-500" : "text-transparent ring-brand-200",
-                      )}
-                    >
-                      <Check className="size-4" strokeWidth={3} />
-                    </span>
-                  </button>
-                  <div className={cx("min-w-0 flex-1", w.done && "opacity-60")}>
-                    <p className={cx("font-semibold text-stone-800", w.done && "line-through")}>{w.title}</p>
-                    {w.memo && <p className="mt-0.5 text-sm text-stone-500">{w.memo}</p>}
-                    {w.url && (
-                      <a
-                        href={w.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="mt-2 inline-flex max-w-full items-center gap-1 truncate rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600"
-                      >
-                        {meta.trip ? <MapPin className="size-3.5 shrink-0" /> : <ExternalLink className="size-3.5 shrink-0" />}
-                        <span className="truncate">{w.urlLabel}</span>
-                      </a>
-                    )}
-                    {(w.area || isLiked(w) || w.price || w.rating || w.reserved) && (
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        {w.area && <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-semibold text-stone-500">📍 {w.area}</span>}
-                        {isLiked(w) && (
-                          <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-semibold text-brand-600">
-                            ♥ 둘 다 {meta.want} 싶어요
-                          </span>
-                        )}
-                        {w.price && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-600">💸 {w.price}</span>}
-                        {w.reserved && <span className="rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-onink">🤫 내가 준비 중</span>}
-                        {w.rating ? <Stars value={w.rating} className="text-xs" /> : null}
-                      </div>
-                    )}
-                    {(w.by || w.visited) && (
-                      <p className="mt-1.5 text-[11px] text-stone-400">{[w.visited, w.by].filter(Boolean).join(" · ")}</p>
-                    )}
-                  </div>
-                  {meta.want && !w.mine && !w.done && partnerName ? (
                     <button
                       type="button"
-                      aria-pressed={isLiked(w)}
-                      aria-label={isLiked(w) ? `나도 ${meta.want} 싶어 취소` : `나도 ${meta.want} 싶어`}
+                      role="checkbox"
+                      aria-checked={on}
+                      aria-label={`${w.title} 선택`}
                       onClick={(e) => {
                         e.stopPropagation();
-                        toggleLike(w);
+                        toggle(w.id);
                       }}
-                      className="-m-2 flex flex-col items-center gap-0.5 p-2 active:scale-90"
+                      className="-m-2 p-2"
                     >
-                      <Heart className={cx("size-6 transition", isLiked(w) ? "fill-brand-500 text-brand-500" : "text-brand-200")} />
-                      <span className="whitespace-nowrap text-[10px] font-semibold text-stone-400">나도</span>
+                      <span
+                        className={cx(
+                          "flex size-6 items-center justify-center rounded-lg ring-2 transition",
+                          on ? "bg-brand-500 text-onbrand ring-brand-500" : "text-transparent ring-brand-200",
+                        )}
+                      >
+                        <Check className="size-4" strokeWidth={3} />
+                      </span>
                     </button>
-                  ) : (
-                    <ChevronRight className="mt-0.5 size-5 shrink-0 text-stone-300" aria-hidden />
-                  )}
-                </div>
-              );
-            })}
+                    <div className={cx("min-w-0 flex-1", w.done && "opacity-60")}>
+                      <p className={cx("font-semibold text-stone-800", w.done && "line-through")}>{w.title}</p>
+                      {w.memo && <p className="mt-0.5 text-sm text-stone-500">{w.memo}</p>}
+                      {w.url && (
+                        <a
+                          href={w.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          draggable={false}
+                          onClick={(e) => e.stopPropagation()}
+                          className="mt-2 inline-flex max-w-full items-center gap-1 truncate rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-600"
+                        >
+                          {meta.trip ? <MapPin className="size-3.5 shrink-0" /> : <ExternalLink className="size-3.5 shrink-0" />}
+                          <span className="truncate">{w.urlLabel}</span>
+                        </a>
+                      )}
+                      {(w.area || isLiked(w) || w.price || w.rating || w.reserved) && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          {w.area && <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-[11px] font-semibold text-stone-500">📍 {w.area}</span>}
+                          {isLiked(w) && (
+                            <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-semibold text-brand-600">
+                              ♥ 둘 다 {meta.want} 싶어요
+                            </span>
+                          )}
+                          {w.price && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-600">💸 {w.price}</span>}
+                          {w.reserved && <span className="rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-onink">🤫 내가 준비 중</span>}
+                          {w.rating ? <Stars value={w.rating} className="text-xs" /> : null}
+                        </div>
+                      )}
+                      {(w.by || w.visited) && (
+                        <p className="mt-1.5 text-[11px] text-stone-400">{[w.visited, w.by].filter(Boolean).join(" · ")}</p>
+                      )}
+                    </div>
+                    {meta.want && !w.mine && !w.done && partnerName ? (
+                      <button
+                        type="button"
+                        aria-pressed={isLiked(w)}
+                        aria-label={isLiked(w) ? `나도 ${meta.want} 싶어 취소` : `나도 ${meta.want} 싶어`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleLike(w);
+                        }}
+                        className="-m-2 flex flex-col items-center gap-0.5 p-2 active:scale-90"
+                      >
+                        <Heart className={cx("size-6 transition", isLiked(w) ? "fill-brand-500 text-brand-500" : "text-brand-200")} />
+                        <span className="whitespace-nowrap text-[10px] font-semibold text-stone-400">나도</span>
+                      </button>
+                    ) : (
+                      <ChevronRight className="mt-0.5 size-5 shrink-0 text-stone-300" aria-hidden />
+                    )}
+                  </WishCard>
+                );
+              })}
+            </HoldSort>
           </section>
         ),
       )}
@@ -435,5 +456,32 @@ export function WishList({ groups, meta, partnerName }: { groups: Group[]; meta:
         </div>
       )}
     </>
+  );
+}
+
+type CardProps = { id: string; on: boolean; sortable: boolean; onOpen: () => void; onHold?: () => void; children: ReactNode };
+
+/** 위시 한 칸. 끌 때 움직이는 바깥과 눌리는 모양이 있는 안쪽을 나눠야 손가락을 바로 따라와요. */
+function WishCard({ id, on, sortable, onOpen, onHold, children }: CardProps) {
+  const { listeners, attributes, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !sortable });
+  const hold = useLongPress(onHold);
+  return (
+    <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} {...listeners} {...hold} className={cx(holdClass, isDragging && "relative z-10")}>
+      <div
+        ref={setActivatorNodeRef}
+        role="link"
+        tabIndex={0}
+        aria-describedby={attributes["aria-describedby"]}
+        onClick={onOpen}
+        onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && !isDragging && onOpen()}
+        className={cx(
+          "flex cursor-pointer items-start gap-3 rounded-[28px] bg-white/90 p-4 shadow-soft ring-1 ring-brand-100/60 backdrop-blur transition active:scale-[0.99]",
+          (on || isDragging) && "!ring-2 !ring-brand-300",
+          isDragging && "!bg-white",
+        )}
+      >
+        {children}
+      </div>
+    </div>
   );
 }

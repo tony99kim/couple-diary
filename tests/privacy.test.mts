@@ -168,3 +168,16 @@ test("위시 분류의 형식은 우리 둘만 바꾸고, 정해진 형식만 �
   assert.deepEqual(await as(ME, add, `select set_config('test.uid', '${PARTNER}', true)`, set("buy")), [{ form: "buy" }]);
   assert.deepEqual(await as(ME, add, `select set_config('test.uid', '${OTHER}', true)`, set("buy")), []);
 });
+
+test("위시 순서는 우리 둘 다 바꾸고, 다른 커플은 못 바꿔요", async () => {
+  const [a, b] = [PARTNER, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"];
+  const add = `insert into wishes (id, author_id, couple_id, kind, title) select '${b}', id, couple_id, 'gift', '나중' from profiles where id = '${ME}'`;
+  const order = "select id from wishes where kind = 'gift' order by sort desc";
+  const ids = async (...steps: string[]) => (await as<{ id: string }>(ME, add, ...steps, order)).map((w) => w.id);
+  assert.deepEqual(await ids(), [b, a]);
+  assert.deepEqual(await ids(`select reorder_wishes(array['${a}', '${b}']::uuid[])`), [a, b]);
+  const sort = async () => (await db.query<{ sort: number }>(`select sort from wishes where id = '${a}'`)).rows[0].sort;
+  const before = await sort();
+  await db.exec(`begin; select set_config('test.uid', '${OTHER}', true); set local role authenticated; update wishes set sort = 1; select reorder_wishes(array['${a}']::uuid[]); commit;`);
+  assert.equal(await sort(), before);
+});

@@ -68,7 +68,7 @@ async function Detail({ params }: PageProps<"/wish/[id]">) {
   if (meta && !recorded && amount <= 2) {
     let q = supabase.from("wishes").select("id, title, liked_at").eq("kind", w.kind).eq("done", false).neq("id", w.id);
     if (!meta.shared) q = q.eq("author_id", w.author_id);
-    const { data: rows } = await q.order("liked_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(3);
+    const { data: rows } = await q.order("sort", { ascending: false }).limit(3);
     if (rows?.length)
       others = (
         <WishOthers

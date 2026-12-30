@@ -661,13 +661,27 @@ export async function unvisitWish(formData: FormData) {
   revalidatePath(`/wish/${id}`);
 }
 
+/** ♥를 누른 것은 목록 맨 위로 (그 뒤에는 원하는 자리로 옮길 수 있어요) */
+const likedNow = () => ({ liked_at: new Date().toISOString(), sort: Date.now() / 1000 });
+
+/** 꾹 눌러 옮긴 순서. 두 사람이 같은 순서를 봐요. */
+export async function reorderWishes(ids: string[]): Promise<{ ok: boolean }> {
+  const { supabase } = await getMe();
+  const list = [...new Set(ids.filter((id) => typeof id === "string"))].slice(0, 1000);
+  if (list.length < 2) return { ok: false };
+  const { error } = await supabase.rpc("reorder_wishes", { ids: list });
+  if (error) return { ok: false };
+  revalidatePath("/wish");
+  return { ok: true };
+}
+
 /** "나도 가고 싶어 ♥": 상대가 넣은 곳·음식에만 눌러요. want는 바꿀 값이라 예전 화면에서 눌러도 누른 대로 돼요. */
 export async function likeWish(id: string, want: boolean): Promise<{ gone?: boolean }> {
   const { user, me, partner, supabase } = await getPeople();
   if (typeof id !== "string" || !id) return {};
   let q = supabase
     .from("wishes")
-    .update({ liked_at: want ? new Date().toISOString() : null })
+    .update(want ? likedNow() : { liked_at: null })
     .eq("id", id)
     .neq("author_id", user.id)
     .in("kind", kindsWith((await getWishTabs()).custom, (m) => !!m.want));
@@ -695,7 +709,7 @@ export async function likeWishes(ids: string[]): Promise<{ count: number }> {
   if (list.length === 0) return { count: 0 };
   const { data, error } = await supabase
     .from("wishes")
-    .update({ liked_at: new Date().toISOString() })
+    .update(likedNow())
     .in("id", list)
     .neq("author_id", user.id)
     .in("kind", kindsWith((await getWishTabs()).custom, (m) => !!m.want))
