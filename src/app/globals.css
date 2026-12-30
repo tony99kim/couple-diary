@@ -215,6 +215,11 @@ html[data-bottom-bar] .scroll-top {
   bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 9rem);
 }
 
+/* 여러 개 고르는 중에는 새로 적는 + 버튼을 숨겨요 (add-fab.tsx) */
+html[data-picking] .add-fab {
+  display: none;
+}
+
 /* 보고 싶어 콕: 누를 때 살짝 통통 */
 @keyframes poke {
   0% { transform: scale(1); }

@@ -13,7 +13,7 @@ export default function AccountPage() {
           <li>내가 만든 위시와 일정은 상대가 같이 적은 후기와 내용까지 지워져요. 상대가 직접 만든 것은 남아요.</li>
           <li>지운 것은 되돌릴 수 없어요.</li>
         </ul>
-        <Link href="/backup" className="mb-4 block text-sm font-semibold text-brand-600">지우기 전에 기록 내려받기</Link>
+        <Link href="/backup" className="mb-2 block py-3 text-sm font-semibold text-brand-600">지우기 전에 기록 내려받기</Link>
         <DeleteAccount />
       </Card>
     </>

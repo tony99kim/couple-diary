@@ -332,8 +332,8 @@ export function DiaryEditor({ partnerName, initial }: Props) {
           placeholder="오늘 하루는 어땠어?"
           className="block field-sizing-content min-h-56 w-full scroll-mb-44 resize-none bg-transparent text-[16px] leading-7 text-stone-700 outline-none placeholder:text-stone-300"
         />
-        <div className="mt-2 border-t border-brand-100 pt-3">
           <PhotoPicker
+            quiet
             ref={picker}
             value={photos}
             onChange={(p) => {
@@ -342,7 +342,6 @@ export function DiaryEditor({ partnerName, initial }: Props) {
             }}
             onBusy={setUploading}
           />
-        </div>
       </div>
 
       {restored && (
@@ -385,7 +384,7 @@ export function DiaryEditor({ partnerName, initial }: Props) {
 
       <div className="sticky bottom-24 z-10 flex items-center gap-2 rounded-full bg-white/95 p-1.5 pl-4 shadow-soft ring-1 ring-brand-100 backdrop-blur">
         <span className="flex min-w-0 flex-1 items-center gap-1 break-keep text-xs leading-4 text-stone-400">
-          {isDraftMode ? (
+          {uploading ? null : isDraftMode ? (
             status === "saving" ? (
               "저장 중…"
             ) : status === "saved" ? (
