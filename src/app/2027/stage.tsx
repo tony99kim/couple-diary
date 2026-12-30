@@ -16,10 +16,10 @@ export default function Stage({ friends, withSheep = false, cheer = 0 }: { frien
   // 뒤에 적을수록 앞에 그려져요. 양이 나오면 가운데를 비켜 줘요.
   const actors: Actor[] = [
     ...(withSheep ? [{ who: "sheep" as const, label: "붉은 양", frames: [sheep], scale: 4, speed: 12, from: 0.46, to: 0.54 }] : []),
-    { who: "rabbit", label: "파란 목도리 토끼", frames: [rabbits.blue], scale: 3, speed: 34, from: 0, to: withSheep ? 0.05 : 0.3 },
-    { who: "rabbit", label: "분홍 목도리 토끼", frames: [rabbits.pink], scale: 3, speed: 34, from: withSheep ? 0.95 : 0.7, to: 1 },
-    { who: "tae", label: "태엽", frames: tae, scale: 3, speed: 26, from: 0.14, to: withSheep ? 0.2 : 0.44 },
-    { who: "ju", label: "주연", frames: ju, scale: 3, speed: 26, from: withSheep ? 0.76 : 0.56, to: withSheep ? 0.82 : 0.86 },
+    { who: "rabbit", label: "파란 목도리 토끼", frames: [rabbits.blue], scale: 3, speed: 34, from: 0, to: withSheep ? 0.05 : 0.12 },
+    { who: "rabbit", label: "분홍 목도리 토끼", frames: [rabbits.pink], scale: 3, speed: 34, from: withSheep ? 0.95 : 0.88, to: 1 },
+    { who: "tae", label: "태엽", frames: tae, scale: 3, speed: 26, from: withSheep ? 0.14 : 0.2, to: withSheep ? 0.2 : 0.44 },
+    { who: "ju", label: "주연", frames: ju, scale: 3, speed: 26, from: withSheep ? 0.76 : 0.56, to: withSheep ? 0.82 : 0.8 },
   ];
   const stageRef = useRef<HTMLDivElement>(null);
   const els = useRef<(HTMLButtonElement | null)[]>([]);
