@@ -46,13 +46,17 @@ export function MoodCard({
   const stale = !!pastDay || isStale(person?.mood_emoji, person?.mood_updated_at);
   const needs = needActive(person?.mood_updated_at) ? parseNeeds(person?.mood_need) : [];
   const sleep = sleepState(person?.mood_need, person?.mood_updated_at);
-  const body = (
+  return (
     <div
       className={cx(
-        "flex h-full flex-col gap-2 rounded-[24px] p-4 transition active:scale-[0.98]",
+        "relative isolate flex h-full flex-col gap-2 rounded-[24px] p-4 transition",
+        // 캐릭터를 누를 때는 카드가 눌린 것처럼 줄어들지 않게
+        mine && "has-[a:active]:scale-[0.98]",
         mine ? "bg-white/90 ring-1 ring-brand-100" : "bg-gradient-to-br from-brand-50 to-white ring-1 ring-brand-100",
       )}
     >
+      {/* 카드 전체가 마음 화면으로 가는 링크이고, 캐릭터 칸만 그 위에 있어서 눌러도 넘어가지 않아요 */}
+      {mine && <Link href="/mood" aria-label="내 마음 바꾸기" className="absolute inset-0 z-10 rounded-[24px]" />}
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-stone-400">{label}</span>
         {mine && <PenLine className="size-3.5 text-stone-300" />}
@@ -66,8 +70,8 @@ export function MoodCard({
           lines={lines}
           turn={mine ? 0 : 1}
           faded={stale}
-          tapLabel={mine ? undefined : `${label}의 마음 ${person?.mood_emoji ?? "아직 없음"}, 캐릭터 톡 누르기`}
-          className="-mx-1.5"
+          tapLabel={mine ? "내 캐릭터 톡 누르기" : `${label}의 마음 ${person?.mood_emoji ?? "아직 없음"}, 캐릭터 톡 누르기`}
+          className="z-20 -mx-1.5"
         />
       )}
       <div className={cx("flex flex-col gap-2 transition", stale && "opacity-50 grayscale-[60%]")}>
@@ -106,6 +110,5 @@ export function MoodCard({
       {ask && <MoodAsk asked={ask.asked} />}
     </div>
   );
-  return mine ? <Link href="/mood">{body}</Link> : body;
 }
 
