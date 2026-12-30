@@ -9,6 +9,17 @@ import { cx } from "@/components/ui";
 
 const SPEED: Record<Move, number> = { walk: 11, slow: 5, run: 22, hop: 13, dizzy: 8, stay: 0 }; // 1초에 몇 칸
 const TAP_MS = 1500;
+/** 톡 누르면 0.5초씩 두 번 폴짝. 100일 편지에서 하트를 눌렀을 때와 같은 움직임이에요 */
+const HOP_MS = 500;
+const HOP_H = 6;
+const hopAt = (ms: number) => {
+  if (ms >= HOP_MS * 2) return 0;
+  const p = (ms % HOP_MS) / HOP_MS;
+  return Math.round(HOP_H * (p < 0.4 ? Math.sin((p / 0.4) * (Math.PI / 2)) : Math.cos(((p - 0.4) / 0.6) * (Math.PI / 2))));
+};
+/** 한쪽을 누르면 화면의 다른 캐릭터도 살짝 뒤따라 뛰어요 */
+const HOP_EVENT = "dot-hop";
+const FOLLOW_MS = 200;
 const FRAME_MS = 40;
 /** 유행어: 6초마다 두 캐릭터가 번갈아 한마디씩 해요 */
 const TURN_MS = 6000;
@@ -77,6 +88,21 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, lines, tur
     let raf = 0;
     let last = performance.now();
     let turnSeen = -1;
+    let follow: ReturnType<typeof setTimeout> | undefined;
+    // 뛰면서 새로운 곳으로 걸어가요. 이어서 누르면 처음부터 다시 뛰어요
+    const hop = () => {
+      tapped.current = TAP_MS;
+      const skin = skinOf(now.current.dot.sheet, now.current.dot.skin);
+      if (!skin) return;
+      wait = 0;
+      target = 3 + Math.random() * Math.max(0, Math.ceil(el.clientWidth / px) - skin.w - 6);
+    };
+    const onHop = (e: Event) => {
+      clearTimeout(follow);
+      if ((e as CustomEvent<Element>).detail === el) hop();
+      else follow = setTimeout(hop, FOLLOW_MS);
+    };
+    window.addEventListener(HOP_EVENT, onHop);
 
     const paint = (t: number, dt: number) => {
       const { dot: d, emoji: e, outfit: o } = now.current;
@@ -105,7 +131,7 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, lines, tur
       tapped.current = Math.max(0, tapped.current - dt);
       x = Math.min(x, max);
       let walking = false;
-      if (!tapped.current && !talking && speed) {
+      if (!(tapped.current && o?.bow) && speed) {
         if (wait > 0) {
           wait -= dt;
           if (wait <= 0) target = Math.min(max, 3 + Math.random() * Math.max(0, max - 3));
@@ -125,7 +151,7 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, lines, tur
       const lift = tapped.current && o?.bow
         ? -Math.round(Math.sin((tapped.current / TAP_MS) * Math.PI) * 6)
         : tapped.current
-        ? Math.round(Math.abs(Math.sin((tapped.current / TAP_MS) * Math.PI * 3)) * 4)
+        ? hopAt(TAP_MS - tapped.current)
         : look.move === "hop"
           ? Math.round(Math.abs(Math.sin(t / 190)) * 4)
           : 0;
@@ -165,6 +191,8 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, lines, tur
     paint(last, 0);
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(follow);
+      window.removeEventListener(HOP_EVENT, onHop);
       io.disconnect();
     };
   }, [px, turn]);
@@ -205,7 +233,7 @@ export function DotStage({ dot, emoji, px = 2, bubble, faded, outfit, lines, tur
           type="button"
           aria-label={tapLabel}
           onClick={() => {
-            tapped.current = TAP_MS;
+            window.dispatchEvent(new CustomEvent(HOP_EVENT, { detail: box.current }));
             speak(performance.now());
           }}
           className="absolute inset-0 touch-manipulation"

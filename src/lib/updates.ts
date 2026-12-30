@@ -11,6 +11,16 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 33,
+    date: "2026-12-30",
+    title: "캐릭터를 톡 누르면 폴짝",
+    quiet: true,
+    items: [
+      { q: "톡 누르면 같이 뛰어요", a: "홈에서 어느 캐릭터든 톡 누르면 둘이 폴짝 뛰면서 움직이고, 누를 때마다 다른 유행어를 말해요.", dot: true },
+      { q: "내 마음 바꾸기", a: "내 카드에서 캐릭터를 누르면 이제 화면이 넘어가지 않아요. 연필이나 캐릭터 아래쪽을 누르면 마음을 바꿀 수 있어요.", dot: true },
+    ],
+  },
+  {
     no: 32,
     date: "2026-12-30",
     title: "캐릭터가 우리 유행어를 말해요",
