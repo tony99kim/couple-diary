@@ -27,7 +27,7 @@ export function SectionTitle({ icon, children, action }: { icon?: ReactNode; chi
 
 export function Loading() {
   return (
-    <div className="flex flex-col gap-4 py-2">
+    <div data-loading className="flex flex-col gap-4 py-2">
       {[0, 1, 2].map((i) => (
         <div key={i} className="h-28 animate-pulse rounded-[28px] bg-white/70" />
       ))}
