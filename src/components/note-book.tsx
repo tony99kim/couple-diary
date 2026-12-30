@@ -17,6 +17,7 @@ import { dotText } from "@/lib/dot";
 import { josa } from "@/lib/josa";
 import { useBackClose } from "@/lib/use-back-close";
 import { useBottomBar } from "@/lib/bottom-bar";
+import { sortByIds } from "@/lib/sort-ids";
 import { NOTE_BATCH_MAX, NOTE_MAX, isNoteKind, isSayingKind, placeholderFor, defaultForm, splitNote, type KindItem, type NoteForm, type NoteKind, type PartnerNote } from "@/lib/notes";
 
 type Props = {
@@ -37,14 +38,6 @@ type Props = {
 /** "전체"에서 한 분류를 몇 개까지 보일지. 나머지는 그 분류를 눌러서 봐요 */
 const PREVIEW_PILLS = 8;
 const PREVIEW_ROWS = 3;
-
-/** ids에 있는 노트끼리만 자리를 바꿔요 */
-function applyOrder(notes: PartnerNote[], ids: string[]) {
-  const byId = new Map(notes.map((n) => [n.id, n]));
-  const queue = ids.flatMap((id) => byId.get(id) ?? []);
-  const moving = new Set(ids);
-  return notes.map((n) => (moving.has(n.id) ? queue.shift()! : n));
-}
 
 /** 보낸 글이 이미 노트에 다 담겨 있는지 */
 const allSaved = (notes: PartnerNote[], kind: NoteKind, form: NoteForm, content: string) => {
@@ -199,7 +192,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
 
   const q = (query ?? "").trim().toLowerCase();
   // 옮긴 순서는 저장이 끝나기 전에도 바로 보여 줘요. 저장에 실패하면 원래 순서로 돌아가요.
-  const [ordered, setOrdered] = useOptimistic(notes, applyOrder);
+  const [ordered, setOrdered] = useOptimistic(notes, sortByIds<PartnerNote>);
   const [, startMove] = useTransition();
   const [moveFailed, setMoveFailed] = useState<NoteKind | null>(null);
   const move = (k: NoteKind, moved: string[], list: PartnerNote[]) => {

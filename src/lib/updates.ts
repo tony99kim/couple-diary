@@ -11,6 +11,16 @@ export type Release = { no: number; date: string; title: string; quiet?: boolean
 
 export const RELEASES: Release[] = [
   {
+    no: 37,
+    date: "2026-12-30",
+    title: "위시도 꾹 눌러 옮기기",
+    quiet: true,
+    items: [
+      { q: "위시 순서 바꾸기", a: "위시를 꾹 눌러 끌면 순서가 바뀌어요. 바꾼 순서는 두 사람에게 똑같이 보여요." },
+      { q: "꾹 누르면 여러 개 고르기", a: "꾹 눌렀다가 끌지 않고 손을 떼면 그 위시가 골라져요. 이어서 다른 위시를 누르면 같이 골라져요." },
+    ],
+  },
+  {
     no: 36,
     date: "2026-12-30",
     title: "옆 화면을 보면서 넘기기",
