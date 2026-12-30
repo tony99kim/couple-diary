@@ -11,7 +11,7 @@ import { NoteSheet } from "@/components/note-sheet";
 import { Button, cx, inputClass } from "@/components/ui";
 import { dotText } from "@/lib/dot";
 import { josa } from "@/lib/josa";
-import { NOTE_ANSWERS, NOTE_MAX, asksYesNo, canMoveToDiary, canMoveToWish, isNoteKind, type KindItem, type NoteKind, type PartnerNote } from "@/lib/notes";
+import { NOTE_ANSWERS, NOTE_MAX, asksYesNo, canMoveToDiary, canMoveToWish, isNoteKind, isSayingKind, type KindItem, type NoteKind, type PartnerNote } from "@/lib/notes";
 
 type Props = {
   note: PartnerNote;
@@ -172,7 +172,7 @@ export function NoteEditor({ note, kinds, userId, partnerName, linked, spoken, o
           {error}
         </p>
       )}
-      {spoken && line && !changed && (
+      {spoken && line && isSayingKind(kinds.find((k) => k.key === note.kind)) && !changed && (
         <div className="flex flex-col gap-1.5">
           <button type="button" disabled={pending || said} onClick={say} className={cx(moveClass, "flex-none")}>
             <MessageCircle className="size-4" /> {said ? "캐릭터가 말하는 유행어예요" : "캐릭터 유행어로 보내기"}

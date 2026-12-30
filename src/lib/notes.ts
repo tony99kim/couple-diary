@@ -55,6 +55,9 @@ export type KindItem = { key: NoteKind; label: string; emoji: string; hidden: bo
 const YES_NO_KINDS: NoteKind[] = ["like", "dislike", "info"] satisfies BuiltinKind[];
 export const asksYesNo = (kind: NoteKind | null) => kind !== null && YES_NO_KINDS.includes(kind);
 
+/** 캐릭터에게 보내는 버튼은 유행어를 모으는 분류에서만 보여요. 직접 만드는 분류라 이름으로 알아봐요. */
+export const isSayingKind = (kind: KindItem | undefined) => !!kind?.label.includes("유행어");
+
 export const KIND_LABEL_MAX = 12;
 export const KINDS_MAX = 30;
 export const KIND_EMOJIS = ["💗", "🙅", "📌", "🌷", "🎁", "🌱", "✉️", "✈️", "🍽️", "☕", "🎬", "🎵", "📚", "👗", "💄", "💊", "🏃", "🐶", "👨‍👩‍👧", "💼", "🎂", "💡", "😂", "⭐"] as const;

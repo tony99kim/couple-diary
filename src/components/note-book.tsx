@@ -16,7 +16,7 @@ import { Button, Card, Empty, PageHeader, cx, inputClass } from "@/components/ui
 import { dotText } from "@/lib/dot";
 import { josa } from "@/lib/josa";
 import { useBottomBar } from "@/lib/bottom-bar";
-import { NOTE_BATCH_MAX, NOTE_MAX, isNoteKind, placeholderFor, defaultForm, splitNote, type KindItem, type NoteForm, type NoteKind, type PartnerNote } from "@/lib/notes";
+import { NOTE_BATCH_MAX, NOTE_MAX, isNoteKind, isSayingKind, placeholderFor, defaultForm, splitNote, type KindItem, type NoteForm, type NoteKind, type PartnerNote } from "@/lib/notes";
 
 type Props = {
   notes: PartnerNote[];
@@ -124,7 +124,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
   const pieces = split.length;
   // 캐릭터 유행어로 같이 보낼 수 있는 글 (짧은 글만)
   const sayable = split.filter((p) => dotText(p));
-  const canSay = !!spoken && (!pieces || sayable.length > 0);
+  const canSay = !!spoken && isSayingKind(kinds.find((k) => k.key === kind)) && (!pieces || sayable.length > 0);
   const saying = canSay && wantSay;
   const tooMany = pieces > NOTE_BATCH_MAX;
 

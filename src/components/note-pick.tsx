@@ -7,7 +7,7 @@ import { shownTint } from "@/components/note-list";
 import { NoteSheet } from "@/components/note-sheet";
 import { Button, Card, cx } from "@/components/ui";
 import { dotText } from "@/lib/dot";
-import { pullLinks, type KindItem, type PartnerNote } from "@/lib/notes";
+import { isSayingKind, pullLinks, type KindItem, type PartnerNote } from "@/lib/notes";
 
 type Props = {
   /** 지금 보고 있는 분류와 그 노트 전부. 고르기 전에 다 보이게 줄이지 않아요 */
@@ -50,7 +50,7 @@ export function NotePick({ groups, notes, kinds, partnerName, spoken, onDone }: 
     });
   };
   // 캐릭터에게 보낼 수 있는 짧은 글. 이미 말하는 건 빼요
-  const toSay = spoken ? picked.flatMap((n) => dotText(n.content) ?? []).filter((t) => !spoken.includes(t)) : [];
+  const toSay = spoken ? picked.filter((n) => isSayingKind(kinds.find((k) => k.key === n.kind))).flatMap((n) => dotText(n.content) ?? []).filter((t) => !spoken.includes(t)) : [];
   const say = () => {
     setError(null);
     start(async () => {
