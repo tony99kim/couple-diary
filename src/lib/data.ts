@@ -2,7 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth";
-import type { Dot } from "@/lib/dot";
+import type { Dot, DotLine } from "@/lib/dot";
+import { DOT_LINES_MAX } from "@/lib/limits";
 
 export type Profile = {
   id: string;
@@ -65,3 +66,10 @@ export const getDots = cache(async (): Promise<{ mine: Dot | null; partner: Dot 
   const of = (id: string | undefined) => ((data ?? []).find((d) => d.user_id === id && d.sheet?.length) ?? null) as Dot | null;
   return { mine: of(user.id), partner: of(partner?.id) };
 });
+
+/** 캐릭터에게 알려 준 유행어 (새것부터). SQL 실행 전이면 빈 목록이라 말풍선이 안 나와요. */
+export async function getDotLines(): Promise<DotLine[]> {
+  const { supabase } = await getMe();
+  const { data } = await supabase.from("dot_lines").select("id, text, says").order("created_at", { ascending: false }).limit(DOT_LINES_MAX);
+  return (data ?? []) as DotLine[];
+}

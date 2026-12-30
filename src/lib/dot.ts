@@ -28,6 +28,10 @@ export type DotSkin = {
 
 export type Dot = { user_id: string; sheet: DotSkin[]; skin: string; prop: string; bg: string };
 
+/** 캐릭터가 홈에서 말하는 유행어. says가 없으면 두 캐릭터 모두 말해요. */
+export type DotLine = { id: string; text: string; says: string | null };
+export const linesOf = (lines: DotLine[], userId: string | undefined) => lines.filter((l) => !l.says || l.says === userId).map((l) => l.text);
+
 export const DOT_PROPS = [
   { key: "none", label: "없음" },
   { key: "ribbon", label: "리본" },

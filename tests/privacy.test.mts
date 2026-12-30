@@ -41,6 +41,8 @@ before(async () => {
     insert into wishes (id, author_id, couple_id, kind, title) select '${PARTNER}', '${PARTNER}', couple_id, 'gift', '선물' from profiles where id = '${PARTNER}';
     insert into gift_reservations (wish_id, user_id) values ('${PARTNER}', '${ME}');
     insert into talks (author_id, couple_id, title) select id, couple_id, '말해줄 얘기' from profiles where id = '${ME}';
+    insert into dot_friends (user_id, sheet, skin) values ('${ME}', '[]', 'x'), ('${PARTNER}', '[]', 'x');
+    insert into dot_lines (author_id, couple_id, text) select id, couple_id, '유행어' from profiles where id = '${ME}';
     insert into cycle_settings (user_id) values ('${ME}');
     insert into cycle_periods (user_id, start_on) values ('${ME}', '2026-12-01');
     insert into cycle_visits (user_id, day, meds) values ('${ME}', '2026-12-01', '비밀약');
@@ -124,12 +126,21 @@ test("이따 말해줄게: 상대는 궁금해·들었어만 누르고, 제목�
   assert.equal((await as(OTHER, "update talks set heard_at = now() returning id")).length, 0);
 });
 
+test("캐릭터 유행어는 우리 둘만 더하고 지우고, 캐릭터가 없는 사람은 못 더해요", async () => {
+  const add = (says: string) => `insert into dot_lines (text, says) values ('또 말해', ${says}) returning id`;
+  assert.equal((await as(PARTNER, add(`'${ME}'`))).length, 1);
+  await assert.rejects(as(ME, add(`'${OTHER}'`)), /row-level security/);
+  await assert.rejects(as(OTHER, add("null")), /row-level security/);
+  assert.equal((await as(OTHER, "delete from dot_lines returning id")).length, 0);
+  assert.equal((await as(PARTNER, "delete from dot_lines returning id")).length, 1);
+});
+
 test("오늘 어때?는 연결된 상대에게만 물어볼 수 있어요", async () => {
   assert.equal((await as(ME, `insert into mood_pings (to_id, kind) values ('${PARTNER}', 'ask') returning id`)).length, 1);
   await assert.rejects(as(OTHER, `insert into mood_pings (to_id, kind) values ('${ME}', 'ask')`), /row-level security/);
 });
 
-const TABLES = ["diaries", "comments", "prayers", "answers", "wishes", "plans", "partner_notes", "mood_logs", "mood_pings", "reactions", "notices", "gift_reservations", "cycle_periods", "cycle_days", "cycle_visits", "talks"];
+const TABLES = ["diaries", "comments", "prayers", "answers", "wishes", "plans", "partner_notes", "mood_logs", "mood_pings", "reactions", "notices", "gift_reservations", "cycle_periods", "cycle_days", "cycle_visits", "talks", "dot_lines"];
 
 test("다른 커플에게는 아무것도 안 보여요", async () => {
   assert.equal((await as(PARTNER, "select id from prayers")).length, 1);
