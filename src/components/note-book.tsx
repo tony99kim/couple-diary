@@ -397,6 +397,15 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
 
       {writing && (
         <NoteSheet title="노트 적기" onClose={() => !pending && setWriting(false)}>
+          <KindChips
+            kinds={kinds}
+            value={kind}
+            onChange={(k) => {
+              setKind(k);
+              box.current?.focus({ preventScroll: true });
+            }}
+          />
+          {form === "label" && <LabelPicker value={label} onChange={setLabel} />}
           <textarea
             ref={box}
             value={content}
@@ -410,15 +419,6 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
             placeholder={placeholderFor(current)}
             className={cx(inputClass, "field-sizing-content max-h-[40dvh] shrink-0 resize-none leading-6")}
           />
-          <KindChips
-            kinds={kinds}
-            value={kind}
-            onChange={(k) => {
-              setKind(k);
-              box.current?.focus({ preventScroll: true });
-            }}
-          />
-          {form === "label" && <LabelPicker value={label} onChange={setLabel} />}
           {linked && <ShowSwitch on={show} partnerName={partnerName} onChange={setWantShow} />}
           {canSay && <ShowSwitch on={saying} partnerName={partnerName} label="캐릭터 유행어로 보내기" onChange={setWantSay} />}
           <div className="flex items-center justify-between gap-3">
@@ -431,7 +431,7 @@ export function NoteBook({ notes, kinds, kindsBase, userId, partnerName, linked,
           </div>
         </NoteSheet>
       )}
-      {arranging && <NoteKinds kinds={kinds} base={kindsBase} counts={counts} onClose={() => setArranging(false)} />}
+      {arranging && <NoteKinds kinds={kinds} base={kindsBase} counts={counts} canSay={!!spoken} onClose={() => setArranging(false)} />}
       {editing && <NoteEditor spoken={spoken} linked={linked} key={editing.id} note={editing} kinds={kinds} userId={userId} partnerName={partnerName} onClose={closeEditor} />}
     </>
   );

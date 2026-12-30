@@ -147,6 +147,8 @@ export function NoteEditor({ note, kinds, userId, partnerName, linked, spoken, o
       }
     >
       {armed === "close" && <p className="text-xs font-semibold text-danger-600">수정한 내용이 저장되지 않았어요. 버리려면 X를 한 번 더 눌러 주세요.</p>}
+      <KindChips kinds={kinds} value={kind} onChange={setKind} />
+      {labeled && <LabelPicker value={label} onChange={setLabel} />}
       <textarea
         value={content}
         onChange={(e) => setContent(e.target.value)}
@@ -155,8 +157,6 @@ export function NoteEditor({ note, kinds, userId, partnerName, linked, spoken, o
         aria-label="노트 내용"
         className={cx(inputClass, "field-sizing-content max-h-[45dvh] shrink-0 resize-none leading-6")}
       />
-      <KindChips kinds={kinds} value={kind} onChange={setKind} />
-      {labeled && <LabelPicker value={label} onChange={setLabel} />}
       {linked && <ShowSwitch on={show} partnerName={partnerName} onChange={setShow} />}
       {show && note.shown && !edited && note.answer && (
         <p className="shrink-0 rounded-2xl bg-brand-50 px-3.5 py-2.5 text-sm leading-6 text-stone-700">
