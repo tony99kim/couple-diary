@@ -150,7 +150,7 @@
   box-shadow: 0 0 0 4px #2b2124, 0 10px 0 4px rgba(13, 14, 40, 0.35);
 }
 .to { font-size: 21px; margin-bottom: 14px !important; }
-.paper .line { font-size: 17px; line-height: 1.85; }
+.paper .line { font-size: 17px; line-height: 1.85; text-wrap: balance; }
 .paper .line + .line { margin-top: 10px; }
 .paper .from { margin-top: 22px; text-align: right; color: #a8433f; }
 .paws { display: flex; flex-direction: column; align-items: center; gap: 20px; color: rgba(255, 247, 234, 0.55); }
